@@ -34,7 +34,7 @@ nonisolated final class GoalTargetGlyph {
   func set(_ state: State, immediate: Bool = false) {
     self.state = state
     let now = immediate || reduceMotion
-    age = if now && state != .following { Self.arrived } else 0.0
+    age = now && state != .following ? Self.arrived : 0
     if now { snaps = true }
     settled = false
   }

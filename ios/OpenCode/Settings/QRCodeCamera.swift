@@ -141,7 +141,13 @@ extension AVCaptureVideoPreviewLayer {
   /// The connection starts at portrait (90°) and never turns on its own, so
   /// without this the feed shows sideways on an iPad in landscape.
   func matchInterfaceOrientation(of view: UIView) {
-    let angle: CGFloat = switch view.window?.windowScene?.effectiveGeometry.interfaceOrientation {
+    let orientation: UIInterfaceOrientation?
+    if #available(iOS 26.0, *) {
+      orientation = view.window?.windowScene?.effectiveGeometry.interfaceOrientation
+    } else {
+      orientation = view.window?.windowScene?.interfaceOrientation
+    }
+    let angle: CGFloat = switch orientation {
     case .landscapeLeft: 180
     case .landscapeRight: 0
     case .portraitUpsideDown: 270

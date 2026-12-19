@@ -96,7 +96,7 @@ private final class Run {
   private let levels: DictationLevels
   private let continuation: AsyncThrowingStream<ShareDictationEvent, Error>.Continuation
   private let audioBuffer = ShareAudioStreamBuffer()
-  private let speech = ShareSpeechSession()
+  private let speech = ShareSpeechPipeline()
 
   private var directCapture: ShareDirectAudioCapture.Running?
   private var webCapture: ShareWebAudioCapture?
@@ -375,7 +375,7 @@ private final class Run {
     continuation.finish(throwing: error)
   }
 
-  private func abortCaptureResources() -> ShareSpeechSession {
+  private func abortCaptureResources() -> ShareSpeechPipeline {
     finished = true
     stopping = true
     tearDownObserversAndTasks(cancelSpeechTask: true)
@@ -440,6 +440,7 @@ private final class Run {
 
 // MARK: - SpeechAnalyzer Connection
 
+@available(iOS 26.0, *)
 nonisolated private extension ShareAudioStreamBuffer {
   func connect(
     targetFormat: AVAudioFormat,
@@ -465,6 +466,37 @@ nonisolated private extension ShareAudioStreamBuffer {
 
 // MARK: - On-Device SpeechAnalyzer Session
 
+@MainActor
+private final class ShareSpeechPipeline {
+  private var session: AnyObject?
+
+  init() {
+    if #available(iOS 26.0, *) {
+      session = ShareSpeechSession()
+    }
+  }
+
+  func start(input: ShareAudioStreamBuffer) async throws -> AsyncThrowingStream<String, Error> {
+    guard #available(iOS 26.0, *), let session = session as? ShareSpeechSession else {
+      throw ShareDictationError.osUnsupported
+    }
+    return try await session.start(input: input)
+  }
+
+  func finish() async {
+    if #available(iOS 26.0, *), let session = session as? ShareSpeechSession {
+      await session.finish()
+    }
+  }
+
+  func cancel() async {
+    if #available(iOS 26.0, *), let session = session as? ShareSpeechSession {
+      await session.cancel()
+    }
+  }
+}
+
+@available(iOS 26.0, *)
 private actor ShareSpeechSession {
   private enum SelectedModule {
     case speech(SpeechTranscriber)

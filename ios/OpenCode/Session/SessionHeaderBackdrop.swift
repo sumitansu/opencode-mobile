@@ -113,7 +113,9 @@ final class VariableBlurView: UIVisualEffectView {
   /// as a hard-edged gray slab, so there it is hidden outright and re-hidden
   /// on those traits too.
   private static let reassertsHiddenTint: Bool = {
-    if #unavailable(iOS 27) { return true }
+    if #available(iOS 26.0, *) {
+      if #unavailable(iOS 27) { return true }
+    }
     return false
   }()
 
@@ -303,8 +305,8 @@ enum HeaderBlurProbe {
     case nil: parts.append("path=?")
     }
     if let scrollView = bridge?.scrollView {
-      parts.append("edge=\(scrollView.topEdgeEffect.isHidden ? "hidden" : "shown")")
-      parts.append("style=\(scrollView.topEdgeEffect.style == .hard ? "hard" : "soft")")
+      parts.append("edge=\(scrollView.openCodeTopEdgeHidden ? "hidden" : "shown")")
+      parts.append("style=\(scrollView.openCodeTopEdgeStyleName)")
       if let window = scrollView.window {
         let pockets = scrollView.subviews
           .filter { !($0 is UICollectionReusableView) && abs($0.bounds.width - scrollView.bounds.width) < 1 && abs($0.bounds.height - scrollView.bounds.height) < 1 }
@@ -407,7 +409,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
 
   final class Controller: UIViewController {
     let hosting: UIHostingController<Content>
-    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+    private let edgeInteraction = OpenCodeScrollEdgeInteraction()
     var interactiveHeight: CGFloat = .infinity {
       didSet { (viewIfLoaded as? PassthroughView)?.interactiveHeight = interactiveHeight }
     }
@@ -418,7 +420,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
     init(rootView: Content, bridge: SessionScrollEdgeBridge) {
       hosting = UIHostingController(rootView: rootView)
       super.init(nibName: nil, bundle: nil)
-      edgeInteraction.edge = .top
+      edgeInteraction.setEdge(.top)
       edgeInteraction.scrollView = bridge.scrollView
       bridge.onScrollViewChange = { [weak self] scrollView in
         self?.connect(to: scrollView)
@@ -439,7 +441,9 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
       container.interactiveHeight = interactiveHeight
       container.trailingPassthroughWidth = trailingPassthroughWidth
       container.backgroundColor = .clear
-      container.addInteraction(edgeInteraction)
+      if let interaction = edgeInteraction.uiInteraction {
+        container.addInteraction(interaction)
+      }
       view = container
     }
 

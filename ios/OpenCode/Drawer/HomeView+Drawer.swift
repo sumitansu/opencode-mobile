@@ -82,13 +82,13 @@ extension HomeView {
     // The buttons are glass, so their bar (and its soft edge) starts part
     // way up them (`DrawerTunables.controlsReach`): rows run on behind their
     // upper part before softening. The buttons draw above their bar.
-    .safeAreaBar(edge: .bottom, spacing: 0) {
+    .openCodeSafeAreaBar(edge: .bottom, spacing: 0) {
       drawerFloatingControls(width: width, insets: insets, footerBottom: footerBottom, customBottom: customBottom)
         .padding(.top, -drawerControlsReach)
     }
     // Reduce Transparency and Increase Contrast get the opaque, crisp edge.
-    .scrollEdgeEffectStyle(hardBottomEdge ? .hard : .soft, for: .bottom)
-    .scrollEdgeEffectHidden(customBottom, for: .bottom)
+    .openCodeScrollEdgeEffectStyle(hardBottomEdge ? .hard : .soft, for: .bottom)
+    .openCodeScrollEdgeEffectHidden(customBottom, for: .bottom)
     // Another server's Home arriving in place cross-fades the header and list.
     .animation(Motion.swap.animation(reduceMotion: reducedMotion), value: store.server.persistenceID)
     .frame(width: width)
@@ -453,23 +453,23 @@ private struct DrawerFooterTrailing: View {
   var body: some View {
     let showsCall = store.drawerShowsCallButton
     let size = DrawerTunables.footerHeight.value
-    GlassEffectContainer(spacing: 0) {
+    OpenCodeGlassContainer(spacing: 0) {
       HStack(spacing: 0) {
         if showsCall {
           DrawerCallButton(store: store)
             .frame(width: size, height: size)
             .openCodeTapTarget()
             // tap-target: ok the button fills its half (`contentShape(.rect)`).
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .glassEffectUnion(id: "footer", namespace: glass)
+            .openCodeGlass(in: .capsule, interactive: true)
+            .openCodeGlassUnion(id: "footer", namespace: glass)
             .transition(.opacity)
         }
         settingsButton
           .frame(width: size, height: size)
           .openCodeTapTarget()
           // tap-target: ok the button fills its square (`contentShape(.rect)`).
-          .glassEffect(.regular.interactive(), in: .capsule)
-          .glassEffectUnion(id: "footer", namespace: glass)
+          .openCodeGlass(in: .capsule, interactive: true)
+          .openCodeGlassUnion(id: "footer", namespace: glass)
           // The call's half stands left of Settings: the orb breaks out of
           // it, and a call ending with the drawer open lands there.
           .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settings in

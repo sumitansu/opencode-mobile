@@ -217,6 +217,7 @@ nonisolated enum DictationError: Error, LocalizedError, Equatable {
   case microphoneDenied
   case localeUnsupported
   case audioFormatUnavailable
+  case osUnsupported
 
   static let avfAudioErrorDomain = "com.apple.coreaudio.avfaudio"
   private static let audioErrorDomains: Set<String> = [
@@ -235,6 +236,7 @@ nonisolated enum DictationError: Error, LocalizedError, Equatable {
     case .microphoneDenied: "Microphone access is off for OpenCode. Enable it in Settings."
     case .localeUnsupported: "Dictation isn’t available for your language yet."
     case .audioFormatUnavailable: "Couldn’t start dictation right now"
+    case .osUnsupported: "Dictation needs iOS 26 or later"
     }
   }
 
@@ -370,8 +372,7 @@ nonisolated struct DictationModel: Sendable {
 
 nonisolated extension DictationEngine {
   static func live(audio: DictationAudio) -> Self {
-    let speech = SpeechSetup()
-    return Self(
+    Self(
       isPermissionGranted: { AVAudioApplication.shared.recordPermission == .granted },
       requestPermission: { await AVAudioApplication.requestRecordPermission() },
       claimSession: {
@@ -386,7 +387,10 @@ nonisolated extension DictationEngine {
       },
       releaseSession: { audio.release($0, owner: $1) },
       loadModel: {
-        let loaded = try await speech.loadedModel()
+        guard #available(iOS 26.0, *) else {
+          throw DictationError.osUnsupported
+        }
+        let loaded = try await SpeechSetup().loadedModel()
         return DictationModel(
           start: { input, inputFormat in
             let (sequence, builder) = AsyncStream<AnalyzerInput>.makeStream()
@@ -416,6 +420,7 @@ nonisolated extension DictationEngine {
 
 /// A transcriber and its analyzer with the model loaded, and the audio
 /// format it takes. Used by one recording's closures.
+@available(iOS 26.0, *)
 nonisolated private final class LoadedSpeech: @unchecked Sendable {
   let transcriber: SpeechTranscriber
   let analyzer: SpeechAnalyzer
@@ -429,6 +434,7 @@ nonisolated private final class LoadedSpeech: @unchecked Sendable {
 }
 
 /// The speech model's locale, install and audio format, resolved once.
+@available(iOS 26.0, *)
 private actor SpeechSetup {
   /// A new analyzer with the model loaded, ready for audio.
   func loadedModel() async throws -> LoadedSpeech {
@@ -543,6 +549,7 @@ nonisolated final class DictationInput: Sendable {
   }
 
   /// Hands over the audio heard so far, then everything that follows.
+  @available(iOS 26.0, *)
   func connect(converter: BufferConverter, builder: AsyncStream<AnalyzerInput>.Continuation) {
     stream.connect(
       converter: converter.base,

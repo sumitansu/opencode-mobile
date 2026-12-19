@@ -603,8 +603,14 @@ private struct AttachmentCameraPreview: UIViewRepresentable {
     override func layoutSubviews() {
       super.layoutSubviews()
       capture?.preview.frame = bounds
+      let orientation: UIInterfaceOrientation?
+      if #available(iOS 26.0, *) {
+        orientation = window?.windowScene?.effectiveGeometry.interfaceOrientation
+      } else {
+        orientation = window?.windowScene?.interfaceOrientation
+      }
       let angle: CGFloat
-      switch window?.windowScene?.effectiveGeometry.interfaceOrientation {
+      switch orientation {
       case .landscapeLeft: angle = 180
       case .landscapeRight: angle = 0
       case .portraitUpsideDown: angle = 270

@@ -167,13 +167,23 @@ final class PhotoPillView: UIView, UIContextMenuInteractionDelegate {
   override init(frame: CGRect) {
     super.init(frame: frame)
     backgroundColor = .clear
-    glass.cornerConfiguration = .capsule()
+    if #available(iOS 26.0, *) {
+      glass.cornerConfiguration = .capsule()
+    } else {
+      glass.layer.cornerCurve = .continuous
+      glass.clipsToBounds = true
+    }
     glass.effect = Self.glassEffect(tint: nil)
     addSubview(glass)
 
     tintView.isUserInteractionEnabled = false
     tintView.backgroundColor = .tintColor
-    tintView.cornerConfiguration = .capsule()
+    if #available(iOS 26.0, *) {
+      tintView.cornerConfiguration = .capsule()
+    } else {
+      tintView.layer.cornerCurve = .continuous
+      tintView.clipsToBounds = true
+    }
     tintView.alpha = 0
     glass.contentView.addSubview(tintView)
 
@@ -315,9 +325,15 @@ final class PhotoPillView: UIView, UIContextMenuInteractionDelegate {
     let width = pillWidth(for: max(count, 0))
     glass.frame = CGRect(x: bounds.maxX - width, y: (bounds.height - height) / 2, width: width, height: height)
     tintView.frame = CGRect(x: 0, y: 0, width: width, height: height)
-    tintView.alpha = systemTint || count <= 0 ? 0 : PhotoPillTunables.tintOpacity.value
-    if systemTint { glass.effect = Self.glassEffect(tint: count > 0 ? .tintColor : nil) }
-    else if (glass.effect as? UIGlassEffect)?.tintColor != nil { glass.effect = Self.glassEffect(tint: nil) }
+    if #available(iOS 26.0, *) {
+      tintView.alpha = systemTint || count <= 0 ? 0 : PhotoPillTunables.tintOpacity.value
+      if systemTint { glass.effect = Self.glassEffect(tint: count > 0 ? .tintColor : nil) }
+      else if (glass.effect as? UIGlassEffect)?.tintColor != nil { glass.effect = Self.glassEffect(tint: nil) }
+    } else {
+      tintView.alpha = count <= 0 ? 0 : (systemTint ? 1 : PhotoPillTunables.tintOpacity.value)
+      glass.layer.cornerRadius = height / 2
+      tintView.layer.cornerRadius = height / 2
+    }
 
     let line = metrics.lineHeight
     let y = (height - line) / 2
@@ -394,11 +410,14 @@ final class PhotoPillView: UIView, UIContextMenuInteractionDelegate {
     }
   }
 
-  private static func glassEffect(tint: UIColor?) -> UIGlassEffect {
-    let effect = UIGlassEffect(style: .regular)
-    effect.isInteractive = true
-    effect.tintColor = tint
-    return effect
+  private static func glassEffect(tint: UIColor?) -> UIVisualEffect {
+    if #available(iOS 26.0, *) {
+      let effect = UIGlassEffect(style: .regular)
+      effect.isInteractive = true
+      effect.tintColor = tint
+      return effect
+    }
+    return UIBlurEffect(style: .systemUltraThinMaterial)
   }
 
   func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {

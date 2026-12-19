@@ -22,6 +22,11 @@ nonisolated enum OpenCodeScrollEdgeStyle {
   case soft
 }
 
+nonisolated func openCodeCloseButtonRole() -> ButtonRole? {
+  if #available(iOS 26.0, *) { return .close }
+  return nil
+}
+
 extension View {
   /// Liquid Glass, optionally tinted or interactive, with an iOS 18 material fallback.
   @ViewBuilder
@@ -74,11 +79,11 @@ extension View {
     modifier(OpenCodeGlassButtonModifier(prominent: prominent))
   }
 
-  func openCodeGlassID<ID: Hashable>(_ id: ID, in namespace: Namespace.ID) -> some View {
+  func openCodeGlassID<ID: Hashable & Sendable>(_ id: ID, in namespace: Namespace.ID) -> some View {
     modifier(OpenCodeGlassIDModifier(id: id, namespace: namespace))
   }
 
-  func openCodeGlassUnion<ID: Hashable>(id: ID, namespace: Namespace.ID) -> some View {
+  func openCodeGlassUnion<ID: Hashable & Sendable>(id: ID, namespace: Namespace.ID) -> some View {
     modifier(OpenCodeGlassUnionModifier(id: id, namespace: namespace))
   }
 
@@ -141,7 +146,7 @@ struct OpenCodeGlassContainer<Content: View>: View {
   }
 }
 
-struct OpenCodeGlassIDModifier<ID: Hashable>: ViewModifier {
+struct OpenCodeGlassIDModifier<ID: Hashable & Sendable>: ViewModifier {
   let id: ID
   let namespace: Namespace.ID
 
@@ -155,7 +160,7 @@ struct OpenCodeGlassIDModifier<ID: Hashable>: ViewModifier {
   }
 }
 
-struct OpenCodeGlassUnionModifier<ID: Hashable>: ViewModifier {
+struct OpenCodeGlassUnionModifier<ID: Hashable & Sendable>: ViewModifier {
   let id: ID
   let namespace: Namespace.ID
 

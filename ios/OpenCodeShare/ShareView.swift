@@ -807,7 +807,7 @@ private struct ShareSessionSearch: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", systemImage: "xmark", role: .close, action: onClose)
+          Button("Close", systemImage: "xmark", role: openCodeCloseButtonRole(), action: onClose)
         }
       }
     }

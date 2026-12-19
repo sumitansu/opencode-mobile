@@ -33,7 +33,7 @@ private struct CloseButton: ToolbarContent {
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
-      Button(role: .close) { dismiss() }
+      Button(role: openCodeCloseButtonRole()) { dismiss() }
         .accessibilityIdentifier("server-details-tray-close")
     }
   }

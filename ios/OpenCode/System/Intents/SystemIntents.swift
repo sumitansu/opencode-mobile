@@ -7,6 +7,7 @@ import Foundation
 struct OpenSessionIntent: OpenIntent {
   static let title: LocalizedStringResource = "Open Session"
   static let description = IntentDescription("Opens a session in OpenCode.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
 
   @Parameter(title: "Session")
@@ -27,6 +28,7 @@ struct OpenSessionIntent: OpenIntent {
 struct NewSessionIntent: AppIntent {
   static let title: LocalizedStringResource = "New Session"
   static let description = IntentDescription("Starts a new session in OpenCode.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
 
   @Parameter(title: "Project")
@@ -50,6 +52,7 @@ struct NewSessionIntent: AppIntent {
 struct StartVoiceCallIntent: AppIntent {
   static let title: LocalizedStringResource = "Start Voice Call"
   static let description = IntentDescription("Starts a voice call with OpenCode in a session. Without a session, the call starts in the one you viewed last.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
 
   @Parameter(title: "Session")
@@ -84,6 +87,7 @@ struct StartVoiceCallIntent: AppIntent {
 struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent {
   static let title: LocalizedStringResource = "Start Voice Call in Background"
   static let description = IntentDescription("Starts a voice call with OpenCode without opening the app. The call shows in the Dynamic Island and on the Lock Screen.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
   /// How long the call has to reach Connecting before the app opens instead.

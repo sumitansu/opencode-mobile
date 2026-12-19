@@ -65,6 +65,7 @@ struct SessionControlConfiguration: ControlConfigurationIntent {
 struct StartCallControlIntent: AppIntent {
   static let title: LocalizedStringResource = "Start Call"
   static let description = IntentDescription("Starts a voice call in the session the control is set up for.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
   static let isDiscoverable = false
 
@@ -89,6 +90,7 @@ struct StartCallControlIntent: AppIntent {
 struct OpenSessionControlIntent: AppIntent {
   static let title: LocalizedStringResource = "Open Session"
   static let description = IntentDescription("Opens the session the control is set up for.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
   static let isDiscoverable = false
 
@@ -111,6 +113,7 @@ struct OpenSessionControlIntent: AppIntent {
 struct NewSessionControlIntent: AppIntent {
   static let title: LocalizedStringResource = "New Session"
   static let description = IntentDescription("Opens a new OpenCode session.")
+  @available(iOS 26.0, *)
   static let supportedModes: IntentModes = .foreground
   static let isDiscoverable = false
 

@@ -1,16 +1,10 @@
 # OpenCode Mobile
 
-The OpenCode apps for iOS and Android, the notification relay, and the packages they share.
+OpenCode for iOS: a native SwiftUI client for OpenCode V2.
 
-| Folder | What | Stack |
-| --- | --- | --- |
-| [ios/](ios/) | OpenCode for iOS | SwiftUI, TCA, Tuist-style `Project.swift` |
-| [android/](android/) | OpenCode for Android | Kotlin, Jetpack Compose, Gradle |
-| [relay/](relay/) | Notify relay: completion callbacks to APNs and FCM | Cloudflare Worker, Bun |
-| [packages/voice-logs/](packages/voice-logs/) | Developer voice log sink | TypeScript, Worker |
+The app lives in [ios/](ios/). Build, test and architecture notes are in
+[ios/README.md](ios/README.md) and [ios/AGENTS.md](ios/AGENTS.md).
 
-## Branches and releases
-
-Every change merges to `dev`. Each project ships on its own, from the workflows in
-`.github/workflows`: the apps release from `dev` and are tagged `ios/v*` and `android/v*`. The relay
-deploys its dev stage from `dev`, and the live relay when `production` is fast-forwarded from `dev`.
+Every change merges to `dev`. `.github/workflows/ios-release.yml` cuts an `ios/v*`
+tag and GitHub release from `dev` when `ios/` has changed; the tag starts Xcode
+Cloud, which builds and ships to TestFlight.

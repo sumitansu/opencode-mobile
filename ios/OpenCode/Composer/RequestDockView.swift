@@ -386,9 +386,9 @@ struct RequestDockView: View {
     // whole panel still takes the drag that catches it, × and Back's
     // overhang included.
     .contentShape(RequestCollapseClip(overhang: Self.edge))
-    .gesture(RequestCollapseGesture(isCollapsed: collapsed, gesture: panelGesture) { phase, translation, velocity in
+    .requestCollapseGesture(isCollapsed: collapsed, gesture: panelGesture) { phase, translation, velocity in
       collapseDragged(form.id, phase: phase, translation: translation, velocity: velocity)
-    })
+    }
     .onDisappear {
       // The panel went mid-drag: its drag's end won't come.
       drag = nil

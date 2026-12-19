@@ -252,6 +252,7 @@ final class RequestCollapsePanRecognizer: UIPanGestureRecognizer {
 
 enum RequestCollapsePhase: Equatable { case changed, ended, cancelled }
 
+@available(iOS 18.0, *)
 struct RequestCollapseGesture: UIGestureRecognizerRepresentable {
   var isCollapsed: Bool
   var gesture: RequestPanelGesture
@@ -286,6 +287,39 @@ struct RequestCollapseGesture: UIGestureRecognizerRepresentable {
     case .ended: context.coordinator.onChange(.ended, translation, velocity)
     case .cancelled, .failed: context.coordinator.onChange(.cancelled, translation, velocity)
     default: break
+    }
+  }
+}
+
+
+extension View {
+  @ViewBuilder
+  func requestCollapseGesture(
+    isCollapsed: Bool,
+    gesture: RequestPanelGesture,
+    onChange: @escaping (RequestCollapsePhase, CGFloat, CGFloat) -> Void
+  ) -> some View {
+    if #available(iOS 18.0, *) {
+      self.gesture(RequestCollapseGesture(isCollapsed: isCollapsed, gesture: gesture, onChange: onChange))
+    } else {
+      self.simultaneousGesture(
+        DragGesture(minimumDistance: 6)
+          .onChanged { value in
+            let dx = value.translation.width
+            let dy = value.translation.height
+            guard abs(dy) > abs(dx) * 1.2, isCollapsed ? dy < 0 : dy > 0 else { return }
+            onChange(.changed, dy, 0)
+          }
+          .onEnded { value in
+            let dx = value.translation.width
+            let dy = value.translation.height
+            if abs(dy) > abs(dx) * 1.2 {
+              onChange(.ended, dy, 0)
+            } else {
+              onChange(.cancelled, dy, 0)
+            }
+          }
+      )
     }
   }
 }

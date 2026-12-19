@@ -653,6 +653,59 @@ private struct TranscriptUserBubble: View {
   }
 }
 
+/// Renders a goal notice as a user-style message, labeled “Goal” with the
+/// goal mark’s target disc above its bubble.
+struct TranscriptGoalMessageView: View {
+  let id: String
+  let objective: String
+  var fold = UserBubbleFold.State()
+  var onCopy: (String) -> Void = { _ in }
+
+  var body: some View {
+    VStack(alignment: .trailing, spacing: TranscriptMetrics.clustered) {
+      HStack(spacing: 4) {
+        Canvas { context, size in
+          let cell = min(size.width, size.height) / 7
+          let mid = CGPoint(x: size.width / 2, y: size.height / 2)
+          for row in -3...3 {
+            for column in -3...3 {
+              let distance = Double(column * column + row * row).squareRoot()
+              if distance > 3.5 { continue }
+              let light = distance < 0.5 ? 1.0 : distance >= 2.8 ? 0.8 : 0.12
+              let center = CGPoint(x: mid.x + CGFloat(column) * cell, y: mid.y + CGFloat(row) * cell)
+              let radius = cell * 0.33
+              context.fill(
+                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+                with: .color(.accentColor.opacity(light))
+              )
+            }
+          }
+        }
+        .frame(width: 14, height: 14)
+        .accessibilityHidden(true)
+        Text("Goal")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+      .padding(.trailing, TranscriptMetrics.contentGutter)
+      .padding(.bottom, TranscriptMetrics.clustered - 2)
+      TranscriptUserBubble(
+        text: objective,
+        isPending: false,
+        itemID: id,
+        reveal: .rest,
+        failedSend: nil,
+        pendingActions: nil,
+        onCopy: onCopy,
+        onRevertToHere: nil,
+        corners: .round,
+        fold: fold
+      )
+    }
+    .frame(maxWidth: .infinity, alignment: .trailing)
+  }
+}
+
 /// Applies `.accessibilityValue` only when the message has a non-empty status
 /// (pending or failed), so an ordinary delivered bubble does not clobber the
 /// selection text view's `accessibilityValue`.

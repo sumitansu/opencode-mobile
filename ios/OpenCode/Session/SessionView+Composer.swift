@@ -136,6 +136,7 @@ extension SessionView {
     composerPillStack
       .animation(composerColumnAnimation(opening: !queuedMessages.isEmpty), value: queuedMessages.map(\.id))
       .animation(composerColumnAnimation(opening: store.hasBackgroundWork), value: store.hasBackgroundWork)
+      .animation(composerColumnAnimation(opening: store.goal != nil), value: store.goal != nil)
       .animation(composerColumnAnimation(opening: callCapsuleStatus != nil), value: callCapsuleStatus)
   }
 
@@ -167,6 +168,7 @@ extension SessionView {
     recentPeekShown: Bool = false,
     plusCameraExpanded: Bool = false,
     showsBackgroundWork: Bool = false,
+    showsGoal: Bool = false,
     autocompleteShown: Bool = false,
     requestPanelTracking: Bool = false,
     requestPanelBottom: CGFloat? = nil,
@@ -175,7 +177,7 @@ extension SessionView {
   ) -> Bool {
     let covered = dictationHold != nil || attachmentMenu != .closed || attachmentMenuTouching
       || photoSheetShown || recentPeekShown || plusCameraExpanded
-      || showsBackgroundWork || autocompleteShown
+      || showsBackgroundWork || showsGoal || autocompleteShown
       || requestPanelTracking
     guard !covered else { return true }
     guard let start else { return false }
@@ -195,6 +197,7 @@ extension SessionView {
       recentPeekShown: recentPeek.isShown,
       plusCameraExpanded: plusCamera.expanded,
       showsBackgroundWork: showsBackgroundWork,
+      showsGoal: showsGoal,
       autocompleteShown: autocompleteController.isShown,
       requestPanelTracking: requestPanelGesture.isTracking,
       requestPanelBottom: docksRequest ? attachmentMenuAnchors.composer.minY : nil,
@@ -204,7 +207,7 @@ extension SessionView {
   }
 
   var hasComposerPills: Bool {
-    store.hasBackgroundWork || !queuedMessages.isEmpty || callCapsuleStatus != nil
+    store.hasBackgroundWork || store.goal != nil || !queuedMessages.isEmpty || callCapsuleStatus != nil
   }
 
   /// The call's status pill: reconnecting, or a lost call.
@@ -216,17 +219,21 @@ extension SessionView {
   /// The pill rows' layout and where Jump to latest stands: `ComposerPillRows`.
   @ViewBuilder private var composerPillStack: some View {
     let hasActivity = store.hasBackgroundWork
+    let goalStatus = store.goal?.status
     let hasQueued = !queuedMessages.isEmpty
     let callStatus = callCapsuleStatus
-    if hasActivity || hasQueued || callStatus != nil {
+    if hasActivity || goalStatus != nil || hasQueued || callStatus != nil {
       ComposerPillRows(
         hasActivity: hasActivity,
+        hasGoal: goalStatus != nil,
         hasCall: callStatus != nil,
         hasQueued: hasQueued,
         activity: { backgroundActivity },
         activityProbe: { BackgroundWorkCapsuleSpace(
           agents: store.activeSubagents.count, shells: store.backgroundShells.count, scripts: store.backgroundScripts.count
         ) },
+        goal: { goalActivity(goalStatus) },
+        goalProbe: { goalActivityProbe(goalStatus) },
         call: {
           if let callStatus {
             VoiceCallStatusCapsule(status: callStatus) { callStore?.send($0.action) }
@@ -262,6 +269,20 @@ extension SessionView {
     )
       .backgroundActivityAnchor()
       .transition(.identity)
+  }
+
+  /// The goal capsule's place in the pill row, beside background work.
+  /// `GoalPresentation` draws the capsule and panel above the composer.
+  @ViewBuilder private func goalActivity(_ status: OpenCodeGoal.Status?) -> some View {
+    if let status {
+      GoalCapsuleSpace(status: status)
+        .goalActivityAnchor()
+        .transition(.identity)
+    }
+  }
+
+  @ViewBuilder private func goalActivityProbe(_ status: OpenCodeGoal.Status?) -> some View {
+    if let status { GoalCapsuleSpace(status: status) }
   }
 
   func sendMessage(_ action: SessionFeature.Action = .sendTapped) {
@@ -507,6 +528,7 @@ extension SessionView {
       // may never change again, so the glass takes it as laid out now.
       if let height = requestPanelGesture.laidOut { followRequestPanel(height: height) }
       showsBackgroundWork = false
+      showsGoal = false
       // The call's card makes way in `floatingCallCoverage`.
       if attachmentMenu != .closed {
         withAnimation(AttachmentMenuMotion.close(reduceMotion: reducedMotion)) { attachmentMenu = .closed }
@@ -762,14 +784,11 @@ extension SessionView {
     let textView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
     guard textView?.isSuppressingFocusAfterSwipe != true else { return }
     if attachmentMenu != .closed { closeAttachmentMenu() }
-    if let textView, textView.window != nil, textView.isReachable(ignoringFade: false) {
-      _ = textView.becomeFirstResponder()
-    }
-    if !messageFieldFocused {
-      withAnimation(composerFocusAnimation) {
-        messageFieldFocused = true
-      }
-    }
+    // Open the row first and let focus follow on the next turn (as
+    // `focusComposer` does): becoming first responder inside the tap handler
+    // raises the keyboard ahead of the composer's expansion and stalls the
+    // tap's own update, so the keys arrive over the bar before it opens.
+    focusComposer()
   }
 
   var composer: some View {

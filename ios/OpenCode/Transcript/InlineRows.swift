@@ -117,7 +117,7 @@ nonisolated struct InlineToolRow: Equatable, Identifiable, Sendable {
           }
         }
         rows.append(.init(id: id, memberIDs: [id], kind: .tool(call)))
-      case let .notice(id, text, isError, _):
+      case let .notice(id, text, isError, _, _):
         plain = nil
         rows.append(.init(id: id, memberIDs: [id], kind: .notice(text: text, isError: isError)))
       default:

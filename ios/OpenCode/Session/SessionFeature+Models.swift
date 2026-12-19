@@ -259,6 +259,8 @@ extension SessionFeature {
       state.endedShellIDs = []
       state.jobs = [:]
       state.jobChangesDuringRefresh = [:]
+      state.goal = nil
+      state.isSendingGoalCommand = false
       state.stoppingIDs = []
       state.shellOutput = nil
       // The parent's page never stays over a subagent (or back).

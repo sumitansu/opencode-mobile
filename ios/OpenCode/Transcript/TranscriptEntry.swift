@@ -185,6 +185,12 @@ nonisolated enum TranscriptEntry: Identifiable, Equatable, Sendable {
         if call.status == .running || call.status == .streaming { continue }
         flush()
         entries.append(.single(item))
+      case let .notice(_, _, _, _, goal) where goal != nil:
+        // A goal's kickoff reads as the user's own message, not an update.
+        endReply()
+        turnHasRunError = false
+        flush()
+        entries.append(.single(item))
       case .tool, .notice:
         append(item, to: .tools)
       case .userText, .userImages, .userFiles:
@@ -235,6 +241,7 @@ nonisolated enum TranscriptEntry: Identifiable, Equatable, Sendable {
       case let .tool(_, call) where call.name == "question"
         && (call.questions != nil || call.status == .running || call.status == .streaming):
         call.status == .running || call.status == .streaming ? .passes : .breaks
+      case let .notice(_, _, _, _, goal) where goal != nil: .breaks
       case .tool, .notice: .run("tools")
       case .userText, .userImages, .userFiles: .run("user:\(promptID(for: item) ?? item.id)")
       case .sendFailure, .runRetry: .passes

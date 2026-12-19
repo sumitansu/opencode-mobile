@@ -105,6 +105,8 @@ nonisolated struct OpenCodeClient: Sendable {
   var stopShell: @Sendable (_ server: OpenCodeServer, _ directory: String, _ shellID: String) async throws(OpenCodeClientError) -> Void
   /// Running background jobs in the session's tree (`descendants`).
   var runningJobs: @Sendable (_ server: OpenCodeServer, _ sessionID: String) async throws(OpenCodeClientError) -> [OpenCodeJob]
+  /// The session's goal, or nil without one (`POST /api/rpc/opencode.goal/get`).
+  var goal: @Sendable (_ server: OpenCodeServer, _ directory: String, _ sessionID: String) async throws(OpenCodeClientError) -> OpenCodeGoal? = { _, _, _ in nil }
   /// Cancels a running job and the work it started (a whole Code Mode script).
   var cancelJob: @Sendable (_ server: OpenCodeServer, _ jobID: String) async throws(OpenCodeClientError) -> Void
   /// Moves the session's blocking shells to the background. A no-op when the session is idle.
@@ -237,6 +239,7 @@ nonisolated extension OpenCodeClient: DependencyKey, TestDependencyKey {
     shellOutput: requestShellOutput,
     stopShell: requestStopShell,
     runningJobs: requestRunningJobs,
+    goal: requestGoal,
     cancelJob: requestCancelJob,
     moveToBackground: requestMoveToBackground,
     viewSession: requestViewSession,
@@ -289,6 +292,7 @@ nonisolated extension OpenCodeClient: DependencyKey, TestDependencyKey {
     client.contextUsage = { _, _ in .inconclusive }
     client.moveToBackground = { _, _ in }
     client.runningJobs = { _, _ in [] }
+    client.goal = { _, _, _ in nil }
     client.cancelJob = { _, _ in }
     client.defaultDirectory = { _ in nil }
     client.moveSession = { _, _, _ throws(OpenCodeClientError) in throw OpenCodeClientError(message: "Unstubbed") }

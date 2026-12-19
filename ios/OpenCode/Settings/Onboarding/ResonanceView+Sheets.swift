@@ -363,13 +363,17 @@ struct ResonanceManualSheet: View {
   }
 
   private var sheetDrag: some Gesture {
-    DragGesture(minimumDistance: 1)
+    // Global coordinates: the sheet's own offset moves its local space with
+    // the finger, so a local drag reads the translation back as it shrinks
+    // and the sheet jitters up and down mid-drag.
+    DragGesture(minimumDistance: 1, coordinateSpace: .global)
       .onChanged { value in
         dragOffset = max(0, value.translation.height)
       }
       .onEnded { value in
         if value.translation.height > 80 {
-          dragOffset = 0
+          // Left where the finger let go: the removal transition slides it
+          // down from here instead of jumping back up first.
           onCancel()
         } else {
           withAnimation(ResonanceTunables.sheet.animation(reduceMotion: reduceMotion)) {

@@ -78,6 +78,36 @@ nonisolated extension OpenCodeClient {
     }
   }
 
+  /// `Goal.State`: only the fields the goal pill reads. Unknown fields
+  /// (`id`, `rounds`, `maxRounds`, `boot`, `updatedAt`) are ignored, and an
+  /// unknown status reads as no goal.
+  struct GoalInfo: Decodable, Sendable {
+    var objective: String
+    var status: String
+    var reason: String?
+
+    var goal: OpenCodeGoal? {
+      OpenCodeGoal.Status(rawValue: status).map {
+        OpenCodeGoal(objective: objective, status: $0, reason: reason)
+      }
+    }
+  }
+
+  struct GoalGetPayload: Decodable, Sendable {
+    var output: GoalInfo?
+  }
+
+  struct GoalGetBody: Encodable, Sendable {
+    struct Input: Encodable, Sendable { var sessionID: String }
+    var input: Input
+  }
+
+  /// `rpc.opencode.goal.changed`'s payload: `goal` is null when cleared.
+  struct GoalChangedPayload: Decodable, Sendable {
+    var sessionID: String
+    var goal: GoalInfo?
+  }
+
   // Required fields that only OpenCode reports make decoding reject other
   // servers, even though the values themselves are never read.
   /// V2 `GET /api/info`: the fields every V2 server sends, and the

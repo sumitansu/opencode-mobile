@@ -71,6 +71,7 @@ extension SessionView {
       withTransaction(still) {
         attachmentMenu = .closed
         showsBackgroundWork = false
+        showsGoal = false
       }
       resetPhotoSheet()
       closeModelPanels()

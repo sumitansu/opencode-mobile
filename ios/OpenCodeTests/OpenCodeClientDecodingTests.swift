@@ -559,7 +559,7 @@ struct OpenCodeClientDecodingTests {
   ])
   func syntheticNoticesSayHowTheWorkEnded(metadata: String, text: String, isError: Bool) throws {
     let history = try OpenCodeClient.decodeTranscript(Data(#"{"data":[{"id":"msg_n","type":"synthetic","text":"<raw>model-facing</raw>","description":"Review","metadata":\#(metadata)}]}"#.utf8))
-    guard case let .notice("msg_n", shown, error, kind?)? = history.first, history.count == 1 else {
+    guard case let .notice("msg_n", shown, error, kind?, _)? = history.first, history.count == 1 else {
       Issue.record("Expected one notice: \(history)")
       return
     }

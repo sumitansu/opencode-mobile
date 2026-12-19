@@ -383,6 +383,19 @@ nonisolated struct OpenCodeJob: Equatable, Identifiable, Sendable {
   var ownerSessionID: String { kind == .subagent ? childSessionID ?? sessionID : sessionID }
 }
 
+/// A session's goal (`Goal.State`): what `/goal` set, and where the server's
+/// loop stands on it.
+nonisolated struct OpenCodeGoal: Equatable, Sendable {
+  enum Status: String, Equatable, Sendable {
+    case active, paused, complete
+  }
+
+  var objective: String
+  var status: Status
+  /// Why it last changed: the reviewer's words, or what paused it.
+  var reason: String?
+}
+
 /// A backgrounded Code Mode script's row: its first line, or its job's ID.
 nonisolated struct BackgroundScript: Equatable, Identifiable, Sendable {
   var id: String

@@ -10,14 +10,19 @@ import SwiftUI
 /// when that row has room for it too, its slot open only while it shows;
 /// otherwise it floats above the rows' trailing end, clear of every pill,
 /// as it floats over the composer without pills.
-struct ComposerPillRows<Activity: View, ActivityProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View>: View {
+struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View>: View {
   let hasActivity: Bool
+  /// The goal capsule stands right of background work.
+  var hasGoal = false
   /// A call's status pill, on the right before any queued pill.
   var hasCall = false
   let hasQueued: Bool
   /// The background-work capsule's place, and its size alone.
   @ViewBuilder let activity: () -> Activity
   @ViewBuilder let activityProbe: () -> ActivityProbe
+  /// The goal capsule's place, and its size alone.
+  @ViewBuilder let goal: () -> Goal
+  @ViewBuilder let goalProbe: () -> GoalProbe
   /// The call's capsule; it lays out at its own size, so it is its own probe.
   @ViewBuilder let call: () -> Call
   /// The queued pill, and its size alone at full width.
@@ -48,6 +53,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Call: View, Queued:
   private func row(jumpInRow: Bool) -> some View {
     HStack(spacing: 8) {
       if hasActivity { activity() }
+      if hasGoal { goal() }
       Spacer(minLength: 0)
       // One group, so a closed jump slot leaves no gap at the trailing edge.
       HStack(spacing: 0) {
@@ -66,6 +72,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Call: View, Queued:
   private func rowProbe(jumpSlot: Bool) -> some View {
     HStack(spacing: 8) {
       if hasActivity { activityProbe() }
+      if hasGoal { goalProbe() }
       Spacer(minLength: 0)
       HStack(spacing: 0) {
         if hasCall { call() }
@@ -84,6 +91,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Call: View, Queued:
     let jumpInRow = jumpInRow && hasQueued
     return VStack(alignment: .trailing, spacing: ComposerTunables.pillGap.value) {
       if hasActivity { activity().frame(maxWidth: .infinity, alignment: .leading) }
+      if hasGoal { goal().frame(maxWidth: .infinity, alignment: .leading) }
       if hasCall { call().frame(maxWidth: .infinity, alignment: .trailing) }
       if hasQueued {
         ZStack(alignment: .trailing) {

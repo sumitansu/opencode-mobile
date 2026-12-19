@@ -33,8 +33,9 @@ private struct BackgroundWorkCoversPillsKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  /// The open panel covers the composer pills beside and above the capsule.
-  fileprivate var backgroundWorkCoversPills: Bool {
+  /// An open capsule panel (background work or the goal) covers the
+  /// composer pills beside and above the capsule.
+  var backgroundWorkCoversPills: Bool {
     get { self[BackgroundWorkCoversPillsKey.self] }
     set { self[BackgroundWorkCoversPillsKey.self] = newValue }
   }
@@ -174,11 +175,12 @@ struct BackgroundWorkCounts: View {
 /// faint, and in a little behind the opening.
 private struct Opening: ViewModifier {
   let isOpen: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
     content
       .fixedSize()
-      .animation(Motion.swap.animation(isOpen ? .enter : .exit, reduceMotion: false)) {
+      .animation(Motion.swap.animation(isOpen ? .enter : .exit, reduceMotion: reduceMotion)) {
         $0.blur(radius: isOpen ? 0 : 3).opacity(isOpen ? 1 : 0)
       }
       .frame(width: isOpen ? nil : 0, alignment: .leading)
@@ -322,7 +324,6 @@ private struct BackgroundWorkPresentation: ViewModifier {
     let active = (agents: store.activeSubagents, shells: store.backgroundShells, scripts: store.backgroundScripts)
     let hasWork = !active.agents.isEmpty || !active.shells.isEmpty || !active.scripts.isEmpty
     content
-      .environment(\.backgroundWorkCoversPills, stage == .panel)
       .overlayPreferenceValue(BackgroundActivityAnchorKey.self) { anchor in
         GeometryReader { proxy in
           surface(live: anchor.map { proxy[$0] }, active: active, hasWork: hasWork, drag: currentDrag, in: proxy)

@@ -480,7 +480,7 @@ extension SessionFeature {
       recordPromotion(id, in: &state)
     }
     guard !state.pendingNoticeIDs.isEmpty else { return }
-    for case let .notice(id, _, _, _) in items {
+    for case let .notice(id, _, _, _, _) in items {
       if state.pendingNoticeIDs.remove(id) != nil { recordPromotion(id, in: &state) }
     }
   }
@@ -620,7 +620,7 @@ extension SessionFeature {
         id == files
       case let .tool(id, call):
         call.messageID == messageID || id == messageID || id.hasPrefix(prefix)
-      case let .assistantMarkdown(id, _, _), let .info(id, _), let .notice(id, _, _, _), let .sendFailure(id, _),
+      case let .assistantMarkdown(id, _, _), let .info(id, _), let .notice(id, _, _, _, _), let .sendFailure(id, _),
            let .runError(id, _), let .runRetry(id, _), let .undone(id, _):
         id == messageID || id.hasPrefix(prefix)
       }

@@ -253,7 +253,13 @@ struct ComposerSurface<Panel: View>: ViewModifier {
         .frame(height: extent)
         .allowsHitTesting(false)
       content
-        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+        // Only an expansion's glass reaches above the bar; ordinary focus
+        // expansion changes the bar's height every frame, and writing this
+        // state then re-evaluated the whole composer surface each frame.
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+          guard expansion != nil, barHeight != height else { return }
+          barHeight = height
+        }
         // Under an expansion the bar's row fades with the glass's reach, so
         // it only shows once the glass has nearly settled back onto it.
         .modifier(ReachFade(reach: reduceMotion ? (expansionOpen ? 1_000 : 0) : expansionReach, range: ComposerExpansion.barFade, showsAbove: false))

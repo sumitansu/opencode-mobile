@@ -49,9 +49,15 @@ struct ComposerKeyboardMorph<Content: View>: View {
           withTransaction(Transaction(animation: nil)) { focusProgress = 0 }
         }
       }
-      .onChange(of: keyboard.progress > 0.99) { _, up in
-        // Up with the keyboard, its frames own the row again.
-        if up { withTransaction(Transaction(animation: nil)) { focusProgress = 0 } }
+      .background {
+        ComposerKeyboardProbe(progress: keyboard, focused: focused)
+        // Observe the keyboard's progress in its own tiny view: reading it
+        // in this body re-evaluated the whole composer subtree every frame
+        // of the keyboard's animation.
+        KeyboardSettledObserver(progress: keyboard) { up in
+          guard up else { return }
+          withTransaction(Transaction(animation: nil)) { focusProgress = 0 }
+        }
       }
       // Under Reduce Motion the layout switches at once. Focus changes inside
       // UIKit's keyboard animation, which would animate the switch with the
@@ -63,7 +69,6 @@ struct ComposerKeyboardMorph<Content: View>: View {
         }
       }
       .onAppear { if reducedMotion { reducedExpanded = expanded } }
-      .background { ComposerKeyboardProbe(progress: keyboard, focused: focused) }
       .onChange(of: pinned) { _, pinned in
         // Already open with the keyboard: nothing moves.
         let animation = pinned && keyboard.progress > 0.99 ? nil : DockedKeyboard.focusAnimation
@@ -74,6 +79,22 @@ struct ComposerKeyboardMorph<Content: View>: View {
         ComposerKeyboardTrace.expanded(expanded)
       }
       #endif
+  }
+}
+
+/// Only this tiny view observes the keyboard's progress crossing the top:
+/// up with the keyboard, its frames own the row again (`focusProgress`
+/// clears).
+private struct KeyboardSettledObserver: View {
+  let progress: ComposerKeyboardProgress
+  let onChange: (Bool) -> Void
+
+  var body: some View {
+    Color.clear
+      .frame(width: 0, height: 0)
+      .onChange(of: progress.progress > 0.99) { _, up in onChange(up) }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 

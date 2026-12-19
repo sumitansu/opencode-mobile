@@ -591,7 +591,7 @@ extension SessionFeatureTests {
     let first = OpenCodeTranscriptItem.userText(id: "msg_first", text: "First")
     let transient: OpenCodeTranscriptItem = switch kind {
     case "info": .info(id: "transient", text: "Temporary")
-    case "notice": .notice(id: "transient", text: "Temporary")
+    case "notice": .notice(id: "transient", text: "Temporary", goal: nil)
     default: .assistantMarkdown(id: "msg_reply-text-0", blocks: [])
     }
     let initial = kind == "projection" ? [transient] : [first, transient]

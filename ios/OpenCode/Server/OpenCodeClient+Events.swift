@@ -60,6 +60,9 @@ nonisolated enum OpenCodeServerEvent: Equatable, Sendable {
   case shellEnded(shellID: String)
   /// `experimental.job.updated`, ephemeral too: reconnects re-list running jobs.
   case jobUpdated(OpenCodeJob)
+  /// `rpc.opencode.goal.changed`: the session's goal was set, changed, or
+  /// cleared (nil). Ephemeral; reconnects read it again.
+  case goalChanged(sessionID: String, goal: OpenCodeGoal?)
   /// A project's name, repository, or icon metadata changed on the server.
   case projectUpdated(OpenCodeProject)
   /// `model.updated` or `provider.updated` (`.models`), `agent.updated`
@@ -84,7 +87,8 @@ nonisolated enum OpenCodeServerEvent: Equatable, Sendable {
          let .inputCancelled(sessionID, _),
          let .contentBatch(sessionID, _),
          let .messageInvalidated(sessionID),
-         let .revertChanged(sessionID, _, _):
+         let .revertChanged(sessionID, _, _),
+         let .goalChanged(sessionID, _):
       return sessionID
     case let .shellStarted(shell):
       return shell.sessionID
@@ -696,6 +700,8 @@ nonisolated extension OpenCodeClient {
     var _tag: String?
     /// `experimental.job.updated`'s job.
     var job: OpenCodeJob?
+    /// `rpc.opencode.goal.changed`'s payload.
+    var goalChanged: GoalChangedPayload?
 
     private struct JobPayload: Decodable { var info: JobInfo }
 
@@ -725,6 +731,7 @@ nonisolated extension OpenCodeClient {
       "permission.asked", "form.created", "permission.replied", "form.replied", "form.cancelled",
       "shell.created", "shell.exited", "shell.deleted",
       "project.updated",
+      "rpc.opencode.goal.changed",
     ]
 
     init(from decoder: Decoder) throws {
@@ -742,6 +749,10 @@ nonisolated extension OpenCodeClient {
         // Its `info` is a job, not a shell.
         data = nil
         job = (try? container.decodeIfPresent(JobPayload.self, forKey: .data))?.info.job
+      } else if type == "rpc.opencode.goal.changed" {
+        // A missing or malformed payload is ignored, like any other frame.
+        data = nil
+        goalChanged = try? container.decodeIfPresent(GoalChangedPayload.self, forKey: .data)
       } else if let type, Self.handledTypes.contains(type) {
         data = try? container.decodeIfPresent(Payload.self, forKey: .data)
       } else {
@@ -987,6 +998,9 @@ nonisolated extension OpenCodeClient {
       return .shellEnded(shellID: id)
     case "experimental.job.updated":
       return envelope.job.map { .jobUpdated($0) }
+    case "rpc.opencode.goal.changed":
+      guard let payload = envelope.goalChanged else { return nil }
+      return .goalChanged(sessionID: payload.sessionID, goal: payload.goal?.goal)
     default:
       return nil
     }

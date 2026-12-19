@@ -14,6 +14,8 @@ extension TranscriptEntry {
     switch self {
     case let .userGroup(_, _, startsTurn):
       (startsTurn ? TranscriptMetrics.turnHalf : 0, TranscriptMetrics.turnHalf)
+    case let .single(.notice(_, _, _, _, goal)) where goal != nil:
+      (TranscriptMetrics.turnHalf, TranscriptMetrics.turnHalf)
     case .single(.compaction):
       (TranscriptMetrics.sectionHalf, TranscriptMetrics.sectionHalf)
     case .single(.modelSwitch):
@@ -340,7 +342,7 @@ struct TranscriptEntryView: View {
     let toolCount = tools.count { if case .tool = $0 { true } else { false } }
     if toolCount == 0 {
       let notices = tools.compactMap { item -> (heading: String, kind: TranscriptNoticeKind?)? in
-        guard case let .notice(_, text, _, kind) = item else { return nil }
+        guard case let .notice(_, text, _, kind, _) = item else { return nil }
         return (TranscriptNoticeKind.heading(ofNotice: text), kind)
       }
       // The label already says what failed.
@@ -360,7 +362,7 @@ struct TranscriptEntryView: View {
   /// keep in view.
   static func toolGroupFailedNotices(_ tools: [OpenCodeTranscriptItem]) -> String? {
     var headings: [String] = []
-    for case let .notice(_, text, true, _) in tools {
+    for case let .notice(_, text, true, _, _) in tools {
       let heading = TranscriptNoticeKind.heading(ofNotice: text)
       if !headings.contains(heading) { headings.append(heading) }
     }
@@ -406,10 +408,21 @@ struct TranscriptEntryView: View {
     case let .info(_, text):
       Text(text).font(.footnote).foregroundStyle(.tertiary)
         .frame(maxWidth: .infinity, alignment: .center)
-    case let .notice(_, text, isError, _):
-      Text(text).font(.footnote)
-        .foregroundStyle(isError ? Color.red : Color.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    case let .notice(_, text, isError, _, goal):
+      if let goal {
+        TranscriptGoalMessageView(
+          id: item.id,
+          objective: goal,
+          fold: UserBubbleFold.State(isExpanded: disclosure.userMessages.contains(item.id)) {
+            disclosure.toggle(\.userMessages, item.id, in: entry.id, crossFades: true)
+          },
+          onCopy: { send(.copyTextTapped($0)) }
+        )
+      } else {
+        Text(text).font(.footnote)
+          .foregroundStyle(isError ? Color.red : Color.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
 
     case let .runError(id, error):
       RunErrorRow(

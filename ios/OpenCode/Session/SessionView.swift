@@ -60,6 +60,7 @@ struct SessionView: View {
   @ScaledMetric(relativeTo: .subheadline) var locationFooterHeight = SharedLocationCard.defaultCompactFooterHeight
   @State var showsQueuedMessages = false
   @State var showsBackgroundWork = false
+  @State var showsGoal = false
   /// The queued-messages sheet zooms out of the pill that opens it.
   @Namespace var queuedMessagesZoom
   @State var imageImporter = ComposerImageImporter()
@@ -510,10 +511,19 @@ struct SessionView: View {
     #if DEBUG
     .overlay(alignment: .topLeading) { debugGlassTraceOverlay }
     #endif
-    .backgroundWork(store: store, isPresented: $showsBackgroundWork, isCovered: composerPanelCovers, transcript: scrollEdgeBridge) {
+    // Pills beside the capsules step aside while either capsule's panel is open.
+    .environment(\.backgroundWorkCoversPills, showsBackgroundWork || showsGoal)
+    .backgroundWork(store: store, isPresented: $showsBackgroundWork, isCovered: composerPanelCovers || showsGoal, transcript: scrollEdgeBridge) {
       modelListFocusRestore.cancel()
       endTextFocus()
+      showsGoal = false
       // The capsule draws above the menu's dismiss area: tapping it closes the menu.
+      if attachmentMenu != .closed { closeAttachmentMenu() }
+    }
+    .goalPresentation(store: store, isPresented: $showsGoal, isCovered: composerPanelCovers || showsBackgroundWork, transcript: scrollEdgeBridge) {
+      modelListFocusRestore.cancel()
+      endTextFocus()
+      showsBackgroundWork = false
       if attachmentMenu != .closed { closeAttachmentMenu() }
     }
     .environment(\.agentActivityScope, "\(store.server.persistenceID)|\(store.session?.id ?? "draft")")

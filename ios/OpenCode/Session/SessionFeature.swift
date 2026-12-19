@@ -428,6 +428,10 @@ struct SessionFeature {
     var jobChangesDuringRefresh: [String: OpenCodeJob?] = [:]
     /// Scripts (job IDs) and subagents (session IDs) whose Stop is on its way.
     var stoppingIDs: Set<String> = []
+    /// What `/goal` set for the session, kept by `rpc.opencode.goal.changed`.
+    var goal: OpenCodeGoal?
+    /// A goal button's command is on its way; the buttons wait.
+    var isSendingGoalCommand = false
     /// Each backgrounded script's first line, by job ID, from the
     /// `execute` call that moved it (`metadata.jobID`).
     var scriptLabels: [String: String] = [:]
@@ -729,6 +733,11 @@ struct SessionFeature {
     case shellEnded(String)
     case jobsResponse(sessionID: String, Result<[OpenCodeJob], OpenCodeClientError>)
     case jobUpdated(OpenCodeJob)
+    /// `rpc.opencode.goal.changed` or a goal read: the session's goal, or nil cleared.
+    case goalChanged(sessionID: String, goal: OpenCodeGoal?)
+    /// A goal button: sends `/goal pause`, `resume` or `clear`.
+    case goalCommandTapped(GoalCommand)
+    case goalCommandFinished(sessionID: String, failed: Bool)
     /// Cancels a backgrounded script's job.
     case stopScriptTapped(String)
     /// Interrupts a running subagent and cancels every running job in its tree.

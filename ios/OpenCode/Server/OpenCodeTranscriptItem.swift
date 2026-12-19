@@ -234,7 +234,7 @@ nonisolated enum OpenCodeTranscriptItem: Equatable, Codable, Identifiable, Senda
   case modelSwitch(id: String, model: OpenCodeModelRef, previous: OpenCodeModelRef? = nil, name: String? = nil)
   /// `kind` is set for a shell's or subagent's notice; optional so
   /// transcript snapshots saved before it was decoded still load.
-  case notice(id: String, text: String, isError: Bool = false, kind: TranscriptNoticeKind? = nil)
+  case notice(id: String, text: String, isError: Bool = false, kind: TranscriptNoticeKind? = nil, goal: String? = nil)
   /// Legacy: older builds showed a failed send as this row. Kept so their
   /// cached transcripts still decode; nothing makes or shows it now (a failed
   /// send keeps its own bubble, `SessionFeature.FailedSend`).
@@ -258,7 +258,7 @@ nonisolated enum OpenCodeTranscriptItem: Equatable, Codable, Identifiable, Senda
     case let .compaction(id, _): id
     case let .info(id, _): id
     case let .modelSwitch(id, _, _, _): id
-    case let .notice(id, _, _, _): id
+    case let .notice(id, _, _, _, _): id
     case let .sendFailure(id, _): id
     case let .runError(id, _): id
     case let .runRetry(id, _): id

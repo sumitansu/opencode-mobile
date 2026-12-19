@@ -66,6 +66,26 @@ nonisolated extension OpenCodeClient {
     return payload.data.map(\.job).filter(\.isRunning)
   }
 
+  /// The session's goal, or nil without one (`POST /api/rpc/opencode.goal/get`).
+  /// Location-scoped: pass the session's directory.
+  @concurrent
+  static func requestGoal(
+    _ server: OpenCodeServer,
+    directory: String,
+    sessionID: String
+  ) async throws(OpenCodeClientError) -> OpenCodeGoal? {
+    let body = try encodedBody(GoalGetBody(input: .init(sessionID: sessionID)), describing: "goal")
+    let payload: GoalGetPayload = try await request(
+      path: "/api/rpc/opencode.goal/get",
+      query: locationQuery(directory),
+      method: "POST",
+      body: body,
+      idempotency: .idempotent,
+      server: server
+    )
+    return payload.output?.goal
+  }
+
   @concurrent
   static func requestCancelJob(
     _ server: OpenCodeServer,

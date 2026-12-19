@@ -178,6 +178,12 @@ extension HomeFeature {
       // Each screen keeps the jobs of its own tree.
       return forwardToScreens(state, .jobUpdated(job)) { $0.session != nil }
 
+    case let .goalChanged(sessionID, goal):
+      if let snapshot = state.sessionSnapshots[sessionID], snapshot.goal != goal {
+        state.sessionSnapshots[sessionID]?.goal = goal
+      }
+      return forwardToSession(state, sessionID: sessionID, .goalChanged(sessionID: sessionID, goal: goal))
+
     case let .executionStarted(sessionID):
       let parents = state.knownParents
       let unattributed = !state.isAttributed(sessionID, parents: parents)

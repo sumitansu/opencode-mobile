@@ -40,6 +40,7 @@ struct ShellGlyph: View {
   /// Bumped when the glyph comes to rest and when output starts again, so
   /// the timeline pauses and resumes.
   @State private var restChecks = 0
+  @State private var orbBuffer = AgentActivityOrb.UniformBuffer()
   #if DEBUG
   @Environment(\.glyphStepTrace) private var glyphStepTrace
   #endif
@@ -68,7 +69,8 @@ struct ShellGlyph: View {
         cells: GyroCell.seven,
         size: size,
         dark: colorScheme == .dark,
-        scale: displayScale
+        scale: displayScale,
+        buffer: orbBuffer
       )
       .onChange(of: model.isResting(at: now, shellIDs: shellIDs)) { _, resting in
         if resting { restChecks += 1 }

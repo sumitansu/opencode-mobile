@@ -31,6 +31,7 @@ struct AgentActivityGlyph: View {
   @State private var localModel = AgentActivityGlyphModel()
   /// Bumped when the glyph comes to rest, to pause or slow the timeline.
   @State private var rests = 0
+  @State private var orbBuffer = AgentActivityOrb.UniformBuffer()
 
   var body: some View {
     let model = scope.flatMap { scope in
@@ -61,7 +62,8 @@ struct AgentActivityGlyph: View {
         field: frame.field,
         size: size,
         dark: colorScheme == .dark,
-        scale: displayScale
+        scale: displayScale,
+        buffer: orbBuffer
       )
       .onChange(of: frame.resting) { _, resting in
         if resting { rests += 1 }
@@ -226,6 +228,36 @@ nonisolated enum AgentActivityOrb {
     return c.clamped(lowerBound: .zero, upperBound: RGB(1, 1, 1))
   }
 
+  /// Two alternating uniform buffers per glyph, so a frame's array can be
+  /// written in place once the previous frame's shader argument has been
+  /// released instead of allocating 268 floats every tick.
+  @MainActor
+  final class UniformBuffer {
+    nonisolated deinit {}
+    private var arrays = [
+      [Float](repeating: 0, count: AgentActivityOrb.uniformCount),
+      [Float](repeating: 0, count: AgentActivityOrb.uniformCount),
+    ]
+    private var index = 0
+
+    func write(
+      _ field: GyroField,
+      cells: [GyroCell],
+      area: CGSize,
+      layout size: CGFloat,
+      dark: Bool,
+      scale: CGFloat
+    ) -> [Float] {
+      index = (index + 1) % arrays.count
+      AgentActivityOrb.pack(
+        field, cells: cells, area: area, layout: size, dark: dark, scale: scale, into: &arrays[index]
+      )
+      return arrays[index]
+    }
+  }
+
+  static let uniformCount = 23 + 49 * 5
+
   /// Single-pass GPU quad rendered by `ShaderLibrary.activityOrbField` (`AgentActivityShaders.metal`).
   /// `cells` places the field's dots: the orb's disc (`GyroCell.seven`), which the shell glyph shares.
   @MainActor
@@ -235,18 +267,17 @@ nonisolated enum AgentActivityOrb {
     cells: [GyroCell] = GyroCell.seven,
     size: CGFloat,
     dark: Bool,
-    scale: CGFloat
+    scale: CGFloat,
+    buffer: UniformBuffer? = nil
   ) -> some View {
     let side = size + 2 * margin(size)
     if let field {
-      let packed = pack(
-        field,
-        cells: cells,
-        area: CGSize(width: side, height: side),
-        layout: size,
-        dark: dark,
-        scale: scale
-      )
+      let area = CGSize(width: side, height: side)
+      let packed = if let buffer {
+        buffer.write(field, cells: cells, area: area, layout: size, dark: dark, scale: scale)
+      } else {
+        pack(field, cells: cells, area: area, layout: size, dark: dark, scale: scale)
+      }
       Rectangle()
         .fill(.white)
         .frame(width: side, height: side)
@@ -266,6 +297,22 @@ nonisolated enum AgentActivityOrb {
     dark: Bool,
     scale: CGFloat
   ) -> [Float] {
+    var packed = [Float](repeating: 0, count: uniformCount)
+    pack(field, cells: cells, area: area, layout: size, dark: dark, scale: scale, into: &packed)
+    return packed
+  }
+
+  nonisolated static func pack(
+    _ field: GyroField,
+    cells: [GyroCell],
+    area: CGSize,
+    layout size: CGFloat,
+    dark: Bool,
+    scale: CGFloat,
+    into packed: inout [Float]
+  ) {
+    if packed.count != uniformCount { packed = [Float](repeating: 0, count: uniformCount) }
+    for index in packed.indices { packed[index] = 0 }
     let palette = dark ? Self.dark : Self.light
     // The accent blended by the state's colour weights.
     var sum = 0.0, accent = RGB.zero, accentCore = RGB.zero
@@ -294,8 +341,7 @@ nonisolated enum AgentActivityOrb {
     let peak = (dark ? 0.3 : 0.19) * shaderGlow * glowStrength * (dark ? 1 : lightGlow)
     let a0 = (dark ? 0.06 : 0.075) * unlit
 
-    return [Float](unsafeUninitializedCapacity: 23 + 49 * 5) { buffer, initializedCount in
-      buffer.initialize(repeating: 0)
+    packed.withUnsafeMutableBufferPointer { buffer in
       buffer[0] = Float(originX)
       buffer[1] = Float(originY)
       buffer[2] = Float(pitch)
@@ -336,7 +382,6 @@ nonisolated enum AgentActivityOrb {
         }
         i += 1
       }
-      initializedCount = 23 + 49 * 5
     }
   }
 }

@@ -199,6 +199,7 @@ struct GoalGlyph: View {
 
   @State private var model = GoalGlyphModel()
   @State private var rests = 0
+  @State private var orbBuffer = AgentActivityOrb.UniformBuffer()
 
   var body: some View {
     let state = status.glyphState
@@ -224,7 +225,8 @@ struct GoalGlyph: View {
         cells: GyroCell.seven,
         size: size,
         dark: colorScheme == .dark,
-        scale: displayScale
+        scale: displayScale,
+        buffer: orbBuffer
       )
       .onChange(of: frame.resting) { _, resting in
         if resting { rests += 1 }

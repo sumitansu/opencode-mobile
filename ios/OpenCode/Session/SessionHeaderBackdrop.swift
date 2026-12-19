@@ -108,6 +108,10 @@ final class VariableBlurView: UIVisualEffectView {
   private var radius: CGFloat = 0
   private var strengths: [Double] = []
   private var maskImage: CGImage?
+  /// The last few strength ramps' masks; a view that returns to an earlier
+  /// height or fade reuses its image instead of rasterising another.
+  private var maskCache: [[Double]: CGImage] = [:]
+  private var maskCacheOrder: [[Double]] = []
 
   /// iOS 26 also brings the effect's tint back on theme and contrast changes,
   /// as a hard-edged gray slab, so there it is hidden outright and re-hidden
@@ -215,7 +219,7 @@ final class VariableBlurView: UIVisualEffectView {
     var changed = radius != self.radius
     if strengths != self.strengths {
       self.strengths = strengths
-      maskImage = Self.maskImage(strengths)
+      maskImage = cachedMask(for: strengths)
       changed = true
     }
     self.radius = radius
@@ -227,6 +231,18 @@ final class VariableBlurView: UIVisualEffectView {
   static func drawnRadius(_ radius: CGFloat) -> CGFloat {
     guard radius > 0 else { return 0 }
     return (radius / radiusStep).rounded() * radiusStep
+  }
+
+  private func cachedMask(for strengths: [Double]) -> CGImage? {
+    if let hit = maskCache[strengths] { return hit }
+    guard let image = Self.maskImage(strengths) else { return nil }
+    maskCache[strengths] = image
+    maskCacheOrder.append(strengths)
+    if maskCacheOrder.count > 8 {
+      let oldest = maskCacheOrder.removeFirst()
+      maskCache.removeValue(forKey: oldest)
+    }
+    return image
   }
 
 #if DEBUG

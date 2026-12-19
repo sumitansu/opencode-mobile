@@ -119,10 +119,12 @@ extension SessionView {
       // 0.25 s to settle, and it starts a few frames before focus reaches
       // here); the chosen row's glide onto the composer folds on `collapse`,
       // so the two add up to one motion that never overshoots and sinks.
-      .animation(composerColumnAnimation(opening: showsDraftProjects), value: showsDraftProjects)
-      .animation(composerColumnAnimation(opening: !isComposingDraft), value: isComposingDraft)
-      .animation(composerColumnAnimation(opening: listContext.connection != nil), value: listContext.connection != nil)
-      .animation(composerColumnAnimation(opening: store.settledRequestLoadError != nil), value: store.settledRequestLoadError != nil)
+      .animation(
+        composerColumnAnimation(opening: showsDraftProjects || !isComposingDraft),
+        value: [showsDraftProjects, isComposingDraft]
+      )
+      // The connection and error rows are animated on the column that holds
+      // this area (SessionView's safeAreaInset), not stacked again here.
       .padding(.top, 6)
       // `safeAreaInset` supplies the home-indicator clearance when the
       // keyboard is hidden; with the keyboard up the pill needs its own

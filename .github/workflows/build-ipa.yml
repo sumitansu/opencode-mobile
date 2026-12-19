@@ -1,0 +1,84 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+
+      - name: Skip Swift macro fingerprint prompts
+        run: defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          scripts/ensure-project.sh
+          xcodebuild -resolvePackageDependencies -project OpenCode.xcodeproj -scheme OpenCode
+
+      - name: Archive (unsigned)
+        id: archive
+        working-directory: ios
+        run: |
+          version=$(scripts/version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          xcodebuild \
+            -project OpenCode.xcodeproj \
+            -scheme OpenCode \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/OpenCode.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/OpenCode.xcarchive/Products/Applications/OpenCode.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry OpenCode.ipa Payload
+          cp OpenCode.ipa "OpenCode-${{ steps.archive.outputs.version }}-${GITHUB_SHA::7}.ipa"
+          ls -lh OpenCode.ipa "OpenCode-${{ steps.archive.outputs.version }}-${GITHUB_SHA::7}.ipa"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.archive.outputs.version }}
+        run: |
+          tag=ipa-latest
+          short=${GITHUB_SHA::7}
+          notes=$(printf '%s\n' \
+            "Unsigned IPA built from \`${GITHUB_SHA}\` (version ${VERSION}) on $(date -u +%Y-%m-%d)." \
+            "" \
+            "Download \`OpenCode.ipa\` and sideload it with AltStore, SideStore, or TrollStore. It is not signed for TestFlight or the App Store.")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" -f sha="${GITHUB_SHA}" -F force=true >/dev/null
+            gh release edit "$tag" --title "Latest iOS IPA" --notes "$notes" --prerelease
+          else
+            gh release create "$tag" --target "${GITHUB_SHA}" --title "Latest iOS IPA" --notes "$notes" --prerelease
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/OpenCode.ipa" "$RUNNER_TEMP/OpenCode-${VERSION}-${short}.ipa" --clobber

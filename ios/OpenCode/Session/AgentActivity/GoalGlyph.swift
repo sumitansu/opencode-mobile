@@ -54,7 +54,7 @@ nonisolated final class GoalTargetGlyph {
     switch state {
     case .following:
       if !reduceMotion {
-        let p = (t % Self.period) / Self.period
+        let p = t.truncatingRemainder(dividingBy: Self.period) / Self.period
         radius = p * 3.8
         pulse = pow(1 - p, 0.7)
       }

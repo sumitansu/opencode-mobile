@@ -288,7 +288,7 @@ private struct InkCanvas: UIViewRepresentable {
       committedImage = renderer.image { ctx in
         ctx.cgContext.scaleBy(x: bounds.width / pixels.width, y: bounds.height / pixels.height)
         let width = min(pixels.width, pixels.height) * 0.01
-        for stroke in committedDrawing?.strokes ?? [] { stroke.draw(in: ctx, width: width) }
+        for stroke in committedDrawing?.strokes ?? [] { stroke.draw(in: ctx.cgContext, width: width) }
       }
       committedBounds = bounds.size
       committedScale = contentScaleFactor

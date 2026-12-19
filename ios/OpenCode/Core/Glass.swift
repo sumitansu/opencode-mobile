@@ -383,7 +383,9 @@ extension View {
             visibleRect: .zero
           )
         )
-      } action: action
+      } action: { old, new in
+        action(old, new)
+      }
     } else {
       modifier(OpenCodeScrollGeometryChangeModifier(transform: transform, action: action))
     }

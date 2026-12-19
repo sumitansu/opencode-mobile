@@ -306,7 +306,7 @@ struct RequestDockView: View {
         .foregroundStyle(.secondary)
         .frame(width: Self.closeSize, height: Self.closeSize)
         // The panel's container shape is the glass's (`requestPanel`).
-        .background(Color(.tertiarySystemFill), in: ConcentricRectangle(corners: .concentric, isUniform: true))
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: Self.closeSize / 2, style: .continuous))
         .frame(width: 44, height: 44)
         .contentShape(.rect)
     }

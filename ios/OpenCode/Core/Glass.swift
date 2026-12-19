@@ -22,11 +22,6 @@ nonisolated enum OpenCodeScrollEdgeStyle {
   case soft
 }
 
-nonisolated func openCodeCloseButtonRole() -> ButtonRole? {
-  if #available(iOS 26.0, *) { return .close }
-  return nil
-}
-
 extension View {
   /// Liquid Glass, optionally tinted or interactive, with an iOS 18 material fallback.
   @ViewBuilder

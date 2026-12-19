@@ -203,20 +203,37 @@ private enum LiveLocation {
       accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil,
       capturedAt: fix.timestamp
     )
-    if let request = MKReverseGeocodingRequest(location: fix),
-       let item = try? await request.mapItems.first {
-      let address = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
-        ?? item.address?.fullAddress
-      location.address = address
-      // "Apple Park, 1 Apple Park Way, …": the place as the title, the
-      // street address under it. A bare street address stays as is.
-      if let name = item.name, !name.isEmpty {
-        if let address, address.hasPrefix(name + ", ") {
-          location.place = name
-          location.address = String(address.dropFirst(name.count + 2))
-        } else if !(address ?? "").hasPrefix(name) {
-          location.place = name
-        }
+    var resolvedAddress: String?
+    var resolvedName: String?
+    if #available(iOS 26.0, *) {
+      if let request = MKReverseGeocodingRequest(location: fix),
+         let item = try? await request.mapItems.first {
+        resolvedAddress = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
+          ?? item.address?.fullAddress
+        resolvedName = item.name
+      }
+    } else if let placemark = try? await CLGeocoder().reverseGeocodeLocation(fix).first {
+      let street = [placemark.subThoroughfare, placemark.thoroughfare]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+      resolvedAddress = [street, placemark.locality, placemark.administrativeArea, placemark.postalCode, placemark.country]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        .joined(separator: ", ")
+      resolvedName = placemark.name
+    }
+    if let resolvedAddress {
+      location.address = resolvedAddress
+    }
+    // "Apple Park, 1 Apple Park Way, …": the place as the title, the
+    // street address under it. A bare street address stays as is.
+    if let name = resolvedName, !name.isEmpty {
+      if let address = location.address, address.hasPrefix(name + ", ") {
+        location.place = name
+        location.address = String(address.dropFirst(name.count + 2))
+      } else if !(location.address ?? "").hasPrefix(name) {
+        location.place = name
       }
     }
     return location

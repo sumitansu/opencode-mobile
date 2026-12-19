@@ -427,7 +427,17 @@ struct BrowserWebViewHost: UIViewRepresentable {
   private func applyInsets(to webView: WKWebView?) {
     guard let webView else { return }
     let obscured = Self.obscuredInsets(insets)
-    if webView.obscuredContentInsets != obscured { webView.obscuredContentInsets = obscured }
+    if #available(iOS 26.0, *) {
+      if webView.obscuredContentInsets != obscured { webView.obscuredContentInsets = obscured }
+    } else {
+      if webView.scrollView.contentInset != obscured { webView.scrollView.contentInset = obscured }
+      if webView.scrollView.verticalScrollIndicatorInsets != obscured {
+        webView.scrollView.verticalScrollIndicatorInsets = obscured
+      }
+      if webView.scrollView.horizontalScrollIndicatorInsets != obscured {
+        webView.scrollView.horizontalScrollIndicatorInsets = obscured
+      }
+    }
   }
 
   /// WebKit raises on a negative obscured inset, and mid-rotation or

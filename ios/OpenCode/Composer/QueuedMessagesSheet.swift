@@ -78,7 +78,7 @@ struct QueuedMessagesSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          Button(role: openCodeCloseButtonRole(), action: onClose)
+          Button("Close", systemImage: "xmark", action: onClose)
             .accessibilityIdentifier("queued-messages-close")
         }
       }

@@ -114,7 +114,7 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
           await activity.prestart(VoiceCallActivityAttributes(serverID: action.serverKey ?? "", sessionID: ""))
     else {
       AppLog.voice.notice("Background call intent opening the app")
-      try await continueInForeground(alwaysConfirm: false)
+      if #available(iOS 26.0, *) { try await continueInForeground(alwaysConfirm: false) }
       SystemActionInbox.shared.post(action)
       return .result()
     }
@@ -124,7 +124,7 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
     guard await activity.awaitCall(Self.callTimeout) else {
       // Still routed when the app is ready; it starts the call at most once.
       AppLog.voice.notice("Background call didn't start; opening the app")
-      try await continueInForeground(alwaysConfirm: false)
+      if #available(iOS 26.0, *) { try await continueInForeground(alwaysConfirm: false) }
       return .result()
     }
     AppLog.voice.notice("Background call started")

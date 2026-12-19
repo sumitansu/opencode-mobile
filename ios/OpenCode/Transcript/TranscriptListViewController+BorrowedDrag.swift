@@ -138,7 +138,7 @@ extension TranscriptListViewController {
         borrowedDrag.phase = .dragging(start: start, shown: collectionView.contentOffset.y, translation: translation)
       } else {
         borrowedDrag.invalidate()
-        collectionView.stopScrollingAndZooming()
+        collectionView.openCodeStopScrollingAndZooming()
         // The list's own begin: the follower lets go, the keyboard leaves
         // and the list rides it, so the drag starts from where that leaves it.
         scrollViewWillBeginDragging(collectionView)

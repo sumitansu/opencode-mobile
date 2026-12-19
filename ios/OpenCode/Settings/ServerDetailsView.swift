@@ -237,7 +237,7 @@ struct ServerDetailsView: View {
         .serverDetailsCard()
     }
     .openCodePressStyle()
-    .matchedTransitionSource(id: tray.id, in: zoom)
+    .openCodeMatchedTransitionSource(id: tray.id, in: zoom)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(value)

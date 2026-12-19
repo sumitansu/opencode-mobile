@@ -837,7 +837,7 @@ final class TranscriptListViewController: UIViewController, UICollectionViewDele
     }
     topGapGeneration &+= 1
     TouchProbe.transcriptPageChanged(reason: "session_changed")
-    collectionView.stopScrollingAndZooming()
+    collectionView.openCodeStopScrollingAndZooming()
     let topY = -collectionView.adjustedContentInset.top
     if abs(collectionView.contentOffset.y - topY) > 0.01 {
       scrollTrace?.expectOffsetChange("session-change")

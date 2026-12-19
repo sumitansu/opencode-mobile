@@ -262,7 +262,7 @@ extension TranscriptListViewController {
       // A tap is a destination, not a best-effort animated offset. Stop the
       // old gesture, materialize the last self-sizing cell, then align the
       // measured tail above the composer. No animation completion is needed.
-      collectionView.stopScrollingAndZooming()
+      collectionView.openCodeStopScrollingAndZooming()
       isHandlingExplicitJump = false
       // Already gliding there: carry on, at the glide's own pace.
       if animated, isJumpGliding { return }

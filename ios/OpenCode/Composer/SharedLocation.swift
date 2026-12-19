@@ -246,9 +246,19 @@ private enum LiveLocation {
   private static func bestFix() async throws -> CLLocation {
     let started = ContinuousClock.now
     var best: CLLocation?
-    for try await update in CLLocationUpdate.liveUpdates() {
-      if update.authorizationDenied || update.authorizationDeniedGlobally || update.authorizationRestricted {
+    if #unavailable(iOS 18.0) {
+      let manager = CLLocationManager()
+      if manager.authorizationStatus == .notDetermined {
+        manager.requestWhenInUseAuthorization()
+      } else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
         throw LocationClientError.denied
+      }
+    }
+    for try await update in CLLocationUpdate.liveUpdates() {
+      if #available(iOS 18.0, *) {
+        if update.authorizationDenied || update.authorizationDeniedGlobally || update.authorizationRestricted {
+          throw LocationClientError.denied
+        }
       }
       if let fix = update.location, fix.horizontalAccuracy >= 0 {
         if best == nil || fix.horizontalAccuracy < best!.horizontalAccuracy { best = fix }

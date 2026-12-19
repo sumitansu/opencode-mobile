@@ -273,7 +273,7 @@ struct ComposerSurface<Panel: View>: ViewModifier {
             .allowsHitTesting(panelShown && panelReveal > 0)
             // No height of its own: it stands up from the bar's top edge.
             .frame(height: 0, alignment: .bottom)
-            .accessibilityHidden(true, isEnabled: panelHidden)
+            .openCodeAccessibilityHidden(true, isEnabled: panelHidden)
         }
     }
     .overlay {

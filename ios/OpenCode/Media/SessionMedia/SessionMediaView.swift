@@ -272,7 +272,7 @@ private struct SessionMediaList: UIViewRepresentable {
       let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
         guard let self, let item = self.itemsByID[id], let server = self.server else { return }
         let directory = self.directory
-        var background = UIBackgroundConfiguration.listCell()
+        var background = UIBackgroundConfiguration.openCodeListCell()
         background.backgroundColor = .clear
         cell.backgroundConfiguration = background
         cell.contentConfiguration = UIHostingConfiguration {
@@ -285,7 +285,7 @@ private struct SessionMediaList: UIViewRepresentable {
       let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
         elementKind: UICollectionView.elementKindSectionFooter
       ) { [weak self] view, _, _ in
-        var content = UIListContentConfiguration.footer()
+        var content = UIListContentConfiguration.openCodeFooter()
         content.text = self?.footer
         content.textProperties.alignment = .center
         view.contentConfiguration = content

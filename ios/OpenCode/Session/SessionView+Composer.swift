@@ -1090,7 +1090,7 @@ extension SessionView {
     // VoiceOver too, and hiding it here while its glass turned to `.identity`
     // left Send's accessibility frame stretched over the whole composer once
     // the list closed, so VoiceOver and XCTest lost Send after every pick.
-    .accessibilityHidden(true, isEnabled: floatingCallCovers)
+    .openCodeAccessibilityHidden(true, isEnabled: floatingCallCovers)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("session-composer")
     // Answering, escape from the bar's controls dismisses as the panel's

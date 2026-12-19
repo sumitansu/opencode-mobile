@@ -420,6 +420,6 @@ struct SessionNavigationCommands: Commands {
   }
 }
 
-private struct OpenCodeEnvKey_sessionKeyboardShortcuts: EnvironmentKey {
-  static let defaultValue: SessionKeyboardShortcutsScene? = nil
+private struct OpenCodeEnvKey_sessionKeyboardShortcuts: FocusedValueKey {
+  typealias Value = SessionKeyboardShortcutsScene
 }

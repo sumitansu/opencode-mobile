@@ -428,7 +428,7 @@ struct SessionMediaGrid: UIViewRepresentable {
       let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
         elementKind: UICollectionView.elementKindSectionHeader
       ) { [weak self] view, _, indexPath in
-        var content = UIListContentConfiguration.header()
+        var content = UIListContentConfiguration.openCodeHeader()
         content.text = self?.months[safe: indexPath.section]?.title
         // Quiet, like the model picker's section headers: footnote, secondary.
         content.textProperties.font = .preferredFont(forTextStyle: .footnote).withWeight(.medium)
@@ -445,7 +445,7 @@ struct SessionMediaGrid: UIViewRepresentable {
       let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
         elementKind: UICollectionView.elementKindSectionFooter
       ) { [weak self] view, _, _ in
-        var content = UIListContentConfiguration.footer()
+        var content = UIListContentConfiguration.openCodeFooter()
         content.text = self?.footer
         content.textProperties.alignment = .center
         view.contentConfiguration = content

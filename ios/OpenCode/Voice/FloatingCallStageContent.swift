@@ -129,7 +129,13 @@ struct FloatingCallTranscript: View {
     _reveal = State(initialValue: reveal)
   }
 
-  private var animationEnd: TimeInterval { reveal.lastReveal + CaptionWordRenderer.duration }
+  private var animationEnd: TimeInterval {
+    if #available(iOS 18.0, *) {
+      reveal.lastReveal + CaptionWordRenderer.duration
+    } else {
+      reveal.lastReveal + 0.42
+    }
+  }
 
   var body: some View {
     let _ = settleTick

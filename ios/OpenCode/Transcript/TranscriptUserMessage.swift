@@ -310,7 +310,7 @@ struct TranscriptUserMessageView: View {
       } else {
         ScrollView(.horizontal) { strip }
           .scrollIndicators(.hidden)
-          .defaultScrollAnchor(.trailing, for: .alignment)
+          .openCodeDefaultScrollAnchorForAlignment(.trailing)
       }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)

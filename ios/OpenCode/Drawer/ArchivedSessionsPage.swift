@@ -130,7 +130,7 @@ struct ArchivedSessionsPage: View {
       placement: .navigationBarDrawer(displayMode: .always),
       prompt: "Search Archived"
     )
-    .searchFocused($isSearchFocused)
+    .openCodeSearchFocused($isSearchFocused)
     // Its keyboard belongs to the drawer, never the peeking session card.
     .onChange(of: isSearchFocused) { _, focused in DrawerKeyboardHold.setDrawerSearching(focused) }
     .onDisappear { if isSearchFocused { DrawerKeyboardHold.setDrawerSearching(false) } }

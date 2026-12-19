@@ -47,7 +47,15 @@ nonisolated final class Atomic<Value>: @unchecked Sendable {
   }
 }
 
-extension Atomic where Value: FixedWidthInteger {
+nonisolated extension Atomic where Value: FixedWidthInteger {
+  @discardableResult
+  func add(
+    _ operand: Value,
+    ordering: OpenCodeAtomicOrdering = .relaxed
+  ) -> (oldValue: Value, newValue: Value) {
+    wrappingAdd(operand, ordering: ordering)
+  }
+
   @discardableResult
   func wrappingAdd(
     _ operand: Value,

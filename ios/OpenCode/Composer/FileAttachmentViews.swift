@@ -70,7 +70,7 @@ struct TranscriptFileChips: View {
       }
     }
     .scrollIndicators(.hidden)
-    .defaultScrollAnchor(.trailing, for: .alignment)
+    .openCodeDefaultScrollAnchorForAlignment(.trailing)
     .frame(maxWidth: .infinity, alignment: .trailing)
   }
 

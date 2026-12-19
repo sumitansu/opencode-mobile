@@ -557,3 +557,79 @@ extension View {
     }
   }
 }
+
+
+extension View {
+  @ViewBuilder
+  func openCodeDefaultScrollAnchorForAlignment(_ anchor: UnitPoint?) -> some View {
+    if #available(iOS 18.0, *) {
+      defaultScrollAnchor(anchor, for: .alignment)
+    } else {
+      defaultScrollAnchor(anchor)
+    }
+  }
+
+  @ViewBuilder
+  func openCodeSearchFocused(_ binding: FocusState<Bool>.Binding) -> some View {
+    if #available(iOS 18.0, *) {
+      searchFocused(binding)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func openCodeAccessibilityHidden(_ hidden: Bool, isEnabled: Bool) -> some View {
+    if #available(iOS 18.0, *) {
+      accessibilityHidden(hidden, isEnabled: isEnabled)
+    } else if isEnabled {
+      accessibilityHidden(hidden)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func openCodeContainerBackgroundNavigation(_ style: Color) -> some View {
+    if #available(iOS 18.0, *) {
+      containerBackground(style, for: .navigation)
+    } else {
+      self
+    }
+  }
+}
+
+extension UIListContentConfiguration {
+  static func openCodeHeader() -> UIListContentConfiguration {
+    if #available(iOS 18.0, *) {
+      return .header()
+    }
+    return .plainHeader()
+  }
+
+  static func openCodeFooter() -> UIListContentConfiguration {
+    if #available(iOS 18.0, *) {
+      return .footer()
+    }
+    return .plainFooter()
+  }
+}
+
+extension UIBackgroundConfiguration {
+  static func openCodeListCell() -> UIBackgroundConfiguration {
+    if #available(iOS 18.0, *) {
+      return .listCell()
+    }
+    return .listPlainCell()
+  }
+}
+
+extension UIScrollView {
+  func openCodeStopScrollingAndZooming() {
+    if #available(iOS 17.4, *) {
+      stopScrollingAndZooming()
+    } else {
+      setContentOffset(contentOffset, animated: false)
+    }
+  }
+}

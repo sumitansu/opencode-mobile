@@ -28,11 +28,6 @@ final class TranscriptCollectionView: UICollectionView {
     return super.hitTest(point, with: event)
   }
 
-  override func accessibilityHitTest(_ point: CGPoint, event: UIEvent?) -> Any? {
-    if point.y - bounds.minY < coveredTop() { return nil }
-    return super.accessibilityHitTest(point, event: event)
-  }
-
   override func didMoveToWindow() {
     super.didMoveToWindow()
     didMove?()

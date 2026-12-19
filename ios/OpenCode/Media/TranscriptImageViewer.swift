@@ -961,7 +961,7 @@ struct FullscreenViewer: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(background)
-    .containerBackground(background, for: .navigation)
+    .openCodeContainerBackgroundNavigation(background)
     .transformEnvironment(\.colorScheme) { if page.kind.isMedia { $0 = .dark } }
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {

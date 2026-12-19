@@ -329,7 +329,9 @@ nonisolated enum SystemIntegrationEffects {
   static func searchableItem(_ session: SessionDirectory.Session, serverKey: String) -> CSSearchableItem {
     let entity = SessionEntity(session, serverKey: serverKey)
     let attributes = entity.attributeSet
-    attributes.associateAppEntity(entity)
+    if #available(iOS 18.0, *) {
+      attributes.associateAppEntity(entity)
+    }
     return CSSearchableItem(uniqueIdentifier: entity.id, domainIdentifier: serverKey, attributeSet: attributes)
   }
 

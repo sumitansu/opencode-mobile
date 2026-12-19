@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// One async request whose completion arrives on a callback thread and whose
 /// cancellation must reach an API that takes it from somewhere else (PhotoKit's

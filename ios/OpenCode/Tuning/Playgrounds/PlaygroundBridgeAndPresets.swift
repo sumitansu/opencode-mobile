@@ -3,7 +3,6 @@ import ComposableArchitecture
 import Foundation
 import Observation
 import Sharing
-import Synchronization
 import SwiftUI
 import UIKit
 
@@ -66,10 +65,16 @@ final class ComposerPlaygroundBridge {
 }
 
 extension EnvironmentValues {
-  @Entry var composerPlaygroundBridge: ComposerPlaygroundBridge? = nil
+  var composerPlaygroundBridge: ComposerPlaygroundBridge? {
+    get { self[OpenCodeEnvKey_composerPlaygroundBridge.self] }
+    set { self[OpenCodeEnvKey_composerPlaygroundBridge.self] = newValue }
+  }
   /// The playground's photo library (its fixture), for the photo sheet,
   /// whose state is made outside the playground's dependencies.
-  @Entry var playgroundPhotoLibrary: PhotoLibraryClient? = nil
+  var playgroundPhotoLibrary: PhotoLibraryClient? {
+    get { self[OpenCodeEnvKey_playgroundPhotoLibrary.self] }
+    set { self[OpenCodeEnvKey_playgroundPhotoLibrary.self] = newValue }
+  }
 }
 
 /// Which transcript preset scene the Transcript Playground displays.
@@ -251,3 +256,10 @@ nonisolated enum ComposerPlaygroundState: String, CaseIterable, Identifiable, Se
   }
 }
 #endif
+
+private struct OpenCodeEnvKey_composerPlaygroundBridge: EnvironmentKey {
+  static let defaultValue: ComposerPlaygroundBridge? = nil
+}
+private struct OpenCodeEnvKey_playgroundPhotoLibrary: EnvironmentKey {
+  static let defaultValue: PhotoLibraryClient? = nil
+}

@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 nonisolated struct EventStreamOverflow: Error, Equatable, Sendable {}
 

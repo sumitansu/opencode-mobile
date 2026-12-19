@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Where Siri, Shortcuts, the Action button, Control Center, quick actions,
 /// Spotlight and `opencode://` links take you. Every surface makes one of

@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 import SwiftUI
 import UIKit
 

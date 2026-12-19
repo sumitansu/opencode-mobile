@@ -1,7 +1,6 @@
 import ComposableArchitecture
 import Dependencies
 import Foundation
-import Synchronization
 
 extension HomeFeature {
   func flushPersistedComposer(_ state: State) -> Effect<Action> {

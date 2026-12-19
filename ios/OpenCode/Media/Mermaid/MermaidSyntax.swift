@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 
 nonisolated enum MermaidTheme: String, Sendable, CaseIterable {
   case light, dark

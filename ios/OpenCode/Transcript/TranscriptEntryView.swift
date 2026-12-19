@@ -102,7 +102,10 @@ struct TranscriptRule<Label: View>: View {
 extension EnvironmentValues {
   /// The transcript supplies viewport tracking for named-image previews.
   /// Other Markdown surfaces keep file cards because they have no image viewport.
-  @Entry var imagePreviews = false
+  var imagePreviews: Bool {
+    get { self[OpenCodeEnvKey_imagePreviews.self] }
+    set { self[OpenCodeEnvKey_imagePreviews.self] = newValue }
+  }
 }
 
 enum InlineRowMetrics {
@@ -942,4 +945,8 @@ struct TranscriptTimeStamp: View {
     .accessibilityLabel(TranscriptTimeStamps.accessibilityLabel(text))
     .accessibilityIdentifier("transcript-time-stamp")
   }
+}
+
+private struct OpenCodeEnvKey_imagePreviews: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

@@ -1,7 +1,6 @@
 import ComposableArchitecture
 import Dependencies
 import Foundation
-import Synchronization
 
 @DependencyClient
 nonisolated struct ComposerPersistence: Sendable {

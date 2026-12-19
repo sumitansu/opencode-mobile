@@ -1,7 +1,6 @@
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// One voice call as four timeline tracks (the user dictating, the voice agent
 /// speaking, the delegator working, its tool calls) plus notes (delegations,

@@ -164,15 +164,15 @@ extension SessionView {
       // a draft has a title. A Spacer here would add the stack's spacing twice.
       .frame(maxWidth: .infinity)
       trailingHeaderControls(hostsSessionMenu: hostsSessionMenu)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerTrailingWidth = $0 }
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerTrailingWidth = $0 }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerRowWidth = $0 }
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerRowWidth = $0 }
     .padding(.horizontal, 12)
     .windowControlsClearance()
     .padding(.top, onCatchUpOpen == nil ? TranscriptMetrics.clustered : CatchUpMetrics.composerInset)
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity, alignment: .top)
-    .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerHeight = $0 }
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { headerHeight = $0 }
     .background {
       // The menu's rename, delete, and export prompts, while the sheet isn't
       // showing its own.

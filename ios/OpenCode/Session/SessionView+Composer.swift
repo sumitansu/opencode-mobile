@@ -65,7 +65,7 @@ extension SessionView {
           }
         )
         // The photo sheet grows over where the composer stands.
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+        .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
           scrollEdgeBridge.composerFrame = frame
           photoFlights.composer(frame)
         }
@@ -468,12 +468,12 @@ extension SessionView {
     // under the panel moves while it shows. A call's bar never leaves it.
     // With and without the panel's room, as laid out frame by frame (the
     // room animates): their difference is the room, exactly, mid-animation too.
-    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar in
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar in
       requestPanelMeasures.inputs.bar = bar
       syncRequestPanelInputs()
     }
     .padding(.top, requestPanelRoom + callRoom)
-    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsule in
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsule in
       requestPanelMeasures.inputs.capsule = capsule
       syncRequestPanelInputs()
     }
@@ -554,7 +554,7 @@ extension SessionView {
         heldComposerPresentation = nil
       }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dictationCapsuleGeometry.height = $0 }
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { dictationCapsuleGeometry.height = $0 }
     #if DEBUG
     .background { if ComposerExpandTrace.isEnabled { ComposerExpandProbeView(role: .capsule) } }
     #endif
@@ -638,7 +638,7 @@ extension SessionView {
     }
       // The glass's shape, for controls concentric with its corners.
       .containerShape(.rect(cornerRadius: RequestDockView.cornerRadius))
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { delivered in
+      .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { delivered in
         // A leaving panel keeps its height while the glass folds over it.
         guard isShown else { return }
         // The height laid out now, not the one delivered: a callback can
@@ -981,7 +981,7 @@ extension SessionView {
               onStop: { store.send(.dictationInsertTapped) },
               onSend: { sendDictation($0) }
             )
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(dictationRowSpace)) } action: { dictationBarFrame = $0 }
+            .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .named(dictationRowSpace)) } action: { dictationBarFrame = $0 }
             #if DEBUG
             .background { if ComposerExpandTrace.isEnabled { ComposerExpandProbeView(role: .bar) } }
             #endif
@@ -1159,7 +1159,7 @@ private struct FullScreenAttachmentCameraCover: View {
     .background {
       Color.clear
         .ignoresSafeArea()
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { containerFrame = $0 }
+        .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { containerFrame = $0 }
     }
     .background(Color.black, ignoresSafeAreaEdges: .all)
     .environment(\.colorScheme, .dark)

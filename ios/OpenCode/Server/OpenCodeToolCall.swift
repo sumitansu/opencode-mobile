@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 
 nonisolated enum OpenCodeJSONValue: Hashable, Codable, Sendable {
   case null

@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// What the drawer knows about this server's sessions, published by Home
 /// while a call is up so the delegator's session tools reuse it rather than

@@ -2,7 +2,6 @@ import AVFoundation
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// Output route policy for voice calls.
 ///

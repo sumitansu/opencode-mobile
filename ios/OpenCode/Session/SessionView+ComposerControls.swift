@@ -308,7 +308,7 @@ extension SessionView {
     // Sliding left to cancel must not open the drawer. Once a recording is
     // locked hands-free the mic's place is free for swipes again.
     .excludedFromDrawerPan(isEnabled: store.dictationHold?.isLocked != true)
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(dictationRowSpace)) } action: { dictationMicFrame = $0 }
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .named(dictationRowSpace)) } action: { dictationMicFrame = $0 }
     .accessibilityAddTraits(.isButton)
     .accessibilityHint("Tap to dictate into your message, or touch and hold to record and send")
     .accessibilityAction {
@@ -447,8 +447,8 @@ extension SessionView {
     .passesDragsToTranscript(scrollEdgeBridge)
     .animation(reducedMotion ? BackgroundWorkMotion.fade : BackgroundWorkMotion.resize, value: count)
     .coveredByBackgroundWork()
-    .matchedTransitionSource(id: "queued-messages", in: queuedMessagesZoom)
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { scrollEdgeBridge.queuedPillFrame = $0 }
+    .openCodeMatchedTransitionSource(id: "queued-messages", in: queuedMessagesZoom)
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { scrollEdgeBridge.queuedPillFrame = $0 }
     .onDisappear { scrollEdgeBridge.queuedPillFrame = nil }
     .accessibilityIdentifier("queued-messages")
     .accessibilityLabel(count == 1 ? "1 queued message" : "\(count) queued messages")
@@ -469,6 +469,6 @@ extension SessionView {
       onCancel: { store.send(.pendingInputCancelTapped($0)) },
       onClose: { showsQueuedMessages = false }
     )
-    .navigationTransition(.zoom(sourceID: "queued-messages", in: queuedMessagesZoom))
+    .openCodeNavigationTransitionZoom(sourceID: "queued-messages", in: queuedMessagesZoom)
   }
 }

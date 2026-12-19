@@ -124,7 +124,10 @@ nonisolated struct TuningContext: Hashable, Codable, Sendable {
 extension EnvironmentValues {
   /// True inside an active tuning playground, so embedded app views don't
   /// overwrite the underlying screen's `TuningContext`.
-  @Entry var isTuningPlayground = false
+  var isTuningPlayground: Bool {
+    get { self[OpenCodeEnvKey_isTuningPlayground.self] }
+    set { self[OpenCodeEnvKey_isTuningPlayground.self] = newValue }
+  }
 }
 
 #if !APP_STORE
@@ -554,4 +557,8 @@ nonisolated struct TuningPresets: Sendable, Equatable, Hashable {
     if case let .number(x) = a, case let .number(y) = b { return abs(x - y) < 1e-9 }
     return a == b
   }
+}
+
+private struct OpenCodeEnvKey_isTuningPlayground: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

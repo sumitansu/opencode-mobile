@@ -105,7 +105,7 @@ struct BrowserPage: View {
       }
       .padding(.horizontal, 16)
       .padding(.bottom, 4)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
+      .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
       // Ask and the reply capsule rise as panels and fold away on
       // `panelClose`; the capsule resizes in place on `layout` as the reply
       // moves on (the inner modifier wins when both change).

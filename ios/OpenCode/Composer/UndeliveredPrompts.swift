@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// Messages whose send failed, kept for the app's lifetime until Retry, Edit,
 /// or Delete resolves them, or the server turns out to have them. A screen

@@ -179,7 +179,6 @@ struct FloatingCallTranscript: View {
           .foregroundStyle(.secondary)
       }
       ForEach(lines) { line in
-        let isRevealing = (line.revealedAt.last ?? -.infinity) + CaptionWordRenderer.duration > now
         VStack(alignment: .leading, spacing: 0) {
           if line.isUser {
             Text("You")
@@ -187,8 +186,13 @@ struct FloatingCallTranscript: View {
               .foregroundStyle(.tertiary)
               .accessibilityHidden(true)
           }
-          CaptionLine(line: line).equatable()
-            .textRenderer(CaptionWordRenderer(now: isRevealing ? now : .infinity, reduceMotion: reduceMotion))
+          if #available(iOS 18.0, *) {
+            let isRevealing = (line.revealedAt.last ?? -.infinity) + CaptionWordRenderer.duration > now
+            CaptionLine(line: line).equatable()
+              .textRenderer(CaptionWordRenderer(now: isRevealing ? now : .infinity, reduceMotion: reduceMotion))
+          } else {
+            CaptionLine(line: line).equatable()
+          }
         }
       }
     }

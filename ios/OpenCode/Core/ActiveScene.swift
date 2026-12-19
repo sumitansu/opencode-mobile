@@ -1,6 +1,5 @@
 import Dependencies
 import SwiftUI
-import Synchronization
 import UIKit
 
 /// Whether the device runs several windows of the app (iPad), noted once

@@ -98,7 +98,6 @@ struct VoiceCallReplayView: View {
   @State private var speed: Double = 1
   /// Where playback last (re)started: wall clock and call time.
   @State private var anchor: (date: Date, time: Double)?
-  @State private var scrollPosition = ScrollPosition(edge: .leading)
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private static let pointsPerSecond: CGFloat = 40
@@ -137,21 +136,30 @@ struct VoiceCallReplayView: View {
         .padding(.leading, 12)
         .accessibilityHidden(true)
 
-        ScrollView(.horizontal, showsIndicators: false) {
-          Canvas { canvas, size in
-            draw(in: &canvas, size: size, now: now)
+        ScrollViewReader { proxy in
+          ScrollView(.horizontal, showsIndicators: false) {
+            Canvas { canvas, size in
+              draw(in: &canvas, size: size, now: now)
+            }
+            .frame(width: max(Self.x(log.duration) + 40, 1), height: Self.rowHeight * 4)
+            .overlay(alignment: .leading) {
+              Color.clear
+                .frame(width: 1, height: 1)
+                .offset(x: max(0, Self.x(now) - 120))
+                .id("playhead")
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+              seek(to: Double(value.location.x / Self.pointsPerSecond))
+            })
           }
-          .frame(width: max(Self.x(log.duration) + 40, 1), height: Self.rowHeight * 4)
-          .contentShape(.rect)
-          .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-            seek(to: Double(value.location.x / Self.pointsPerSecond))
-          })
-        }
-        .scrollPosition($scrollPosition)
-        .onChange(of: Int(now * 4)) {
-          // Keep the playhead in view while playing.
-          guard playing else { return }
-          scrollPosition.scrollTo(x: max(0, Self.x(now) - 120))
+          .onChange(of: Int(now * 4)) {
+            // Keep the playhead in view while playing.
+            guard playing else { return }
+            proxy.scrollTo("playhead", anchor: .leading)
+          }
         }
       }
       .padding(.vertical, 8)

@@ -1,5 +1,4 @@
 import Dependencies
-import Synchronization
 import UIKit
 
 /// Asks for time to finish work started in the foreground once the app

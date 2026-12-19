@@ -5,7 +5,6 @@ import Foundation
 import ImageIO
 import RuneSVGKit
 import SwiftUI
-import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 

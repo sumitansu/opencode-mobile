@@ -77,7 +77,21 @@ nonisolated final class SharedMovie: Equatable, Sendable {
     session.videoComposition = item.videoComposition
     session.audioMix = item.audioMix
     let movie = SharedMovie(url: FileManager.default.temporaryDirectory.appending(component: UUID().uuidString + ".mov"))
-    try await session.export(to: movie.url, as: .mov)
+    if #available(iOS 18.0, *) {
+      try await session.export(to: movie.url, as: .mov)
+    } else {
+      session.outputURL = movie.url
+      session.outputFileType = .mov
+      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        session.exportAsynchronously {
+          if session.status == .completed {
+            continuation.resume()
+          } else {
+            continuation.resume(throwing: session.error ?? AgentFileError.unreadable)
+          }
+        }
+      }
+    }
     return movie
   }
 

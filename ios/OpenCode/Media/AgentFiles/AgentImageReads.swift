@@ -1,6 +1,5 @@
 import Foundation
 import ImageIO
-import Synchronization
 import UIKit
 
 /// The pixel size an image will show at, read from its first bytes: PNG,

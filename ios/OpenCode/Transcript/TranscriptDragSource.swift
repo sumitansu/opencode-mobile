@@ -13,7 +13,10 @@ nonisolated struct TranscriptDragContext: Equatable, Sendable {
 }
 
 extension EnvironmentValues {
-  @Entry var transcriptDragContext = TranscriptDragContext()
+  var transcriptDragContext: TranscriptDragContext {
+    get { self[OpenCodeEnvKey_transcriptDragContext.self] }
+    set { self[OpenCodeEnvKey_transcriptDragContext.self] = newValue }
+  }
 }
 
 /// Visual framing used when capturing a lifted drag preview.
@@ -1138,4 +1141,8 @@ final class TranscriptCellDragCoordinator: NSObject, UIDragInteractionDelegate {
     }
     return nil
   }
+}
+
+private struct OpenCodeEnvKey_transcriptDragContext: EnvironmentKey {
+  static let defaultValue: TranscriptDragContext = TranscriptDragContext()
 }

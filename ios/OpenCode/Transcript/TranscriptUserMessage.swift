@@ -624,7 +624,7 @@ private struct TranscriptUserBubble: View {
         .opacity(isSelecting ? 0 : (isPending ? 0.6 : 1)) // tap-target: ok its selectable copy stands in while selecting; hidden from VoiceOver below
         .opacity(reveal.text)
         .accessibilityHidden(isSelecting)
-        .onGeometryChange(for: Bool.self) { [metrics] in
+        .openCodeOnGeometryChange(for: Bool.self) { [metrics] in
           UserBubbleFold.folds(height: $0.size.height, metrics: metrics)
         } action: {
           folds = $0
@@ -979,5 +979,12 @@ struct SmallGlyphLabelStyle: LabelStyle {
 
 extension EnvironmentValues {
   /// See `TranscriptUserMessageView.morphs`.
-  @Entry var promotionMorph = false
+  var promotionMorph: Bool {
+    get { self[OpenCodeEnvKey_promotionMorph.self] }
+    set { self[OpenCodeEnvKey_promotionMorph.self] = newValue }
+  }
+}
+
+private struct OpenCodeEnvKey_promotionMorph: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

@@ -92,11 +92,13 @@ struct CaptionReveal: Equatable {
 }
 
 /// A word's reveal time, for `CaptionWordRenderer`.
+@available(iOS 18.0, *)
 struct CaptionWordReveal: TextAttribute {
   var at: TimeInterval
 }
 
 /// Each word fades in where it lies, out of a light blur.
+@available(iOS 18.0, *)
 struct CaptionWordRenderer: TextRenderer {
   static let duration: TimeInterval = 0.42
   var now: TimeInterval
@@ -137,8 +139,12 @@ struct CaptionLine: View, Equatable {
     // A line is laid out as its words appear, so the column glides when it wraps.
     CaptionWordFlow(spaceWidth: spaceWidth) {
       ForEach(line.revealedAt.indices, id: \.self) { index in
-        Text(verbatim: line.words[index])
-          .customAttribute(CaptionWordReveal(at: line.revealedAt[index]))
+        if #available(iOS 18.0, *) {
+          Text(verbatim: line.words[index])
+            .customAttribute(CaptionWordReveal(at: line.revealedAt[index]))
+        } else {
+          Text(verbatim: line.words[index])
+        }
       }
     }
     .font(.body)

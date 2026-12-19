@@ -337,7 +337,7 @@ private struct ConnectionStatusLabel: View {
       Image(systemName: presentation.symbol)
         .font(.footnote.weight(.semibold))
         .contentTransition(.symbolEffect(.replace))
-        .symbolEffect(.rotate, isActive: presentation.status == .reconnecting && !reduceMotion)
+        .openCodeRotateSymbolEffect(isActive: presentation.status == .reconnecting && !reduceMotion)
         .accessibilityHidden(true)
       if style == .full || presentation.milliseconds == nil {
         Text(presentation.text)

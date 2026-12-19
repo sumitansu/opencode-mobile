@@ -1,7 +1,6 @@
 import CryptoKit
 import Dependencies
 import Foundation
-import Synchronization
 
 nonisolated enum OpenCodeMediaReference {
   static let prefix = "media:"

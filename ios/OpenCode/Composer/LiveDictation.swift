@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Synchronization
 
 /// Recording, one press at a time. The mic goes live first, so a press
 /// feels immediate and its first words are never clipped; the model loads

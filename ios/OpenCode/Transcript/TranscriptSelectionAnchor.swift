@@ -27,8 +27,14 @@ final class TranscriptSelectionArming {
 }
 
 extension EnvironmentValues {
-  @Entry var transcriptSelectionBlock: TranscriptSelectionBlockScope?
-  @Entry var transcriptSelectionArming: TranscriptSelectionArming? = nil
+  var transcriptSelectionBlock: TranscriptSelectionBlockScope? {
+    get { self[OpenCodeEnvKey_transcriptSelectionBlock.self] }
+    set { self[OpenCodeEnvKey_transcriptSelectionBlock.self] = newValue }
+  }
+  var transcriptSelectionArming: TranscriptSelectionArming? {
+    get { self[OpenCodeEnvKey_transcriptSelectionArming.self] }
+    set { self[OpenCodeEnvKey_transcriptSelectionArming.self] = newValue }
+  }
 }
 
 extension View {
@@ -73,15 +79,21 @@ private struct SelectableTranscriptText: ViewModifier {
           if armed { TranscriptSelectionAnchor(key: key, layout: nil) }
         }
       case .text:
-        content.backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
-          if armed {
-            GeometryReader { proxy in
-              TranscriptSelectionAnchor(
-                key: key,
-                layout: layouts.first.map { TranscriptSelectionAnchorView.DrawnLayout(origin: proxy[$0.origin], layout: $0.layout) }
-              )
+        if #available(iOS 18.0, *) {
+          content.backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
+            if armed {
+              GeometryReader { proxy in
+                TranscriptSelectionAnchor(
+                  key: key,
+                  layout: layouts.first.map { TranscriptSelectionAnchorView.DrawnLayout(origin: proxy[$0.origin], layout: $0.layout) }
+                )
+              }
             }
           }
+        } else if alone {
+          content.textSelection(.enabled)
+        } else {
+          content
         }
       case nil:
         content
@@ -117,7 +129,24 @@ private struct TranscriptSelectionAnchor: UIViewRepresentable {
 final class TranscriptSelectionAnchorView: UIView {
   struct DrawnLayout: Equatable {
     var origin: CGPoint
-    var layout: Text.Layout
+    private let storage: Any
+
+    @available(iOS 18.0, *)
+    init(origin: CGPoint, layout: Text.Layout) {
+      self.origin = origin
+      self.storage = layout
+    }
+
+    @available(iOS 18.0, *)
+    var layout: Text.Layout? { storage as? Text.Layout }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+      guard lhs.origin == rhs.origin else { return false }
+      if #available(iOS 18.0, *) {
+        return (lhs.storage as? Text.Layout) == (rhs.storage as? Text.Layout)
+      }
+      return true
+    }
   }
 
   struct Line {
@@ -220,12 +249,12 @@ final class TranscriptSelectionAnchorView: UIView {
     var lines: [Line] = []
     var glyphs: [Glyph] = []
     var paragraphOf: [Int] = []
-    if let drawnLayout {
+    if #available(iOS 18.0, *), let drawnLayout, let layout = drawnLayout.layout {
       let origin = drawnLayout.origin
       let paragraphs = self.paragraphs.isEmpty ? [0..<Int.max] : self.paragraphs
       var paragraph = 0
       var previousMax: Int?
-      for line in drawnLayout.layout {
+      for line in layout {
         let start = glyphs.count
         let lineBounds = line.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y)
         var local: [(low: Int, high: Int, rect: CGRect)] = []
@@ -288,6 +317,7 @@ final class TranscriptSelectionAnchorView: UIView {
   /// into the glyph's paragraph, which it doesn't expose (a frozen layout
   /// can't change; `glyphBoxesSitOnTheDrawnInk` pins the meaning). Were it ever
   /// another size, offsets read 0 and selection degrades rather than crashes.
+  @available(iOS 18.0, *)
   private static func offset(_ index: Text.Layout.CharacterIndex) -> Int {
     guard MemoryLayout<Text.Layout.CharacterIndex>.size == MemoryLayout<Int>.size else { return 0 }
     return withUnsafeBytes(of: index) { $0.load(as: Int.self) }
@@ -393,4 +423,11 @@ final class TranscriptSelectionRegistry {
   func anchor(for key: TranscriptSelectionLeafKey, in root: UIView) -> TranscriptSelectionAnchorView? {
     anchors[key]?.allObjects.first { $0.key == key && $0.window != nil && !$0.isHidden && $0.isDescendant(of: root) }
   }
+}
+
+private struct OpenCodeEnvKey_transcriptSelectionBlock: EnvironmentKey {
+  static let defaultValue: TranscriptSelectionBlockScope? = nil
+}
+private struct OpenCodeEnvKey_transcriptSelectionArming: EnvironmentKey {
+  static let defaultValue: TranscriptSelectionArming? = nil
 }

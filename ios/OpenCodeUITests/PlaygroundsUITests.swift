@@ -1,5 +1,4 @@
 import Network
-import Synchronization
 import XCTest
 
 /// A real tune socket beside the app, without an external fixture server.

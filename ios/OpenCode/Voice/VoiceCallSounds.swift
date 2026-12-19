@@ -2,7 +2,6 @@ import AVFoundation
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// Drives the call's sound cues (`VoiceCallCue`) and the scanner's haptics from a single
 /// call-scoped clock and shares the active stage's start time with `DotScopeView` so

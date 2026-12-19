@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// A version of a transcript's rows above its last one
 /// (`SessionFeature.State.itemsRevision`). Each is minted once, app-wide, so

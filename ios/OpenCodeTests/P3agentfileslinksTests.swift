@@ -2,7 +2,6 @@ import ComposableArchitecture
 import Foundation
 import ImageIO
 import SwiftUI
-import Synchronization
 import Testing
 import UIKit
 import UniformTypeIdentifiers

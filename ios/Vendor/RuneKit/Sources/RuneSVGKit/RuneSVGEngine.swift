@@ -3,7 +3,6 @@ import Darwin
 import Foundation
 import ImageIO
 import RuneBridge
-import Synchronization
 import UniformTypeIdentifiers
 
 /// Hardened Display P3 SVG rasterizer backed by `resvg` / `usvg` 0.50 (`RuneKit.xcframework`).

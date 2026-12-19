@@ -157,7 +157,7 @@ struct WhatsNewDetail: View {
         }
         .padding(.horizontal, 26)
         .padding(.top, 22)
-        .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 0 } action: { showsTitle = $0 }
+        .openCodeOnGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 0 } action: { showsTitle = $0 }
 
         if !entry.details.isEmpty {
           VStack(alignment: .leading, spacing: 0) {

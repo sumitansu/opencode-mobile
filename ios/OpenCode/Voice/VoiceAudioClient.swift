@@ -2,7 +2,6 @@ import AVFoundation
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// Live audio levels for the two-party waveform, kept outside TCA so 60 fps
 /// meter reads never send high-frequency actions into the store.

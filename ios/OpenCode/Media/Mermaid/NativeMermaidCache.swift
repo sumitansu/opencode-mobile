@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import RuneMermaidKit
-import Synchronization
 import UIKit
 
 /// Thread-safe, off-main scene cache and serial streaming queue for `RuneMermaidEngine`.

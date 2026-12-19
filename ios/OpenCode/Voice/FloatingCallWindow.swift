@@ -25,7 +25,10 @@ final class FloatingCallWindowContent {
 
 extension EnvironmentValues {
   /// The floating call's window, for the surface to say what takes touches.
-  @Entry var floatingCallWindow: FloatingCallWindowContent?
+  var floatingCallWindow: FloatingCallWindowContent? {
+    get { self[OpenCodeEnvKey_floatingCallWindow.self] }
+    set { self[OpenCodeEnvKey_floatingCallWindow.self] = newValue }
+  }
 }
 
 /// Puts the floating call in a window of its own just above the app's, so
@@ -215,4 +218,8 @@ private final class FloatingCallHostingController: UIHostingController<FloatingC
 
   override var preferredStatusBarStyle: UIStatusBarStyle { appController?.preferredStatusBarStyle ?? .default }
   override var prefersStatusBarHidden: Bool { appController?.prefersStatusBarHidden ?? false }
+}
+
+private struct OpenCodeEnvKey_floatingCallWindow: EnvironmentKey {
+  static let defaultValue: FloatingCallWindowContent? = nil
 }

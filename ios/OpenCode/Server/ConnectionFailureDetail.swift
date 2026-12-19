@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Darwin
 
 /// Display/share-only evidence. Never interpolate this value into AppLog.

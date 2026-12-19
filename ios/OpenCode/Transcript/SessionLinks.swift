@@ -271,7 +271,10 @@ struct SessionLinkContext: Equatable {
 }
 
 extension EnvironmentValues {
-  @Entry var sessionLinks = SessionLinkContext()
+  var sessionLinks: SessionLinkContext {
+    get { self[OpenCodeEnvKey_sessionLinks.self] }
+    set { self[OpenCodeEnvKey_sessionLinks.self] = newValue }
+  }
 }
 
 extension View {
@@ -346,4 +349,8 @@ struct PresentedMarkdownText {
       sessionIDs: sessions?.ids ?? []
     )
   }
+}
+
+private struct OpenCodeEnvKey_sessionLinks: EnvironmentKey {
+  static let defaultValue: SessionLinkContext = SessionLinkContext()
 }

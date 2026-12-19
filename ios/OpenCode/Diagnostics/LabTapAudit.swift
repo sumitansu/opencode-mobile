@@ -1,6 +1,5 @@
 #if DEBUG
 import ComposableArchitecture
-import Synchronization
 import UIKit
 
 /// The tap-target audit's two lab hooks (`TapTargetAuditTests`), DEBUG only

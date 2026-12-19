@@ -428,10 +428,14 @@ private struct TitleBreathing: ViewModifier {
       // A travelling wave across the title's letters: each lifts and
       // brightens as a crest passes, left to right, drawn by the title's
       // own text renderer.
-      content.textRenderer(TitleWaveRenderer(
-        time: t * 1.45 / TitleLoadingTunables.sweepPeriod.value,
-        intensity: k
-      ))
+      if #available(iOS 18.0, *) {
+        content.textRenderer(TitleWaveRenderer(
+          time: t * 1.45 / TitleLoadingTunables.sweepPeriod.value,
+          intensity: k
+        ))
+      } else {
+        content.opacity(1 - k * 0.4)
+      }
     }
   }
 
@@ -488,6 +492,7 @@ private struct TitleBreathing: ViewModifier {
 
 /// D-54 Letter Wave: each glyph's opacity and height follow a cosine wave
 /// travelling left to right.
+@available(iOS 18.0, *)
 nonisolated struct TitleWaveRenderer: TextRenderer {
   var time: Double
   var intensity: Double

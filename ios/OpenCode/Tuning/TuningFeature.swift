@@ -3,7 +3,6 @@ import ComposableArchitecture
 import Dependencies
 import Foundation
 import Observation
-import Synchronization
 
 /// Synchronously delivers remote playground commands from `TuningFeature` to
 /// the mounted `PlaygroundHostView` (even when a command opens the playground

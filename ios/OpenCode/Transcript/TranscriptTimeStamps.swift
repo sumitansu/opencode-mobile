@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Centred times over the messages that open a new day or resume after a
 /// pause (D-45): the day over the first message of each day (“Wednesday

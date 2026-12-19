@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// One open GPT-Live WebSocket (`wss://api.openai.com/v1/live/sessions`).
 /// Commands are encoded here; events are decoded here; nothing above this

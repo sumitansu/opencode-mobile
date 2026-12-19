@@ -1,7 +1,6 @@
 import Dependencies
 import RuneMermaidKit
 import SwiftUI
-import Synchronization
 
 /// Helper actions for Mermaid cards kept outside `View` structs so views stay
 /// free of `@Dependency` property wrappers (`correct-check.py` `view-dependency`).

@@ -2,7 +2,6 @@
 import Dependencies
 import Foundation
 import ScrawlKit
-import Synchronization
 
 /// A per-person `opencode://team/join?member=<id>&t=<token>[&name=<Name>&url=<base>]`
 /// enrollment link (also accepts `opencode-ios://`).

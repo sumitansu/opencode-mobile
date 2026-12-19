@@ -1,7 +1,6 @@
 import AVFoundation
 import ComposableArchitecture
 import Foundation
-import Synchronization
 import UIKit
 
 /// How a recording ended, which decides how long its audio session stays

@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import Synchronization
 
 nonisolated enum DiagnosticsFailurePhase: String, Codable, Sendable {
   case dns, tcp, tls, requestWrite, ttfb, bodyRead, httpStatus, decode, cancelled

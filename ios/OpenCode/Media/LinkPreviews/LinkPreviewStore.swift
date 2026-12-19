@@ -625,7 +625,20 @@ final class LinkPreviewStore {
 }
 
 extension EnvironmentValues {
-  @Entry var linkPreviewStore: LinkPreviewStore?
+  var linkPreviewStore: LinkPreviewStore? {
+    get { self[OpenCodeEnvKey_linkPreviewStore.self] }
+    set { self[OpenCodeEnvKey_linkPreviewStore.self] = newValue }
+  }
   /// The row's `LinkPreviewStore.revision(of:)`, set when it's configured.
-  @Entry var linkPreviewRevision = 0
+  var linkPreviewRevision: Int {
+    get { self[OpenCodeEnvKey_linkPreviewRevision.self] }
+    set { self[OpenCodeEnvKey_linkPreviewRevision.self] = newValue }
+  }
+}
+
+private struct OpenCodeEnvKey_linkPreviewStore: EnvironmentKey {
+  static let defaultValue: LinkPreviewStore? = nil
+}
+private struct OpenCodeEnvKey_linkPreviewRevision: EnvironmentKey {
+  static let defaultValue: Int = 0
 }

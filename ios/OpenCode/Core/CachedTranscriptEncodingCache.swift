@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated extension CachedTranscriptSnapshots {
   final class EncodingToken: Sendable {}

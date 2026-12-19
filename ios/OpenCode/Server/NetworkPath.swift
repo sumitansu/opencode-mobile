@@ -1,7 +1,6 @@
 import Dependencies
 import Foundation
 import Network
-import Synchronization
 
 // The phone's network path, hearing from a server again, and the app's
 // phases: the signals retry loops wait on. Rationale: docs/network-resilience.md.

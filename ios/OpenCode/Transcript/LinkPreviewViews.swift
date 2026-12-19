@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import SwiftUI
+import UIKit
 
 /// Every link under a finished reply, in reading order, as one compact line
 /// each (one line for a lone link). Past `LinkPreviewEntries.shown` the rest
@@ -545,10 +546,32 @@ private struct LinkPreviewFavicon: View {
     for layer in previous {
       let amount = layer.opacity * (1 - progress)
       guard amount > 0 else { continue }
-      color = color.mix(with: Self.gitHubMark(layer.preview)?.color ?? .secondary, by: amount / (weight + amount))
+      color = Self.blended(color, with: Self.gitHubMark(layer.preview)?.color ?? .secondary, by: amount / (weight + amount))
       weight += amount
     }
     return color
+  }
+
+  private static func blended(_ base: Color, with other: Color, by fraction: Double) -> Color {
+    if #available(iOS 18.0, *) {
+      return base.mix(with: other, by: fraction)
+    }
+    let t = CGFloat(min(max(fraction, 0), 1))
+    let first = UIColor(base)
+    let second = UIColor(other)
+    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+    var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+    guard first.getRed(&r1, green: &g1, blue: &b1, alpha: &a1),
+          second.getRed(&r2, green: &g2, blue: &b2, alpha: &a2) else {
+      return t < 0.5 ? base : other
+    }
+    return Color(
+      .sRGB,
+      red: Double(r1 + (r2 - r1) * t),
+      green: Double(g1 + (g2 - g1) * t),
+      blue: Double(b1 + (b2 - b1) * t),
+      opacity: Double(a1 + (a2 - a1) * t)
+    )
   }
 
   private static func gitHubMark(_ preview: LinkPreview) -> (symbol: String, color: Color)? {

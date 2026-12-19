@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Pairs one `URLSessionDataTask` with its continuation so cancellation before
 /// or during `start` cancels the task and resumes the continuation once.

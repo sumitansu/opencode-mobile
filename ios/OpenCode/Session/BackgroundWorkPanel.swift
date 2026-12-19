@@ -883,16 +883,16 @@ struct BackgroundWorkPanel: View {
   var body: some View {
     if !isLive && !isScrollable {
       rows
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
     } else {
       ScrollView {
         rows
           .offset(y: scrollOffset < 0 ? scrollOffset : 0)
-          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
+          .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
       }
       .scrollDisabled(!isScrollable)
       .scrollBounceBehavior(.basedOnSize)
-      .onScrollGeometryChange(for: CGFloat.self) {
+      .openCodeOnScrollGeometryChange(for: CGFloat.self) {
         $0.contentOffset.y + $0.contentInsets.top
       } action: { _, offset in
         scrollOffset = offset

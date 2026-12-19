@@ -647,7 +647,7 @@ struct PlusPhotoSheetContent: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always, axes: .vertical)
         .scrollDisabled(!isExpanded)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+        .openCodeOnScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
           scrollOffset = offset
           if holdsOverscroll, offset >= 0, collapseBaseline == nil { holdsOverscroll = false }
           guard isExpanded else { return }
@@ -676,7 +676,7 @@ struct PlusPhotoSheetContent: View {
         .padding(.top, grabberOver ? gridInset : Self.grabberHeight)
         .simultaneousGesture(sheetDragGesture)
         .accessibilityIdentifier("plus-photo-grid")
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+        .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
           flights.sheetViewport = frame
           camera.viewport = frame
         }
@@ -794,7 +794,7 @@ struct PlusPhotoSheetContent: View {
     .buttonStyle(.plain)
     .accessibilityLabel("Camera")
     .accessibilityIdentifier("plus-photo-camera")
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
       camera.tile = frame
     }
     .onAppear { camera.mounted = true }
@@ -999,7 +999,7 @@ private struct PlusPhotoTile: View {
     .opacity(inFlight ? 0 : 1) // tap-target: ok its photo is in the air for one flight (~0.3 s); the slot comes back on landing
     // Gone at once as its photo takes off; back on the swap's fade once it lands.
     .animation(inFlight ? nil : Motion.swap.animation(reduceMotion: reduceMotion), value: inFlight)
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
       placed.frame = frame
       if order != nil { report() }
     }

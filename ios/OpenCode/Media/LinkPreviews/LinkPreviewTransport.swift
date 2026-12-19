@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Preview services cannot redirect a request to a page an agent supplied.
 /// No cookie jar or app/server credentials are attached, and byte limits

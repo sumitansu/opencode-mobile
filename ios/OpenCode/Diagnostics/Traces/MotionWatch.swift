@@ -1,7 +1,6 @@
 import Foundation
 import OSLog
 import Sharing
-import Synchronization
 
 /// Starting state and action to restore & re-run when "Replay that" is tapped
 /// on a jump detected in a Tuning Playground.

@@ -2,7 +2,6 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
-import Synchronization
 
 /// Dedicated to app + notification extension; never shared with widgets or Share.
 /// Unlike KeychainStorage, every unavailable read and failed write is an error:

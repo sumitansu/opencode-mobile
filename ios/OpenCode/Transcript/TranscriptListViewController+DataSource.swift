@@ -23,7 +23,10 @@ final class TranscriptTimelineGate {
 }
 
 extension EnvironmentValues {
-  @Entry var transcriptTimelineGate: TranscriptTimelineGate? = nil
+  var transcriptTimelineGate: TranscriptTimelineGate? {
+    get { self[OpenCodeEnvKey_transcriptTimelineGate.self] }
+    set { self[OpenCodeEnvKey_transcriptTimelineGate.self] = newValue }
+  }
 }
 
 extension TranscriptListViewController {
@@ -631,4 +634,8 @@ extension TranscriptListViewController {
     visit.sessionLinkIDsByStableID[stableID] = known.union(ids)
     send(.sessionLinksAppeared(ids))
   }
+}
+
+private struct OpenCodeEnvKey_transcriptTimelineGate: EnvironmentKey {
+  static let defaultValue: TranscriptTimelineGate? = nil
 }

@@ -1,6 +1,5 @@
 import Foundation
 import ImageIO
-import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 

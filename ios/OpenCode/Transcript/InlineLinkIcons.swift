@@ -362,7 +362,10 @@ struct InlineLinkPresentation {
 
 extension EnvironmentValues {
   /// The transcript row's list identity, which `LinkPreviewStore` reloads.
-  @Entry var linkPreviewRow: String?
+  var linkPreviewRow: String? {
+    get { self[OpenCodeEnvKey_linkPreviewRow.self] }
+    set { self[OpenCodeEnvKey_linkPreviewRow.self] = newValue }
+  }
 }
 
 extension View {
@@ -382,4 +385,8 @@ extension View {
         }
     }
   }
+}
+
+private struct OpenCodeEnvKey_linkPreviewRow: EnvironmentKey {
+  static let defaultValue: String? = nil
 }

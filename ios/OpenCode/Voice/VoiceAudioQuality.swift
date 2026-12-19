@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Synchronization
 
 /// Measures what makes a call sound like a bad connection, in 5-second
 /// windows, and writes them to the open call log (uploaded with Developer

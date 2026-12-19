@@ -349,7 +349,7 @@ private struct ResonanceOnboardingPage: View {
       .fixedSize(horizontal: false, vertical: true)
       .allowsHitTesting(false)
       .accessibilityAddTraits(.isHeader)
-      .onGeometryChange(for: CGFloat.self) {
+      .openCodeOnGeometryChange(for: CGFloat.self) {
         $0.frame(in: .named(ResonanceFieldView.coordinateSpace)).minY
       } action: { top in
         // Accessibility sizes scroll the title; the field keeps the design's place.

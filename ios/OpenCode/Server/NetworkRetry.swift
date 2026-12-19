@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 // The app's one retry policy for talking to the OpenCode server. Rationale,
 // parameters, and the audit of every call site: docs/network-resilience.md.

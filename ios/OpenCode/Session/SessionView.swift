@@ -448,7 +448,7 @@ struct SessionView: View {
           .padding(.bottom, onCatchUpOpen == nil ? 0 : CatchUpMetrics.composerClearance.bottom)
       }
       // The column itself, not the pane: whether the call's card covers it.
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+      .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
         if orbGeometry.column != frame { orbGeometry.column = frame }
         if !store.isCovered { floatingCallCenter.noteComposerColumn(frame) }
       }
@@ -456,7 +456,7 @@ struct SessionView: View {
       .modifier(ComposerKeyboardStepHold())
       // A floating call rests above the composer, and the transcript ends
       // above the orb (measured without its room, or the orb would climb).
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+      .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
         if orbGeometry.composer != frame { orbGeometry.composer = frame }
         if !store.isCovered { floatingCallCenter.noteComposer(frame, besideSidebar: sidebarShown == true) }
       }
@@ -473,7 +473,7 @@ struct SessionView: View {
       .animation(composerColumnAnimation(opening: hasComposerPills), value: hasComposerPills)
       .animation(composerColumnAnimation(opening: listContext.connection != nil), value: listContext.connection != nil)
       .animation(composerColumnAnimation(opening: store.settledRequestLoadError != nil), value: store.settledRequestLoadError != nil)
-      .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+      .openCodeOnGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
         scrollEdgeBridge.composerHeight = height
         requestPanelMeasures.inputs.composer = height
         syncRequestPanelInputs()
@@ -495,7 +495,7 @@ struct SessionView: View {
       }
       }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { room in
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { room in
       requestPanelMeasures.inputs.room = room
       syncRequestPanelInputs()
     }

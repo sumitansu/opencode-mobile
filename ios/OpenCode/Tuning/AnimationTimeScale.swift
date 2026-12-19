@@ -3,7 +3,6 @@ import Foundation
 import notify
 #endif
 import QuartzCore
-import Synchronization
 import UIKit
 
 /// Scales animation time across Core Animation (`window.layer.speed`), SwiftUI,

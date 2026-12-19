@@ -7,6 +7,7 @@ import WidgetKit
 /// Open Session are set up for a session, Last Viewed Session by default.
 /// Names, symbols and descriptions come from `OpenCodeControlInfo`, which
 /// Settings › Controls & Shortcuts lists too.
+@available(iOS 18.0, iOSApplicationExtension 18.0, *)
 struct StartCallControl: ControlWidget {
   private let info = OpenCodeControlInfo.startCall
 
@@ -22,6 +23,7 @@ struct StartCallControl: ControlWidget {
   }
 }
 
+@available(iOS 18.0, iOSApplicationExtension 18.0, *)
 struct OpenSessionControl: ControlWidget {
   private let info = OpenCodeControlInfo.openSession
 
@@ -38,6 +40,7 @@ struct OpenSessionControl: ControlWidget {
   }
 }
 
+@available(iOS 18.0, iOSApplicationExtension 18.0, *)
 struct NewSessionControl: ControlWidget {
   private let info = OpenCodeControlInfo.newSession
 
@@ -54,6 +57,7 @@ struct NewSessionControl: ControlWidget {
 
 /// Names the chosen session from the controls' copy of the directory, so a
 /// rename shows without setting the control up again.
+@available(iOS 18.0, iOSApplicationExtension 18.0, *)
 nonisolated struct SessionControlProvider: AppIntentControlValueProvider {
   func previewValue(configuration: SessionControlConfiguration) -> SessionControlValue {
     SessionControlValue(configuration.session, in: SessionDirectory())

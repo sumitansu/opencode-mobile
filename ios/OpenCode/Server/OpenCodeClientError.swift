@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated struct OpenCodeClientError: Error, Equatable, Sendable {
   var message: String

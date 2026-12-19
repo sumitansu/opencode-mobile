@@ -251,7 +251,10 @@ final class MediaViewerState {
 }
 
 extension EnvironmentValues {
-  @Entry var mediaViewer: MediaViewerState?
+  var mediaViewer: MediaViewerState? {
+    get { self[OpenCodeEnvKey_mediaViewer.self] }
+    set { self[OpenCodeEnvKey_mediaViewer.self] = newValue }
+  }
 }
 
 /// A badge on a thumbnail's corner (a composer photo's ×, a video's
@@ -439,7 +442,13 @@ final class MediaViewerController: UIViewController, UIGestureRecognizerDelegate
       modalTransitionStyle = .crossDissolve
       modalPresentationCapturesStatusBarAppearance = true
     case .zoom:
-      preferredTransition = .zoom { [weak state] _ in MediaZoomSources.shared.view(for: state?.sourceID) }
+      if #available(iOS 18.0, *) {
+        preferredTransition = .zoom { [weak state] _ in MediaZoomSources.shared.view(for: state?.sourceID) }
+      } else {
+        modalPresentationStyle = .overFullScreen
+        modalTransitionStyle = .crossDissolve
+        modalPresentationCapturesStatusBarAppearance = true
+      }
     }
   }
 
@@ -1001,4 +1010,8 @@ final class MediaViewerController: UIViewController, UIGestureRecognizerDelegate
     }
     return true
   }
+}
+
+private struct OpenCodeEnvKey_mediaViewer: EnvironmentKey {
+  static let defaultValue: MediaViewerState? = nil
 }

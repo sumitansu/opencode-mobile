@@ -84,7 +84,7 @@ private struct SessionSheetContent: View {
       .padding(.horizontal, 18)
       .padding(.top, 28)
       .padding(.bottom, 24)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { contentHeight = $0 }
+      .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { contentHeight = $0 }
     }
     .scrollBounceBehavior(.basedOnSize)
     .modifier(SheetGlassBackground())

@@ -4,7 +4,6 @@ import CryptoKit
 import Foundation
 import ImageIO
 import SwiftUI
-import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -419,5 +418,12 @@ extension DependencyValues {
 }
 
 extension EnvironmentValues {
-  @Entry var projectIconClient: ProjectIconClient = .liveValue
+  var projectIconClient: ProjectIconClient {
+    get { self[OpenCodeEnvKey_projectIconClient.self] }
+    set { self[OpenCodeEnvKey_projectIconClient.self] = newValue }
+  }
+}
+
+private struct OpenCodeEnvKey_projectIconClient: EnvironmentKey {
+  static let defaultValue: ProjectIconClient = .liveValue
 }

@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// The sessions on screen, which the event stream must never shed deltas for
 /// (`EventBatcher`). Each window publishes its own set under its

@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 // Which of a server's addresses to use right now. A saved server keeps the
 // address order pairing or the person gave it; the address that answered

@@ -106,7 +106,10 @@ extension View {
 
 extension EnvironmentValues {
   /// The panel is its scrolling fallback: its parts show whole.
-  @Entry var requestPanelScrolls = false
+  var requestPanelScrolls: Bool {
+    get { self[OpenCodeEnvKey_requestPanelScrolls.self] }
+    set { self[OpenCodeEnvKey_requestPanelScrolls.self] = newValue }
+  }
 }
 
 /// Where a request panel's footer is drawn (`RequestPanelFitTests` checks it
@@ -170,4 +173,8 @@ struct RequestPanelCap: Layout {
     gesture?.laidOut = bounds.height
     child.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: proposed))
   }
+}
+
+private struct OpenCodeEnvKey_requestPanelScrolls: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

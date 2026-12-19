@@ -253,7 +253,7 @@ struct ComposerSurface<Panel: View>: ViewModifier {
         .frame(height: extent)
         .allowsHitTesting(false)
       content
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
         // Under an expansion the bar's row fades with the glass's reach, so
         // it only shows once the glass has nearly settled back onto it.
         .modifier(ReachFade(reach: reduceMotion ? (expansionOpen ? 1_000 : 0) : expansionReach, range: ComposerExpansion.barFade, showsAbove: false))
@@ -421,7 +421,10 @@ struct ComposerSurface<Panel: View>: ViewModifier {
 extension EnvironmentValues {
   /// True while One Picker owns the composer's glass so only one Liquid Glass
   /// surface exists across the entire open/close transition.
-  @Entry var composerGlassOwnedByOnePicker = false
+  var composerGlassOwnedByOnePicker: Bool {
+    get { self[OpenCodeEnvKey_composerGlassOwnedByOnePicker.self] }
+    set { self[OpenCodeEnvKey_composerGlassOwnedByOnePicker.self] = newValue }
+  }
 }
 
 extension View {
@@ -565,4 +568,8 @@ private nonisolated struct TopInsetRect: Shape {
     shown.size.height = max(0, rect.height - inset)
     return RoundedRectangle(cornerRadius: cornerRadius).path(in: shown)
   }
+}
+
+private struct OpenCodeEnvKey_composerGlassOwnedByOnePicker: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

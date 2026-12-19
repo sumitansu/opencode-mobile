@@ -1,7 +1,6 @@
 import ActivityKit
 import AppIntents
 import Foundation
-import Synchronization
 
 /// Compiled into the app and the widget extension: ActivityKit matches the
 /// activity by this type, and the widget's buttons name the intents.

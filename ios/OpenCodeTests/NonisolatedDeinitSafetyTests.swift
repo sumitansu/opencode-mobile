@@ -1,5 +1,4 @@
 import SwiftUI
-import Synchronization
 import Testing
 import UIKit
 @testable import OpenCode

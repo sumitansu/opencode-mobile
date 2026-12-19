@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Where a synthesized cue's sound has its energy: RMS over a 5 ms window,
 /// sampled every millisecond and normalized to the loudest window.

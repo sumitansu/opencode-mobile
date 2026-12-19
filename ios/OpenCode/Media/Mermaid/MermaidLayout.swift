@@ -1,6 +1,5 @@
 import Foundation
 import JavaScriptCore
-import Synchronization
 import UIKit
 
 /// Pele's layout of a Mermaid source (its SVG and natural size), computed

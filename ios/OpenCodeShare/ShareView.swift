@@ -236,7 +236,7 @@ struct ShareView: View {
             if !foldsControls { micButton.transition(.identity) }
           }
           .frame(width: 44, height: 44)
-          .onGeometryChange(for: CGPoint?.self) { proxy in
+          .openCodeOnGeometryChange(for: CGPoint?.self) { proxy in
             let frame = proxy.frame(in: .named(shareDictationSpace))
             return proxy.bounds(of: .named(shareDictationSpace)).map { CGPoint(x: frame.midX, y: $0.height - frame.midY) }
           } action: { micAnchor = $0 }

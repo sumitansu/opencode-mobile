@@ -1,5 +1,4 @@
 import SwiftUI
-import Synchronization
 import UIKit
 
 /// The composer keeps its focus and the real keyboard while the drawer

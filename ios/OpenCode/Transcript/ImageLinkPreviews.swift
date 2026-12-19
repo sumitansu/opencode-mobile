@@ -86,7 +86,7 @@ struct ImageLinkPreviews: View {
                            maxHeight: maxHeight, onPreview: onPreview)
       }
     }
-    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+    .openCodeOnGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
       if let laidOut, laidOut.place == occurrence, abs(height - laidOut.height) > 0.5, let block {
         rowGrowth?.add(block: block, delta: height - laidOut.height)
       }

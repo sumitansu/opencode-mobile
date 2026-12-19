@@ -90,7 +90,7 @@ struct InboxSidebarList: View {
     .accessibilityAction(.escape) {
       if selecting { store.send(.inboxSidebar(.selection(.cancelTapped))) }
     }
-    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+    .openCodeOnScrollGeometryChange(for: CGFloat.self) { geometry in
       geometry.contentOffset.y + geometry.contentInsets.top
     } action: { _, scrolled in
       let fade = max(DrawerTunables.fade.value, 1)

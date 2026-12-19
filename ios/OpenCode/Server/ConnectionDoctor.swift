@@ -2,7 +2,6 @@ import Darwin
 import Dependencies
 import Foundation
 import Network
-import Synchronization
 
 /// Passive device network snapshot read from `NWPathMonitor` and `getifaddrs()`.
 /// Sends zero packets. Never log raw IPs into `AppLog`.

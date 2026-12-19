@@ -6,10 +6,16 @@ import SwiftUI
 // the share sheet's dictation bar draws this same scope.
 
 extension EnvironmentValues {
-  @Entry var dotScopeCovered = false
+  var dotScopeCovered: Bool {
+    get { self[OpenCodeEnvKey_dotScopeCovered.self] }
+    set { self[OpenCodeEnvKey_dotScopeCovered.self] = newValue }
+  }
   /// The meter the dictation bar's scope and hold circle follow: the mic's
   /// unless a view scripts its own (the share sheet).
-  @Entry var dictationLevels = DictationLevels.shared
+  var dictationLevels: DictationLevels {
+    get { self[OpenCodeEnvKey_dictationLevels.self] }
+    set { self[OpenCodeEnvKey_dictationLevels.self] = newValue }
+  }
 }
 
 /// The dictation bar's visual: an LED dot-matrix oscilloscope where your voice
@@ -651,4 +657,11 @@ final class DotScopeRenderer: NSObject, MTKViewDelegate, DotScopeMetalRenderer {
       shape: shape
     )
   }
+}
+
+private struct OpenCodeEnvKey_dotScopeCovered: EnvironmentKey {
+  static let defaultValue: Bool = false
+}
+private struct OpenCodeEnvKey_dictationLevels: EnvironmentKey {
+  static let defaultValue: DictationLevels = DictationLevels.shared
 }

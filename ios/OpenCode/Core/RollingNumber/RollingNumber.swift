@@ -134,7 +134,10 @@ nonisolated struct RollingNumberStyle: Hashable, Sendable {
 extension EnvironmentValues {
   /// Marks an invisible layout-measurement copy (such as `BackgroundWorkCapsuleSpace`)
   /// so it sizes to the final string without running a duplicate `TimelineView` or shader.
-  @Entry var isRollingNumberSizingOnly = false
+  var isRollingNumberSizingOnly: Bool {
+    get { self[OpenCodeEnvKey_isRollingNumberSizingOnly.self] }
+    set { self[OpenCodeEnvKey_isRollingNumberSizingOnly.self] = newValue }
+  }
 }
 
 /// A number whose digits roll on independent per-place critically damped springs with
@@ -923,4 +926,8 @@ nonisolated func rollingWrappedDigit(_ face: Int) -> Int {
 
 nonisolated func rollingDigitCharacter(_ face: Int) -> Character {
   Character(UnicodeScalar(48 + rollingWrappedDigit(face))!)
+}
+
+private struct OpenCodeEnvKey_isRollingNumberSizingOnly: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

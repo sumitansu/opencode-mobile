@@ -244,7 +244,7 @@ private struct RecentPhotoPeekTile: View {
       .clipShape(shape)
       .overlay(shape.stroke(.white.opacity(isHighlighted ? 0.9 : 0), lineWidth: 2))
       .shadow(color: .black.opacity(isHighlighted ? 0.35 : 0.15), radius: isHighlighted ? 12 : 6, y: isHighlighted ? 6 : 3)
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+      .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
         placed.frame = frame
         if isHighlighted { report() }
       }

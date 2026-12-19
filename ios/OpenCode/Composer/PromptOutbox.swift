@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 import UIKit
 
 /// Sends from this phone waiting for the server, in the order they were

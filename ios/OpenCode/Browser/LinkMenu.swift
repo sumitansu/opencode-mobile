@@ -201,7 +201,10 @@ struct LinkMenuHandler {
 }
 
 extension EnvironmentValues {
-  @Entry var linkMenu: LinkMenuHandler?
+  var linkMenu: LinkMenuHandler? {
+    get { self[OpenCodeEnvKey_linkMenu.self] }
+    set { self[OpenCodeEnvKey_linkMenu.self] = newValue }
+  }
 }
 
 /// Presents the share sheet for a link over whatever is frontmost.
@@ -699,4 +702,8 @@ struct LinkPreviewCardContent: View {
     .frame(width: 320, alignment: .leading)
     .background(Color(.secondarySystemBackground))
   }
+}
+
+private struct OpenCodeEnvKey_linkMenu: EnvironmentKey {
+  static let defaultValue: LinkMenuHandler? = nil
 }

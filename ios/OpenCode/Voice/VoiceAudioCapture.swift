@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Synchronization
 
 /// Whether the microphone may reach the call: shut from the engine's start
 /// (at the tap, for the connecting cues) until the call first connects.

@@ -72,7 +72,7 @@ extension SessionView {
         ForEach(reservedAttachmentSlots, id: \.self) { id in
           Color.clear
             .frame(width: PhotoFlights.slotSide, height: attachmentRowHeight)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [photoFlights] frame in
+            .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [photoFlights] frame in
               photoFlights.slot(id, frame)
             }
             .accessibilityHidden(true)
@@ -344,7 +344,7 @@ extension SessionView {
           .clipShape(.rect(cornerRadius: attachmentRadius, style: .continuous))
           .mediaZoomSource(id: mediaID, cornerRadius: attachmentRadius)
           .background(SentImageSource(id: attachment.id, flight: scrollEdgeBridge.sendTransition.images).accessibilityHidden(true))
-          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [photoFlights] frame in
+          .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [photoFlights] frame in
             photoFlights.slot(attachment.id, frame)
           }
           .contentShape(.rect)

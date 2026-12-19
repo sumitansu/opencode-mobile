@@ -1,7 +1,6 @@
 import AVFAudio
 import Foundation
 import Observation
-import Synchronization
 
 // Compiled into both OpenCode and OpenCodeShare (no TCA, Dependencies or Sharing).
 // Holds the shared App Group switch, PCM conversion, pre-model audio buffering, transcript joining, and the observable dictation controller.

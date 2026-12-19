@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// Shared activation, not exclusive ownership. Only the last holder releases
 /// the session. Admission, recovery and release serialize the OS call too.

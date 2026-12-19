@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 nonisolated final class LabNetworkMetricsRecorder: NSObject, URLSessionTaskDelegate, Sendable {
   let requestID: String

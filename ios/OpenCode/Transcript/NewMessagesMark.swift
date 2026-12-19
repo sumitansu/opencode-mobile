@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// What arrived while the reader was away: from the first row that wasn't on
 /// screen when they last left the session (another session, or the app). The

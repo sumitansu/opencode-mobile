@@ -10,7 +10,10 @@ struct QuoteTextHandler: Equatable {
 }
 
 extension EnvironmentValues {
-  @Entry var quoteText: QuoteTextHandler?
+  var quoteText: QuoteTextHandler? {
+    get { self[OpenCodeEnvKey_quoteText.self] }
+    set { self[OpenCodeEnvKey_quoteText.self] = newValue }
+  }
 }
 
 extension View {
@@ -86,4 +89,8 @@ struct QuoteSelectionBlockSource {
   private static func hasNonWhitespace<S: Sequence>(_ characters: S) -> Bool where S.Element == Character {
     characters.contains { !$0.isWhitespace }
   }
+}
+
+private struct OpenCodeEnvKey_quoteText: EnvironmentKey {
+  static let defaultValue: QuoteTextHandler? = nil
 }

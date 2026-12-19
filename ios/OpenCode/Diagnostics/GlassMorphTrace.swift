@@ -40,7 +40,10 @@ enum PlusInteractionTrace {
 extension EnvironmentValues {
   /// The orbs and shell glyphs inside count their steps under this name
   /// (`GlyphAdvanceProbe`).
-  @Entry var glyphStepTrace: String? = nil
+  var glyphStepTrace: String? {
+    get { self[OpenCodeEnvKey_glyphStepTrace.self] }
+    set { self[OpenCodeEnvKey_glyphStepTrace.self] = newValue }
+  }
 }
 
 /// `-lab-glass-trace`: counts the steps the background-work glass's orbs
@@ -578,3 +581,7 @@ struct ComposerExpandTraceMarker: View {
   }
 }
 #endif
+
+private struct OpenCodeEnvKey_glyphStepTrace: EnvironmentKey {
+  static let defaultValue: String? = nil
+}

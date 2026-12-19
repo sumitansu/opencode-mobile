@@ -2,7 +2,6 @@ import ComposableArchitecture
 import CoreLocation
 import MapKit
 import SwiftUI
-import Synchronization
 
 /// A location shared from the composer's + menu: one fix and its nearest
 /// address. It travels as a tagged block at the top of the prompt's text,
@@ -194,9 +193,14 @@ private enum LiveLocation {
 
   static func current() async throws -> SharedLocation {
     // Asks for When In Use the first time; a session keeps it for this use.
-    let session = CLServiceSession(authorization: .whenInUse)
-    defer { session.invalidate() }
-    let fix = try await bestFix()
+    let fix: CLLocation
+    if #available(iOS 18.0, *) {
+      let session = CLServiceSession(authorization: .whenInUse)
+      defer { session.invalidate() }
+      fix = try await bestFix()
+    } else {
+      fix = try await bestFix()
+    }
     var location = SharedLocation(
       latitude: fix.coordinate.latitude,
       longitude: fix.coordinate.longitude,

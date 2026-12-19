@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Synchronization
 
 /// Shared syllable-paced voice envelope and transcript script used by both
 /// `OPENCODE_LAB_VOICE_DEMO` and the Composer Playground (with no microphone or

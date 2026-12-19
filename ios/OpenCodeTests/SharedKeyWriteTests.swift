@@ -2,7 +2,6 @@ import ComposableArchitecture
 import Foundation
 import Observation
 import Sharing
-import Synchronization
 import Testing
 @testable import OpenCode
 

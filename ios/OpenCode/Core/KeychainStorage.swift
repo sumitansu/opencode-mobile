@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import Synchronization
 
 nonisolated enum KeychainStorageError: Error, Equatable, Sendable {
   case status(OSStatus)

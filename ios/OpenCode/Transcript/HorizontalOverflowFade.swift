@@ -20,7 +20,7 @@ private struct HorizontalOverflowFade: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onScrollGeometryChange(for: Overflow.self) { geometry in
+      .openCodeOnScrollGeometryChange(for: Overflow.self) { geometry in
         let offset = geometry.contentOffset.x + geometry.contentInsets.leading
         let hidden = geometry.contentSize.width - geometry.containerSize.width
         return Overflow(leading: offset > 1, trailing: hidden - offset > 1)

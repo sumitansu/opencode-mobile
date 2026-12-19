@@ -2,7 +2,6 @@ import AppIntents
 import ComposableArchitecture
 import CoreSpotlight
 import Foundation
-import Synchronization
 import UIKit
 import WidgetKit
 
@@ -261,7 +260,9 @@ nonisolated enum SystemIntegrationEffects {
     loadDirectory: @Sendable () -> SessionDirectory? = { SessionDirectory.load() },
     writeDirectory: @Sendable (SessionDirectory) -> Void = { $0.write() },
     controlsStore: ControlDirectoryStore = SystemIntegrationEffects.controlsStore,
-    reloadControl: @Sendable (String) -> Void = { ControlCenter.shared.reloadControls(ofKind: $0) },
+    reloadControl: @Sendable (String) -> Void = { kind in
+      if #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: kind) }
+    },
     deleteSearchableDomain: @Sendable (String) async -> Void = { key in
       try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [key])
     },
@@ -298,7 +299,9 @@ nonisolated enum SystemIntegrationEffects {
   static func updateControls(
     _ directory: SessionDirectory,
     store: ControlDirectoryStore = controlsStore,
-    reloadControl: (String) -> Void = { ControlCenter.shared.reloadControls(ofKind: $0) }
+    reloadControl: (String) -> Void = { kind in
+      if #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: kind) }
+    }
   ) {
     let controls = directory.forControls
     guard store.load() != controls else { return }

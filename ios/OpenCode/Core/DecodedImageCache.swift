@@ -1,7 +1,6 @@
 import CryptoKit
 import Dependencies
 import ImageIO
-import Synchronization
 import UIKit
 
 /// Bounds concurrent off-main-actor thumbnail decodes so a large mosaic cannot

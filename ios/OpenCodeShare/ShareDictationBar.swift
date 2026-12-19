@@ -158,7 +158,7 @@ struct ShareDictationScopeBar: View {
       .accessibilityHidden(true)
     }
     .accessibilityElement(children: .contain)
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(shareDictationSpace)) } action: { barFrame = $0 }
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .named(shareDictationSpace)) } action: { barFrame = $0 }
     // While the finger is still down the mic underneath owns the touch, so
     // a hold or slide is never interrupted when this mounts.
     .allowsHitTesting(p.isLocked)

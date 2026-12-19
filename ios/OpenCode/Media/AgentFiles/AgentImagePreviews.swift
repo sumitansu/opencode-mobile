@@ -2,7 +2,6 @@ import CryptoKit
 import Foundation
 import ImageIO
 import Observation
-import Synchronization
 import UIKit
 
 /// Where an image is named: one reply (or one place) that shows it. Each new

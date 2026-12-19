@@ -299,11 +299,11 @@ extension HomeView {
           .accessibilityShowsLargeContentViewer {
             Label("New Session", systemImage: "square.and.pencil")
           }
-          .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { drawerNewSessionWidth = $0 }
+          .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { drawerNewSessionWidth = $0 }
           Spacer(minLength: 12)
           DrawerFooterTrailing(store: store, openSettings: openSettings)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { drawerControlsHeight = $0 }
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { drawerControlsHeight = $0 }
         // Inbox Sidebar: selecting swaps them for the selection's actions.
         .modifier(InboxSelectionSwap(store: store, isOn: ExperimentalFeature.inboxSidebar.isActive(inboxSidebarSwitch)) {
           InboxSelectionActionBar(store: store)
@@ -472,7 +472,7 @@ private struct DrawerFooterTrailing: View {
           .openCodeGlassUnion(id: "footer", namespace: glass)
           // The call's half stands left of Settings: the orb breaks out of
           // it, and a call ending with the drawer open lands there.
-          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settings in
+          .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settings in
             let slot = settings.offsetBy(dx: -settings.width, dy: 0)
             floatingCallCenter.drawerCallButton = store.drawerShowsCallButton ? DrawerCallButton.circle(in: slot) : nil
           }
@@ -548,7 +548,7 @@ struct DrawerCallButton: View {
     }
     .buttonStyle(.plain)
     .disabled(disconnected || (landing && !store.drawerCallIsLive))
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+    .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
       frame = $0
       if store.drawerShowsCallButton, $0.width > 0 {
         floatingCallCenter.drawerCallButton = Self.circle(in: $0)
@@ -594,7 +594,7 @@ struct DrawerNewSessionLabel: View {
           .fixedSize()
           .hidden()
           .accessibilityHidden(true)
-          .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { smallestLabelWidth = $0 }
+          .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { smallestLabelWidth = $0 }
       }
     } else {
       label

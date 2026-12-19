@@ -33,7 +33,10 @@ nonisolated struct TranscriptLayoutTuning: Equatable, Sendable {
 }
 
 extension EnvironmentValues {
-  @Entry var transcriptLayoutTuning = TranscriptLayoutTuning()
+  var transcriptLayoutTuning: TranscriptLayoutTuning {
+    get { self[OpenCodeEnvKey_transcriptLayoutTuning.self] }
+    set { self[OpenCodeEnvKey_transcriptLayoutTuning.self] = newValue }
+  }
 }
 
 @MainActor
@@ -269,3 +272,7 @@ enum JumpButtonTrace {
   }
 }
 #endif
+
+private struct OpenCodeEnvKey_transcriptLayoutTuning: EnvironmentKey {
+  static let defaultValue: TranscriptLayoutTuning = TranscriptLayoutTuning()
+}

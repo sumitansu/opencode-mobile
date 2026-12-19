@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 import SwiftUI
 
 /// Where a running shell's output is read from: its session's server and directory.

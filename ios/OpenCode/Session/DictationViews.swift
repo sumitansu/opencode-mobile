@@ -233,7 +233,7 @@ struct DictationScopeBar: View {
     }
     .accessibilityElement(children: .contain)
     .onAppear { DictationLatency.mark("bar") }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     // While the finger is still down, `HoldToDictateButton` underneath owns
     // the touch so a hold or slide is never interrupted when this mounts.
     // Finishing after Stop, Send still takes the words with it.
@@ -591,5 +591,12 @@ struct DictationBarPresence: ViewModifier {
 }
 
 private extension EnvironmentValues {
-  @Entry var dictationBarIsLeaving = false
+  var dictationBarIsLeaving: Bool {
+    get { self[OpenCodeEnvKey_dictationBarIsLeaving.self] }
+    set { self[OpenCodeEnvKey_dictationBarIsLeaving.self] = newValue }
+  }
+}
+
+private struct OpenCodeEnvKey_dictationBarIsLeaving: EnvironmentKey {
+  static let defaultValue: Bool = false
 }

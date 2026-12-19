@@ -77,7 +77,7 @@ struct OnePickerChip: View {
         .accessibilityHidden(true)
     }
     #endif
-    .onGeometryChange(for: CGRect.self) {
+    .openCodeOnGeometryChange(for: CGRect.self) {
       $0.frame(in: .named(AttachmentMenuAnchors.space))
     } action: { frame in
       if frame.width > 0 { controller.chipFrame = frame }

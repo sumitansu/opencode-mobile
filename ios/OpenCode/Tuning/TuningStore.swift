@@ -1,7 +1,6 @@
 import Dependencies
 import Foundation
 import Observation
-import Synchronization
 
 /// What changed in a `TuningStore`, for the remote link.
 nonisolated enum TuningEvent: Equatable, Sendable {

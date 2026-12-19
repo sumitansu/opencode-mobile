@@ -1,7 +1,6 @@
 import AVFoundation
 import CryptoKit
 import Foundation
-import Synchronization
 import UniformTypeIdentifiers
 
 nonisolated extension OpenCodeServer {

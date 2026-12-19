@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated extension OpenCodeClient {
   /// A voice call's steer moves the session's blocking shells to

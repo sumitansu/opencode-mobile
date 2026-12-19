@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import SwiftUI
-import Synchronization
 import UIKit
 
 /// The composer's + button. A tap opens the attachment menu
@@ -452,7 +451,10 @@ nonisolated struct AttachmentMenuAnchorSample: Equatable, Sendable {
 extension EnvironmentValues {
   /// The composer is sinking under the photo sheet, resting under it or
   /// rising back from it (`AttachmentMenuAnchorHold`).
-  @Entry var attachmentMenuAnchorHold = AttachmentMenuAnchorHold.follows
+  var attachmentMenuAnchorHold: AttachmentMenuAnchorHold {
+    get { self[OpenCodeEnvKey_attachmentMenuAnchorHold.self] }
+    set { self[OpenCodeEnvKey_attachmentMenuAnchorHold.self] = newValue }
+  }
 }
 
 extension View {
@@ -470,7 +472,7 @@ private struct AttachmentMenuAnchor: ViewModifier {
   @Environment(\.attachmentMenuAnchorHold) private var hold
 
   func body(content: Content) -> some View {
-    content.onGeometryChange(for: AttachmentMenuAnchorSample.self) { [hold] proxy in
+    content.openCodeOnGeometryChange(for: AttachmentMenuAnchorSample.self) { [hold] proxy in
       let viewport = proxy.bounds(of: .named(AttachmentMenuAnchors.space))?.size ?? .zero
       return AttachmentMenuAnchorSample(
         hold: hold,
@@ -557,3 +559,7 @@ nonisolated enum PlusRotationTrace {
   }
 }
 #endif
+
+private struct OpenCodeEnvKey_attachmentMenuAnchorHold: EnvironmentKey {
+  static let defaultValue: AttachmentMenuAnchorHold = AttachmentMenuAnchorHold.follows
+}

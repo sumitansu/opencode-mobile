@@ -1,7 +1,10 @@
 import SwiftUI
 
 extension EnvironmentValues {
-  @Entry var agentActivityScope: String? = nil
+  var agentActivityScope: String? {
+    get { self[OpenCodeEnvKey_agentActivityScope.self] }
+    set { self[OpenCodeEnvKey_agentActivityScope.self] = newValue }
+  }
 }
 
 /// The agent activity glyph: a small round LED orb whose dots draw one of
@@ -348,4 +351,8 @@ nonisolated extension AgentActivityOrb.Palette {
     }
     return sum < 1e-3 ? nil : (a / sum, b / sum)
   }
+}
+
+private struct OpenCodeEnvKey_agentActivityScope: EnvironmentKey {
+  static let defaultValue: String? = nil
 }

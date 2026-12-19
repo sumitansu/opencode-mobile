@@ -2,7 +2,6 @@ import ComposableArchitecture
 import Foundation
 import MetricKit
 import OSLog
-import Synchronization
 
 /// A single MetricKit diagnostic or daily metric payload retained on device.
 /// Payloads stay on this iPhone unless the user explicitly exports diagnostics

@@ -2,7 +2,6 @@ import AudioToolbox
 import Dependencies
 import Foundation
 import Network
-import Synchronization
 import WebRTC
 
 /// GPT-Live over WebRTC (`POST /v1/live/sessions` with `transport.type =

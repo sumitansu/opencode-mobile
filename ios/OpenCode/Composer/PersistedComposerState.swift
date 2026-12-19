@@ -1,7 +1,6 @@
 import ComposableArchitecture
 import Dependencies
 import Foundation
-import Synchronization
 
 extension SessionFeature.State.DraftState {
   nonisolated var isEmpty: Bool {

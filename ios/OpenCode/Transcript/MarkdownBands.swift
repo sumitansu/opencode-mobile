@@ -102,7 +102,10 @@ struct TranscriptBand<Content: View>: View {
 
 extension EnvironmentValues {
   /// How much of a `TranscriptBand` is drawn, 0…1.
-  @Entry var bandReveal: Double = 1
+  var bandReveal: Double {
+    get { self[OpenCodeEnvKey_bandReveal.self] }
+    set { self[OpenCodeEnvKey_bandReveal.self] = newValue }
+  }
 }
 
 /// `-lab-scroll-trace` (DEBUG): marks where a band is drawn, fill and
@@ -248,4 +251,8 @@ private struct TableRuleBounds: PreferenceKey {
   static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
     value.merge(nextValue()) { $1 }
   }
+}
+
+private struct OpenCodeEnvKey_bandReveal: EnvironmentKey {
+  static let defaultValue: Double = 1
 }

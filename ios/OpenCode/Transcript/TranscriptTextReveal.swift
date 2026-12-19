@@ -246,5 +246,12 @@ final class TranscriptTextReveal {
 }
 
 extension EnvironmentValues {
-  @Entry var transcriptTextReveal: TranscriptTextReveal?
+  var transcriptTextReveal: TranscriptTextReveal? {
+    get { self[OpenCodeEnvKey_transcriptTextReveal.self] }
+    set { self[OpenCodeEnvKey_transcriptTextReveal.self] = newValue }
+  }
+}
+
+private struct OpenCodeEnvKey_transcriptTextReveal: EnvironmentKey {
+  static let defaultValue: TranscriptTextReveal? = nil
 }

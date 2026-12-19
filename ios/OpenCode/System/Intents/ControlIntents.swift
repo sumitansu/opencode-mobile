@@ -44,6 +44,7 @@ nonisolated struct OpenCodeControlInfo: Identifiable, Sendable {
 
 /// Which session a Start Call or Open Session control is for. Unset means
 /// Last Viewed Session, the query's default.
+@available(iOS 18.0, iOSApplicationExtension 18.0, *)
 struct SessionControlConfiguration: ControlConfigurationIntent {
   static let title: LocalizedStringResource = "Choose Session"
   static let isDiscoverable = false

@@ -2,7 +2,6 @@ import CoreGraphics
 import CoreText
 import Foundation
 import RuneBridge
-import Synchronization
 #if canImport(UIKit)
 import UIKit
 #endif

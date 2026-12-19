@@ -611,7 +611,7 @@ private struct ComposerFoldedControl: ViewModifier {
       } else {
         content
           .opacity(!fadesOnReveal || isPresented ? 1 : 0) // tap-target: ok mounts at 0 and fades in with the row on appear
-          .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+          .openCodeOnGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
           .transition(.identity)
           .onAppear {
             guard fadesOnReveal, !isFolded, !isPresented else { return }
@@ -942,7 +942,7 @@ struct HorizontalScrollEdgeFade: ViewModifier {
 
   private func faded(_ content: Content) -> some View {
     content
-      .onScrollGeometryChange(for: Overflow.self) { geometry in
+      .openCodeOnScrollGeometryChange(for: Overflow.self) { geometry in
         let offset = geometry.contentOffset.x + geometry.contentInsets.leading
         let hidden = geometry.contentSize.width + geometry.contentInsets.leading + geometry.contentInsets.trailing
           - geometry.containerSize.width - offset

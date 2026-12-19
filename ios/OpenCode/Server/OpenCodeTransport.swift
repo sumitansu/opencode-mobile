@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// Session pools behind the live client. Tests can supply URLProtocol-backed
 /// sessions without production flags or changing request/delegate behavior.

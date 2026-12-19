@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// Reducers' window onto `DiagnosticsRecorder.shared`. Tests get a no-op.
 nonisolated struct DiagnosticsClient: Sendable {

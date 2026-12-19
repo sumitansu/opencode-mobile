@@ -68,6 +68,7 @@ nonisolated enum SessionChipKey: AttributedStringKey {
 }
 
 /// Tags a chip's glyphs in the `Text` for `SessionChipRenderer`.
+@available(iOS 18.0, *)
 nonisolated struct SessionChipTag: TextAttribute {
   var chip: SessionChip
 }
@@ -105,7 +106,11 @@ enum SessionChipText {
       if cursor < range.lowerBound { parts.append(rest(AttributedString(attributed[cursor..<range.lowerBound]))) }
       let piece = AttributedString(attributed[range])
       let drawn = !piece.runs.contains { $0.foregroundColor == .clear }
-      parts.append(drawn ? Text(piece).customAttribute(SessionChipTag(chip: chip)) : Text(piece))
+      if #available(iOS 18.0, *) {
+        parts.append(drawn ? Text(piece).customAttribute(SessionChipTag(chip: chip)) : Text(piece))
+      } else {
+        parts.append(Text(piece))
+      }
       cursor = range.upperBound
     }
     guard found else { return nil }
@@ -121,6 +126,7 @@ enum SessionChipText {
 /// Draws each tagged chip's rounded rect under its text, and its glyph over
 /// the leading end. Layout is the text's own, so taps, holds and selection
 /// (`LinkHitLayout`) land where the chip shows.
+@available(iOS 18.0, *)
 nonisolated struct SessionChipRenderer: TextRenderer {
   var fill: Double
 
@@ -206,7 +212,7 @@ extension View {
 
   @ViewBuilder
   func sessionChips(drawn: Bool) -> some View {
-    if drawn {
+    if #available(iOS 18.0, *), drawn {
       textRenderer(SessionChipRenderer(fill: SessionLinkTunables.fill.value))
     } else {
       self

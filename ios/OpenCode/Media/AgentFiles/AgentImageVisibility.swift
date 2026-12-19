@@ -314,9 +314,15 @@ final class AgentImageRowGrowth {
 
 extension EnvironmentValues {
   /// The row's `AgentImageRowGrowth`, from the list (Image Previews only).
-  @Entry var agentImageRowGrowth: AgentImageRowGrowth?
+  var agentImageRowGrowth: AgentImageRowGrowth? {
+    get { self[OpenCodeEnvKey_agentImageRowGrowth.self] }
+    set { self[OpenCodeEnvKey_agentImageRowGrowth.self] = newValue }
+  }
   /// The block a gallery is in, so it can report its growth.
-  @Entry var agentImageBlock: Int?
+  var agentImageBlock: Int? {
+    get { self[OpenCodeEnvKey_agentImageBlock.self] }
+    set { self[OpenCodeEnvKey_agentImageBlock.self] = newValue }
+  }
 }
 
 /// Holds a preview's read while it's on screen. Lives behind the preview,
@@ -431,4 +437,11 @@ struct AgentImageMarker: UIViewRepresentable {
   static func dismantleUIView(_ view: AgentImageMarkerView, coordinator: ()) {
     view.dismantle()
   }
+}
+
+private struct OpenCodeEnvKey_agentImageRowGrowth: EnvironmentKey {
+  static let defaultValue: AgentImageRowGrowth? = nil
+}
+private struct OpenCodeEnvKey_agentImageBlock: EnvironmentKey {
+  static let defaultValue: Int? = nil
 }

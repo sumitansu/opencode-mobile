@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// Live assistant text as Markdown blocks, keyed by part ID. The event
 /// batcher prepares each flushed text off the main thread (`prepare`), so the

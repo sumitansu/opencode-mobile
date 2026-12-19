@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// Steers GPT-Live client delegations directly into a real OpenCode session on
 /// the connected server (`voiceSessionDelegator` experiment), tracking

@@ -246,7 +246,10 @@ struct SessionKeyboardShortcutsScene: Equatable {
 }
 
 extension FocusedValues {
-  @Entry var sessionKeyboardShortcuts: SessionKeyboardShortcutsScene?
+  var sessionKeyboardShortcuts: SessionKeyboardShortcutsScene? {
+    get { self[OpenCodeEnvKey_sessionKeyboardShortcuts.self] }
+    set { self[OpenCodeEnvKey_sessionKeyboardShortcuts.self] = newValue }
+  }
 }
 
 /// Publishes the enclosing window's `SessionKeyboardShortcutsScene` in its own
@@ -415,4 +418,8 @@ struct SessionNavigationCommands: Commands {
       }
     }
   }
+}
+
+private struct OpenCodeEnvKey_sessionKeyboardShortcuts: EnvironmentKey {
+  static let defaultValue: SessionKeyboardShortcutsScene? = nil
 }

@@ -57,7 +57,7 @@ private struct DrawerPanExclusionFrame: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(DrawerPanExclusionSpace.coordinateSpace)) } action: {
+      .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .named(DrawerPanExclusionSpace.coordinateSpace)) } action: {
         frame = $0
         record()
       }
@@ -75,7 +75,10 @@ extension DrawerPanExclusionSpace {
 }
 
 extension EnvironmentValues {
-  @Entry var drawerPanExclusionSpace: DrawerPanExclusionSpace?
+  var drawerPanExclusionSpace: DrawerPanExclusionSpace? {
+    get { self[OpenCodeEnvKey_drawerPanExclusionSpace.self] }
+    set { self[OpenCodeEnvKey_drawerPanExclusionSpace.self] = newValue }
+  }
 }
 
 extension View {
@@ -183,4 +186,8 @@ private struct WindowControlsProbe: UIViewRepresentable {
       Task { @MainActor in onChange(clearance) }
     }
   }
+}
+
+private struct OpenCodeEnvKey_drawerPanExclusionSpace: EnvironmentKey {
+  static let defaultValue: DrawerPanExclusionSpace? = nil
 }

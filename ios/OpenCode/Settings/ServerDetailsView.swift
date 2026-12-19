@@ -52,7 +52,7 @@ struct ServerDetailsView: View {
     .refreshable { await store.send(.refreshPulled).finish() }
     .sheet(item: Binding(get: { store.tray }, set: { store.send(.trayChanged($0)) })) { tray in
       ServerDetailsTray(store: store, tray: tray)
-        .navigationTransition(.zoom(sourceID: tray.id, in: zoom))
+        .openCodeNavigationTransitionZoom(sourceID: tray.id, in: zoom)
     }
     .alert(
       "Paste the Code",
@@ -90,7 +90,7 @@ struct ServerDetailsView: View {
           ProblemBanner(mcp: mcp, onOpen: { store.send(.trayChanged(.server(mcp.name))) }) {
             if let action = ServerDetailsFeature.Action.primaryAction(for: mcp) { store.send(action) }
           }
-            .matchedTransitionSource(id: ServerDetailsFeature.Tray.server(mcp.name).id, in: zoom)
+            .openCodeMatchedTransitionSource(id: ServerDetailsFeature.Tray.server(mcp.name).id, in: zoom)
             .onTapGesture { store.send(.trayChanged(.server(mcp.name))) }
             .motionSwapTransition()
         }

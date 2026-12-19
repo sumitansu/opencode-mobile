@@ -1,7 +1,6 @@
 import ActivityKit
 import ComposableArchitecture
 import Foundation
-import Synchronization
 import UIKit
 
 /// How a voice call reads on the Lock Screen and in the Dynamic Island.

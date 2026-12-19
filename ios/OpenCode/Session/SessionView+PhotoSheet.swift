@@ -123,7 +123,7 @@ extension SessionView {
 #endif
     .onDisappear { plusPhotos.stop() }
     .onChange(of: store.supportsFileUploads, initial: true) { _, supports in plusPhotos.showsVideos(supports) }
-    .onGeometryChange(for: CGSize.self) { $0.size } action: { oldSize, newSize in
+    .openCodeOnGeometryChange(for: CGSize.self) { $0.size } action: { oldSize, newSize in
       guard photoSheet.isOpening, oldSize != .zero, oldSize != newSize else { return }
       let compactTop = photoSheetCompactTop(composer: attachmentMenuAnchors.composer)
       let ceiling = headerHeight + ModelPickerTunables.headerGap.value

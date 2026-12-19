@@ -70,6 +70,7 @@ let openCodeShare = ExtensionTarget(
         // Share Sheet dictation draws and handles the mic exactly as the composer does.
         "OpenCode/Core/ScreenVisibility.swift",
         "OpenCode/Core/Glass.swift",
+        "OpenCode/Core/SyncCompat.swift",
         "OpenCode/Composer/DictationLevels.swift",
         "OpenCode/Composer/DictationHoldTracker.swift",
         "OpenCode/Composer/MicPressGesture.swift",
@@ -97,6 +98,7 @@ let openCodeNotifications = ExtensionTarget(
     bundleID: "ai.opencode.mobilecode.notifications",
     sharedSources: [
         "OpenCode/Core/AppGroup.swift",
+        "OpenCode/Core/SyncCompat.swift",
         "OpenCode/System/Notifications/AppBadgeLedger.swift",
         "OpenCode/System/Notifications/NotificationCrypto.swift",
         "OpenCode/System/Notifications/NotificationKeyStore.swift",
@@ -120,6 +122,7 @@ let openCodeWidgets = ExtensionTarget(
     bundleID: "ai.opencode.mobilecode.widgets",
     sharedSources: [
         "OpenCode/Core/KeychainStorage.swift",
+        "OpenCode/Core/SyncCompat.swift",
         "OpenCode/System/LiveActivity/VoiceCallActivity.swift",
         "OpenCode/System/Intents/SystemAction.swift",
         "OpenCode/System/Intents/ControlIntents.swift",

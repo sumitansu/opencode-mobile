@@ -1,6 +1,5 @@
 #if !APP_STORE
 import Foundation
-import Synchronization
 import UIKit
 
 @MainActor

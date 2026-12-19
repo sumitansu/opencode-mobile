@@ -126,7 +126,7 @@ struct MediaCarouselStrip<Item: Identifiable, Content: View>: View {
       }
       .id(stripID)
       .scrollIndicators(.hidden)
-      .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.x }) { _, _ in
+      .openCodeOnScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.x }) { _, _ in
         MediaCarouselVisibility.notifyScroll()
       }
     }

@@ -56,7 +56,7 @@ struct ServerFlowTitle: View {
           .accessibilityIdentifier("drawer-title")
       }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
+    .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
     .onChange(of: target, initial: true) { old, new in
       motion.sync(new, animated: old != new, reduceMotion: reducedMotion)
     }
@@ -118,7 +118,7 @@ struct ServerFlowTitle: View {
           .font(.footnote.weight(.bold))
           .foregroundStyle(presentation.isDimmed && contrast != .increased ? .tertiary : .secondary)
           .fixedSize()
-          .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chevronWidth = $0 + Self.chevronGap }
+          .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { chevronWidth = $0 + Self.chevronGap }
           .accessibilityHidden(true)
       }
     }
@@ -156,7 +156,7 @@ struct ServerFlowTitle: View {
       // The shown name's width, truncated to the room, which the title
       // springs to, so the chevron sits right after a truncated name.
       nameText(shown.friendlyName, presentation)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [id = shown.persistenceID] in
+        .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { [id = shown.persistenceID] in
           motion.measured(id, width: $0)
         }
         .frame(width: limit, alignment: .leading)

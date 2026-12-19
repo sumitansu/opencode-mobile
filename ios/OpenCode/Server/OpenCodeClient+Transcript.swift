@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated extension OpenCodeClient {
   /// A foreground transcript read already running on a background task,

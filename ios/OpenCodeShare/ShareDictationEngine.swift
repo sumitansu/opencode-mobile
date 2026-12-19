@@ -15,7 +15,6 @@ import CoreMedia
 import Foundation
 import os
 import Speech
-import Synchronization
 
 /// Live on-device Share Sheet dictation (`OpenCodeShare`):
 /// checks extension memory headroom, captures mono PCM via `ShareDirectAudioCapture`

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import SwiftUI
 
 /// Tool calls and output chunks seen so far; a glyph reacts to the difference.

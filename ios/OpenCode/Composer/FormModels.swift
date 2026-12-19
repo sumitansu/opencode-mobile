@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated enum OpenCodeFormValue: Equatable, Codable, Sendable {
   case string(String)

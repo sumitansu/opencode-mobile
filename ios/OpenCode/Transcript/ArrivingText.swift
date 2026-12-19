@@ -437,24 +437,29 @@ private struct StreamSweepOverlay<Styled: View>: View {
   @ViewBuilder let styled: (Text) -> Styled
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  @ViewBuilder
   var body: some View {
     let text = Self.taggedText(chunks, suffix: suffix, render: render)
-    let feather = TextRevealTunables.feather.value
-    let blurRadius = reduceMotion ? 0 : TextRevealTunables.blurRadius.value
-    let lift = TextRevealTunables.phosphorLift.value
-    // Never paused on `scenePhase`: transcript rows are `UIHostingConfiguration`
-    // cells, where it reads its default (`.background`), which froze the sweep
-    // between chunks so they popped in whole. It only exists while a chunk
-    // arrives (under a second).
-    TimelineView(.animation) { context in
-      let now = AnimationTimeScale.shared.referenceNow(at: context.date.timeIntervalSinceReferenceDate)
-      styled(text).textRenderer(StreamSweepRenderer(
-        progress: chunks.map { min(1, max(0, (now - $0.time) / max(0.01, $0.duration))) },
-        focus: style == .focus,
-        feather: feather,
-        blurRadius: blurRadius,
-        lift: lift
-      ))
+    if #available(iOS 18.0, *) {
+      let feather = TextRevealTunables.feather.value
+      let blurRadius = reduceMotion ? 0 : TextRevealTunables.blurRadius.value
+      let lift = TextRevealTunables.phosphorLift.value
+      // Never paused on `scenePhase`: transcript rows are `UIHostingConfiguration`
+      // cells, where it reads its default (`.background`), which froze the sweep
+      // between chunks so they popped in whole. It only exists while a chunk
+      // arrives (under a second).
+      TimelineView(.animation) { context in
+        let now = AnimationTimeScale.shared.referenceNow(at: context.date.timeIntervalSinceReferenceDate)
+        styled(text).textRenderer(StreamSweepRenderer(
+          progress: chunks.map { min(1, max(0, (now - $0.time) / max(0.01, $0.duration))) },
+          focus: style == .focus,
+          feather: feather,
+          blurRadius: blurRadius,
+          lift: lift
+        ))
+      }
+    } else {
+      styled(text)
     }
   }
 
@@ -467,19 +472,25 @@ private struct StreamSweepOverlay<Styled: View>: View {
     guard let first = chunks.first else { return Text("") }
     var parts = [render(first.prefix)]
     for (index, chunk) in chunks.enumerated() {
-      parts.append(render(chunk.characters).customAttribute(StreamChunkTag(index: index)))
+      if #available(iOS 18.0, *) {
+        parts.append(render(chunk.characters).customAttribute(StreamChunkTag(index: index)))
+      } else {
+        parts.append(render(chunk.characters))
+      }
     }
     if let suffix { parts.append(Text(suffix)) }
     return Text.concatenated(parts)
   }
 }
 
+@available(iOS 18.0, *)
 nonisolated struct StreamChunkTag: TextAttribute {
   var index: Int
 }
 
 /// Draws each tagged chunk's glyphs with the sweep's opacity for their place
 /// in the chunk's reading order; untagged text (already shown by the base) is skipped.
+@available(iOS 18.0, *)
 nonisolated struct StreamSweepRenderer: TextRenderer {
   var progress: [Double]
   var focus: Bool

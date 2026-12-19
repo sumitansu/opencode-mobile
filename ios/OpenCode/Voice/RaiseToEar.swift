@@ -1,6 +1,5 @@
 import CoreMotion
 import Dependencies
-import Synchronization
 import UIKit
 
 /// Raise to Talk's sensor: the proximity sensor covered while the phone is

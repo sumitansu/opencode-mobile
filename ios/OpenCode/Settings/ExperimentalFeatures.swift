@@ -1,7 +1,6 @@
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// Settings › Experimental's sections, in order, all open.
 nonisolated enum ExperimentalGroup: String, CaseIterable, Identifiable, Sendable {

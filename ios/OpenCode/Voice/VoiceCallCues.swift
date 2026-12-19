@@ -2,7 +2,6 @@ import AVFoundation
 import Dependencies
 import Foundation
 import Sharing
-import Synchronization
 
 /// The call's sounds, ported from Wisp (`wisp-audio` cues, wisp b55d486):
 /// each pack's cues are bundled as 24 kHz mono IMA4 CAFs in `Voice/Sounds`

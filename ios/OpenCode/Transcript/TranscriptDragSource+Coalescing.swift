@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated extension TranscriptDragPayload {
   /// Shares one in-flight `AgentFileLoader.download` across concurrent item-provider

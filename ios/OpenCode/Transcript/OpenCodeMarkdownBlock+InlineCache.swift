@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated extension OpenCodeMarkdownBlock {
   /// Inline parsing is a pure function of its source. Share only those results,

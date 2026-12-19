@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 import Testing
 import UIKit
 @testable import OpenCode

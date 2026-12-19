@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// IDs in the server's own shape (packages/schema/src/identifier.ts
 /// `create`): a prefix (`msg_`, `ses_`), 12 lowercase hex characters of

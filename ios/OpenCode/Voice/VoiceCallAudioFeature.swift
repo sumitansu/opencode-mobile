@@ -1,6 +1,5 @@
 import ComposableArchitecture
 import Foundation
-import Synchronization
 
 /// Audio in Calls (experimental): an agent plays music or a clip on the live
 /// call (`ios_voice_play_audio`) and pauses, resumes or stops it

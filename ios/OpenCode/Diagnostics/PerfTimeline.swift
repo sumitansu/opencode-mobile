@@ -3,7 +3,6 @@ import Dispatch
 import Foundation
 import OSLog
 import QuartzCore
-import Synchronization
 
 /// The performance baseline's end points (docs/performance.md), as signposted
 /// intervals in `opencode.perf` for Instruments and, when the lab is on, as

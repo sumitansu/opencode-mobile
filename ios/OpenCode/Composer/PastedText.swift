@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// A long paste, sent as a text file instead of typed words: the composer
 /// shows it as a Pasted Text card beside images and files, and the sent

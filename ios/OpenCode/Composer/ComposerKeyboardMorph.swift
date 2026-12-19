@@ -92,7 +92,10 @@ struct ComposerKeyboardPose {
 }
 
 extension EnvironmentValues {
-  @Entry var composerKeyboardPose = ComposerKeyboardPose()
+  var composerKeyboardPose: ComposerKeyboardPose {
+    get { self[OpenCodeEnvKey_composerKeyboardPose.self] }
+    set { self[OpenCodeEnvKey_composerKeyboardPose.self] = newValue }
+  }
 }
 
 /// Observation stays on these tiny layout/effect nodes. Rebuilding the session's
@@ -447,4 +450,8 @@ private struct ComposerKeyboardProbe: UIViewRepresentable {
       progress.stop()
     }
   }
+}
+
+private struct OpenCodeEnvKey_composerKeyboardPose: EnvironmentKey {
+  static let defaultValue: ComposerKeyboardPose = ComposerKeyboardPose()
 }

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// What Siri, Shortcuts, the Action button, quick actions and Spotlight know
 /// about your sessions, so they can offer and resolve them without the

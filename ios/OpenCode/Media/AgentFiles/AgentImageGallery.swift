@@ -182,15 +182,27 @@ nonisolated enum AgentImageSegment: Equatable, Sendable {
 
 extension EnvironmentValues {
   /// The gap above a gallery, which it keeps only while it shows something.
-  @Entry var agentImageGap: CGFloat?
+  var agentImageGap: CGFloat? {
+    get { self[OpenCodeEnvKey_agentImageGap.self] }
+    set { self[OpenCodeEnvKey_agentImageGap.self] = newValue }
+  }
   /// The gallery's block ends a reply still streaming, so more images may
   /// be named in it: its bento gathers them a moment before deciding.
-  @Entry var agentImageGathering = false
+  var agentImageGathering: Bool {
+    get { self[OpenCodeEnvKey_agentImageGathering.self] }
+    set { self[OpenCodeEnvKey_agentImageGathering.self] = newValue }
+  }
   /// Every image a reply names, in order, so full screen swipes through them.
-  @Entry var agentImageSiblings: [AgentFileReference] = []
+  var agentImageSiblings: [AgentFileReference] {
+    get { self[OpenCodeEnvKey_agentImageSiblings.self] }
+    set { self[OpenCodeEnvKey_agentImageSiblings.self] = newValue }
+  }
   /// The place these blocks are shown (a reply's item): each new place an
   /// image is named rechecks it, and its full-screen flight starts there.
-  @Entry var agentImageOccurrence = "blocks"
+  var agentImageOccurrence: String {
+    get { self[OpenCodeEnvKey_agentImageOccurrence.self] }
+    set { self[OpenCodeEnvKey_agentImageOccurrence.self] = newValue }
+  }
 }
 
 struct AgentImageGallery: View {
@@ -263,7 +275,7 @@ struct AgentImageGallery: View {
       }
     }
     // Reports its own growth (from nothing too), so the text below holds still while the row eases.
-    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+    .openCodeOnGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
       if let laidOut, laidOut.place == place, abs(height - laidOut.height) > 0.5, let block {
         rowGrowth?.add(block: block, delta: height - laidOut.height)
       }
@@ -700,4 +712,17 @@ struct AgentImageAppearance: ViewModifier {
       content.opacity(opacity)
     }
   }
+}
+
+private struct OpenCodeEnvKey_agentImageGap: EnvironmentKey {
+  static let defaultValue: CGFloat? = nil
+}
+private struct OpenCodeEnvKey_agentImageGathering: EnvironmentKey {
+  static let defaultValue: Bool = false
+}
+private struct OpenCodeEnvKey_agentImageSiblings: EnvironmentKey {
+  static let defaultValue: [AgentFileReference] = []
+}
+private struct OpenCodeEnvKey_agentImageOccurrence: EnvironmentKey {
+  static let defaultValue: String = "blocks"
 }

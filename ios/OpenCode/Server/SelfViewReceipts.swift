@@ -1,6 +1,5 @@
 import Dependencies
 import Foundation
-import Synchronization
 
 /// The read receipts (`POST /view`) this client has in flight or just sent,
 /// so the event stream can drop their `session.viewed` echo: only another

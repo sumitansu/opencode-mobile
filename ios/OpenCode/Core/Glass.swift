@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -324,5 +325,233 @@ final class OpenCodeScrollEdgeInteraction {
       return interaction as? any UIInteraction
     }
     return nil
+  }
+}
+
+
+// MARK: - iOS 18 geometry change fallbacks
+
+nonisolated struct OpenCodeScrollGeometry: Equatable {
+  var contentOffset: CGPoint = .zero
+  var contentInsets: EdgeInsets = EdgeInsets()
+  var containerSize: CGSize = .zero
+  var contentSize: CGSize = .zero
+  var visibleRect: CGRect = .zero
+}
+
+extension View {
+  @ViewBuilder
+  func openCodeOnGeometryChange<T: Equatable>(
+    for type: T.Type,
+    of transform: @escaping (GeometryProxy) -> T,
+    action: @escaping (T, T) -> Void
+  ) -> some View {
+    if #available(iOS 18.0, *) {
+      onGeometryChange(for: type, of: transform, action: action)
+    } else {
+      modifier(OpenCodeGeometryChangeModifier(transform: transform, action: action))
+    }
+  }
+
+  @ViewBuilder
+  func openCodeOnGeometryChange<T: Equatable>(
+    for type: T.Type,
+    of transform: @escaping (GeometryProxy) -> T,
+    action: @escaping (T) -> Void
+  ) -> some View {
+    if #available(iOS 18.0, *) {
+      onGeometryChange(for: type, of: transform, action: action)
+    } else {
+      modifier(OpenCodeGeometryChangeModifier(transform: transform, action: { _, new in action(new) }))
+    }
+  }
+
+  @ViewBuilder
+  func openCodeOnScrollGeometryChange<T: Equatable>(
+    for type: T.Type,
+    of transform: @escaping (OpenCodeScrollGeometry) -> T,
+    action: @escaping (T, T) -> Void
+  ) -> some View {
+    if #available(iOS 18.0, *) {
+      onScrollGeometryChange(for: type) { geometry in
+        transform(
+          OpenCodeScrollGeometry(
+            contentOffset: geometry.contentOffset,
+            contentInsets: geometry.contentInsets,
+            containerSize: geometry.containerSize,
+            contentSize: geometry.contentSize,
+            visibleRect: .zero
+          )
+        )
+      } action: action
+    } else {
+      modifier(OpenCodeScrollGeometryChangeModifier(transform: transform, action: action))
+    }
+  }
+}
+
+private struct OpenCodeGeometryChangeKey<T: Equatable>: PreferenceKey {
+  static var defaultValue: T? { nil }
+
+  static func reduce(value: inout T?, nextValue: () -> T?) {
+    if let next = nextValue() { value = next }
+  }
+}
+
+private struct OpenCodeGeometryChangeModifier<T: Equatable>: ViewModifier {
+  let transform: (GeometryProxy) -> T
+  let action: (T, T) -> Void
+  @State private var previous: T?
+
+  func body(content: Content) -> some View {
+    content
+      .background {
+        GeometryReader { proxy in
+          Color.clear.preference(key: OpenCodeGeometryChangeKey<T>.self, value: transform(proxy))
+        }
+      }
+      .onPreferenceChange(OpenCodeGeometryChangeKey<T>.self) { newValue in
+        guard let newValue else { return }
+        let old = previous ?? newValue
+        previous = newValue
+        action(old, newValue)
+      }
+  }
+}
+
+private struct OpenCodeScrollGeometryChangeModifier<T: Equatable>: ViewModifier {
+  let transform: (OpenCodeScrollGeometry) -> T
+  let action: (T, T) -> Void
+  @State private var previous: T?
+
+  func body(content: Content) -> some View {
+    content.background {
+      OpenCodeScrollGeometryObserver { geometry in
+        let value = transform(geometry)
+        let old = previous ?? value
+        guard previous != value else { return }
+        previous = value
+        action(old, value)
+      }
+    }
+  }
+}
+
+private struct OpenCodeScrollGeometryObserver: UIViewRepresentable {
+  let onChange: (OpenCodeScrollGeometry) -> Void
+
+  func makeUIView(context: Context) -> OpenCodeScrollGeometryProbeView {
+    let view = OpenCodeScrollGeometryProbeView()
+    view.onChange = onChange
+    view.isUserInteractionEnabled = false
+    view.backgroundColor = .clear
+    return view
+  }
+
+  func updateUIView(_ uiView: OpenCodeScrollGeometryProbeView, context: Context) {
+    uiView.onChange = onChange
+  }
+}
+
+private final class OpenCodeScrollGeometryProbeView: UIView {
+  var onChange: ((OpenCodeScrollGeometry) -> Void)?
+  private weak var scrollView: UIScrollView?
+  private var displayLink: CADisplayLink?
+  private var lastGeometry: OpenCodeScrollGeometry?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil {
+      stop()
+    } else {
+      start()
+    }
+  }
+
+  private func start() {
+    guard displayLink == nil else { return }
+    let link = CADisplayLink(target: self, selector: #selector(tick))
+    link.add(to: .main, forMode: .common)
+    displayLink = link
+  }
+
+  private func stop() {
+    displayLink?.invalidate()
+    displayLink = nil
+  }
+
+  @objc private func tick() {
+    attachIfNeeded()
+    emit()
+  }
+
+  private func attachIfNeeded() {
+    if let scrollView, scrollView.window != nil { return }
+    scrollView = findScrollView()
+  }
+
+  private func findScrollView() -> UIScrollView? {
+    var candidate = superview
+    while let current = candidate {
+      if let scrollView = current as? UIScrollView { return scrollView }
+      candidate = current.superview
+    }
+    guard let root = superview else { return nil }
+    return Self.firstScrollView(in: root, excluding: self)
+  }
+
+  private static func firstScrollView(in view: UIView, excluding excluded: UIView) -> UIScrollView? {
+    for subview in view.subviews where subview !== excluded {
+      if let scrollView = subview as? UIScrollView { return scrollView }
+    }
+    for subview in view.subviews where subview !== excluded {
+      if let found = firstScrollView(in: subview, excluding: excluded) { return found }
+    }
+    return nil
+  }
+
+  private func emit() {
+    guard let scrollView else { return }
+    let insets = scrollView.adjustedContentInset
+    let geometry = OpenCodeScrollGeometry(
+      contentOffset: scrollView.contentOffset,
+      contentInsets: EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right),
+      containerSize: scrollView.bounds.size,
+      contentSize: scrollView.contentSize,
+      visibleRect: CGRect(origin: scrollView.contentOffset, size: scrollView.bounds.size)
+    )
+    guard geometry != lastGeometry else { return }
+    lastGeometry = geometry
+    onChange?(geometry)
+  }
+}
+
+
+extension View {
+  @ViewBuilder
+  func openCodeMatchedTransitionSource<ID: Hashable & Sendable>(id: ID, in namespace: Namespace.ID) -> some View {
+    if #available(iOS 18.0, *) {
+      matchedTransitionSource(id: id, in: namespace)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func openCodeNavigationTransitionZoom<ID: Hashable & Sendable>(sourceID: ID, in namespace: Namespace.ID) -> some View {
+    if #available(iOS 18.0, *) {
+      navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func openCodeRotateSymbolEffect(isActive: Bool) -> some View {
+    if #available(iOS 18.0, *) {
+      symbolEffect(.rotate, isActive: isActive)
+    } else {
+      self
+    }
   }
 }

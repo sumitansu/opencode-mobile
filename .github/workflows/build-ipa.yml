@@ -77,16 +77,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.archive.outputs.version }}
         run: |
-          tag=ipa-latest
           short=${GITHUB_SHA::7}
+          tag="v${VERSION}-${short}"
+          title="OpenCode iOS ${VERSION} (${short})"
           notes=$(printf '%s\n' \
             "Unsigned IPA built from \`${GITHUB_SHA}\` (version ${VERSION}) on $(date -u +%Y-%m-%d)." \
             "" \
             "Download \`OpenCode.ipa\` and sideload it with AltStore, SideStore, or TrollStore. It is not signed for TestFlight or the App Store.")
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" -f sha="${GITHUB_SHA}" -F force=true >/dev/null
-            gh release edit "$tag" --title "Latest iOS IPA" --notes "$notes" --prerelease
+            gh release edit "$tag" --title "$title" --notes "$notes" --latest
           else
-            gh release create "$tag" --target "${GITHUB_SHA}" --title "Latest iOS IPA" --notes "$notes" --prerelease
+            gh release create "$tag" --target "${GITHUB_SHA}" --title "$title" --notes "$notes" --latest
           fi
           gh release upload "$tag" "$RUNNER_TEMP/OpenCode.ipa" "$RUNNER_TEMP/OpenCode-${VERSION}-${short}.ipa" --clobber

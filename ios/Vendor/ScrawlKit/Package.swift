@@ -5,7 +5,7 @@ let package = Package(
   name: "ScrawlKit",
   // macOS only so `swift test` can run the platform-independent parts (the outbox) on a Mac;
   // everything UIKit is `#if os(iOS)`.
-  platforms: [.iOS(.v18), .macOS(.v15)],
+  platforms: [.iOS(.v17), .macOS(.v15)],
   products: [
     .library(name: "ScrawlKit", targets: ["ScrawlKit"]),
   ],

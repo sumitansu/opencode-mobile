@@ -106,6 +106,15 @@ extension View {
   ) -> some View {
     modifier(OpenCodeSafeAreaBarModifier(edge: edge, spacing: spacing, bar: content()))
   }
+
+  @ViewBuilder
+  func openCodeNavigationSubtitle(_ subtitle: LocalizedStringKey) -> some View {
+    if #available(iOS 26.0, *) {
+      navigationSubtitle(subtitle)
+    } else {
+      self
+    }
+  }
 }
 
 struct OpenCodeGlassButtonModifier: ViewModifier {

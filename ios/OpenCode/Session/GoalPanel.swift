@@ -271,7 +271,7 @@ private struct GoalPresentation: ViewModifier {
     if !isPanel, capsuleShown {
       capsuleButton(capsule: capsule, status: goal.status, hasGoal: hasGoal, in: proxy)
     }
-    if !isPanel, let goal, live, contentHeight == nil {
+    if !isPanel, live, contentHeight == nil {
       GoalPanelContent(
         goal: goal, maxHeight: maxHeight, isLive: false, isScrollable: false,
         onContentHeight: measured, onCommand: { _ in }, isSending: false

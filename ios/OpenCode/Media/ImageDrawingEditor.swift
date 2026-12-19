@@ -267,9 +267,9 @@ private struct InkCanvas: UIViewRepresentable {
     var commit: ((ImageDrawing.Stroke) -> Void)?
     private var live: ImageDrawing.Stroke?
     private var committedImage: UIImage?
-    private var committedDrawing: ImageDrawing?
-    private var committedBounds: CGSize = .zero
-    private var committedScale: CGFloat = 0
+    var committedDrawing: ImageDrawing?
+    var committedBounds: CGSize = .zero
+    var committedScale: CGFloat = 0
 
     override func draw(_ rect: CGRect) {
       guard let ctx = UIGraphicsGetCurrentContext(), min(pixels.width, pixels.height) > 0 else { return }
@@ -279,10 +279,12 @@ private struct InkCanvas: UIViewRepresentable {
       live?.draw(in: ctx, width: min(pixels.width, pixels.height) * 0.01)
     }
 
-    private func rebuildCommittedCache() {
+    func rebuildCommittedCache() {
       let scale = max(1, contentScaleFactor)
       guard min(pixels.width, pixels.height) > 0, bounds.width > 0, bounds.height > 0 else { return }
-      let renderer = UIGraphicsImageRenderer(bounds: bounds, format: .init(scale: scale))
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = scale
+      let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
       committedImage = renderer.image { ctx in
         ctx.cgContext.scaleBy(x: bounds.width / pixels.width, y: bounds.height / pixels.height)
         let width = min(pixels.width, pixels.height) * 0.01

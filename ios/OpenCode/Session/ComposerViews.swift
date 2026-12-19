@@ -611,7 +611,9 @@ private struct ComposerFoldedControl: ViewModifier {
       } else {
         content
           .opacity(!fadesOnReveal || isPresented ? 1 : 0) // tap-target: ok mounts at 0 and fades in with the row on appear
-          .openCodeOnGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+          .openCodeOnGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+            if size != newSize { size = newSize }
+          }
           .transition(.identity)
           .onAppear {
             guard fadesOnReveal, !isFolded, !isPresented else { return }

@@ -278,7 +278,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
   @State private var motion = 0
   @State private var dragController = BackgroundWorkDragController()
   @GestureState private var isGestureActive = false
-  @State private var scrollOffset: CGFloat = 0
+  @State private var scrollOffset = BackgroundWorkScrollOffset()
   /// The capsule's glass is up: it follows the work on an animation, so it
   /// materializes and dematerializes inside the container.
   @State private var capsuleShown = false
@@ -323,6 +323,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
     let currentDrag = dragController.drag
     let active = (agents: store.activeSubagents, shells: store.backgroundShells, scripts: store.backgroundScripts)
     let hasWork = !active.agents.isEmpty || !active.shells.isEmpty || !active.scripts.isEmpty
+    let rowSignature = [active.agents.map { "a|\($0.id)|\($0.title)" }, active.shells.map { "s|\($0.id)|\($0.title)" }, active.scripts.map { "c|\($0.id)|\($0.title)" }]
     content
       .overlayPreferenceValue(BackgroundActivityAnchorKey.self) { anchor in
         GeometryReader { proxy in
@@ -399,6 +400,10 @@ private struct BackgroundWorkPresentation: ViewModifier {
       }
       // Opening taps, closing is quiet, like the attachment menu.
       .haptic(.tap, trigger: isPresented) { _, open in open }
+      // Rows changed while closed: measure the new height once.
+      .onChange(of: rowSignature) { _, _ in
+        if !isPresented, contentHeight != nil { contentHeight = nil }
+      }
       .onChange(of: store.session?.id) { _, _ in reset() }
       .onChange(of: store.taskIdentity) { _, _ in reset() }
       // A call takes the composer's place; its transcript covers the pills.
@@ -508,9 +513,9 @@ private struct BackgroundWorkPresentation: ViewModifier {
     if !isPanel, capsuleShown {
       capsuleButton(capsule: capsule, agents: agents, shells: shells, scripts: scripts, hasWork: hasWork, in: proxy)
     }
-    if !isPanel, live {
-      // Measured while the capsule shows, out of sight and touch, so
-      // opening lays the panel out at its real height at once.
+    if !isPanel, live, contentHeight == nil {
+      // Measured once while the capsule shows, then unmounted so the closed
+      // capsule carries no second panel tree.
       rowsView(agents: agents, shells: shells, scripts: scripts, maxHeight: maxHeight, isLive: false, isScrollable: false)
         .frame(width: panel.width)
         .fixedSize(horizontal: false, vertical: true)
@@ -636,7 +641,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
     dragController.update(
       translation: value.translation.height,
       velocity: value.velocity.height,
-      scrollOffset: scrollOffset,
+      scrollOffset: scrollOffset.value,
       isScrollable: isScrollable
     )
     #if DEBUG
@@ -685,7 +690,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
       isLive: isLive,
       isScrollable: isScrollable,
       onScrollOffset: { offset in
-        scrollOffset = offset
+        scrollOffset.value = offset
       },
       onContentHeight: measured,
       onOpenSubagent: { id in
@@ -728,7 +733,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
     motion += 1
     let current = motion
     settled = false
-    scrollOffset = 0
+    scrollOffset.value = 0
     dragController.reset()
     withAnimation(BackgroundWorkMotion.morph(opening: true, reduceMotion: reducedMotion), completionCriteria: .logicallyComplete) {
       stage = .panel
@@ -744,7 +749,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
     let wasClosingUnderPanel = stage != .closed && isCovered
     motion += 1
     dragController.reset()
-    scrollOffset = 0
+    scrollOffset.value = 0
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) {
@@ -888,7 +893,7 @@ struct BackgroundWorkPanel: View {
     } else {
       ScrollView {
         rows
-          .offset(y: scrollOffset < 0 ? scrollOffset : 0)
+          .offset(y: scrollOffset)
           .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
       }
       .scrollDisabled(!isScrollable)
@@ -896,7 +901,9 @@ struct BackgroundWorkPanel: View {
       .openCodeOnScrollGeometryChange(for: CGFloat.self) {
         $0.contentOffset.y + $0.contentInsets.top
       } action: { _, offset in
-        scrollOffset = offset
+        // Only top overscroll moves rows; normal scrolling updates no state.
+        let topOffset = min(0, offset)
+        if scrollOffset != topOffset { scrollOffset = topOffset }
         if isLive { onScrollOffset(offset) }
       }
     }

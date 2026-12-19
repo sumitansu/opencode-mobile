@@ -61,6 +61,15 @@ enum BackgroundWorkMotion {
   static let panelRadius: CGFloat = 28
 }
 
+/// A panel drag's scroll handoff: written on every scroll frame, read only by
+/// the drag gesture, so it stays outside SwiftUI's observed state (writing
+/// `@State` there re-evaluated the panel and its glass every frame).
+@MainActor
+final class BackgroundWorkScrollOffset {
+  nonisolated deinit {}
+  var value: CGFloat = 0
+}
+
 /// Pure state machine for dragging `BackgroundWorkPanel` down toward its
 /// capsule or rubber-banding upward, including scroll-top takeover, threshold
 /// haptics, release decision, and mid-return regrab continuity.

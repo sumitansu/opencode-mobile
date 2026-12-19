@@ -111,7 +111,7 @@ private struct GoalPresentation: ViewModifier {
   @State private var motion = 0
   @State private var dragController = BackgroundWorkDragController()
   @GestureState private var isGestureActive = false
-  @State private var scrollOffset: CGFloat = 0
+  @State private var scrollOffset = BackgroundWorkScrollOffset()
   @State private var capsuleShown = false
   @State private var capsuleMounted = false
   /// UIKit draws the session: false under a pushed subagent or web page,
@@ -133,6 +133,7 @@ private struct GoalPresentation: ViewModifier {
     let currentDrag = dragController.drag
     let liveGoal = store.goal
     let hasGoal = liveGoal != nil
+    let goalSignature = [liveGoal?.objective, liveGoal?.reason ?? "", liveGoal?.status.rawValue ?? ""]
     content
       .overlayPreferenceValue(GoalActivityAnchorKey.self) { anchor in
         GeometryReader { proxy in
@@ -168,6 +169,10 @@ private struct GoalPresentation: ViewModifier {
       }
       // Opening taps, closing is quiet, like the attachment menu.
       .haptic(.tap, trigger: isPresented) { _, open in open }
+      // The goal changed while the panel is closed: measure the new height once.
+      .onChange(of: goalSignature) { _, _ in
+        if !isPresented, contentHeight != nil { contentHeight = nil }
+      }
       .onChange(of: store.session?.id) { _, _ in reset() }
       .onChange(of: store.taskIdentity) { _, _ in reset() }
       .onChange(of: store.voice != nil) { _, inCall in
@@ -266,7 +271,7 @@ private struct GoalPresentation: ViewModifier {
     if !isPanel, capsuleShown {
       capsuleButton(capsule: capsule, status: goal.status, hasGoal: hasGoal, in: proxy)
     }
-    if !isPanel, live {
+    if !isPanel, let goal, live, contentHeight == nil {
       GoalPanelContent(
         goal: goal, maxHeight: maxHeight, isLive: false, isScrollable: false,
         onContentHeight: measured, onCommand: { _ in }, isSending: false
@@ -324,7 +329,7 @@ private struct GoalPresentation: ViewModifier {
         dragController.update(
           translation: value.translation.height,
           velocity: value.velocity.height,
-          scrollOffset: scrollOffset,
+          scrollOffset: scrollOffset.value,
           isScrollable: isScrollable
         )
       }
@@ -334,7 +339,7 @@ private struct GoalPresentation: ViewModifier {
       }
     return GoalPanelContent(
       goal: goal, maxHeight: maxHeight, isLive: isDrawn, isScrollable: isScrollable,
-      onScrollOffset: { scrollOffset = $0 },
+      onScrollOffset: { scrollOffset.value = $0 },
       onContentHeight: measured,
       onCommand: { command in
         guard !dragController.drag.isDragging else { return }
@@ -386,7 +391,7 @@ private struct GoalPresentation: ViewModifier {
     motion += 1
     let current = motion
     settled = false
-    scrollOffset = 0
+    scrollOffset.value = 0
     dragController.reset()
     withAnimation(BackgroundWorkMotion.morph(opening: true, reduceMotion: reducedMotion), completionCriteria: .logicallyComplete) {
       stage = .panel
@@ -402,7 +407,7 @@ private struct GoalPresentation: ViewModifier {
     let wasClosingUnderPanel = stage != .closed && isCovered
     motion += 1
     dragController.reset()
-    scrollOffset = 0
+    scrollOffset.value = 0
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) {
@@ -500,7 +505,7 @@ struct GoalPanelContent: View {
     } else {
       ScrollView {
         content
-          .offset(y: scrollOffset < 0 ? scrollOffset : 0)
+          .offset(y: scrollOffset)
           .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
       }
       .scrollDisabled(!isScrollable)
@@ -508,7 +513,8 @@ struct GoalPanelContent: View {
       .openCodeOnScrollGeometryChange(for: CGFloat.self) {
         $0.contentOffset.y + $0.contentInsets.top
       } action: { _, offset in
-        scrollOffset = offset
+        let topOffset = min(0, offset)
+        if scrollOffset != topOffset { scrollOffset = topOffset }
         if isLive { onScrollOffset(offset) }
       }
     }

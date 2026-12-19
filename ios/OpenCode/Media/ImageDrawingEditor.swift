@@ -243,6 +243,10 @@ private struct InkCanvas: UIViewRepresentable {
   func updateUIView(_ surface: Surface, context: Context) {
     surface.backgroundColor = .clear
     surface.isOpaque = false
+    let needsRedraw = surface.pixels != pixels
+      || drawing != surface.committedDrawing
+      || surface.committedBounds != surface.bounds.size
+      || surface.committedScale != surface.contentScaleFactor
     surface.pixels = pixels
     surface.drawing = drawing
     surface.commit = commit
@@ -250,7 +254,11 @@ private struct InkCanvas: UIViewRepresentable {
     surface.accessibilityLabel = "Drawing canvas"
     surface.accessibilityTraits = .allowsDirectInteraction
     surface.accessibilityIdentifier = "image-drawing-canvas"
-    surface.setNeedsDisplay()
+    if needsRedraw {
+      surface.committedDrawing = drawing
+      surface.rebuildCommittedCache()
+      surface.setNeedsDisplay()
+    }
   }
 
   final class Surface: UIView {
@@ -258,13 +266,30 @@ private struct InkCanvas: UIViewRepresentable {
     var drawing = ImageDrawing()
     var commit: ((ImageDrawing.Stroke) -> Void)?
     private var live: ImageDrawing.Stroke?
+    private var committedImage: UIImage?
+    private var committedDrawing: ImageDrawing?
+    private var committedBounds: CGSize = .zero
+    private var committedScale: CGFloat = 0
 
     override func draw(_ rect: CGRect) {
       guard let ctx = UIGraphicsGetCurrentContext(), min(pixels.width, pixels.height) > 0 else { return }
+      // The committed cache is already in points; the live stroke is in pixels.
+      committedImage?.draw(in: bounds)
       ctx.scaleBy(x: bounds.width / pixels.width, y: bounds.height / pixels.height)
-      let width = min(pixels.width, pixels.height) * 0.01
-      for stroke in drawing.strokes { stroke.draw(in: ctx, width: width) }
-      live?.draw(in: ctx, width: width)
+      live?.draw(in: ctx, width: min(pixels.width, pixels.height) * 0.01)
+    }
+
+    private func rebuildCommittedCache() {
+      let scale = max(1, contentScaleFactor)
+      guard min(pixels.width, pixels.height) > 0, bounds.width > 0, bounds.height > 0 else { return }
+      let renderer = UIGraphicsImageRenderer(bounds: bounds, format: .init(scale: scale))
+      committedImage = renderer.image { ctx in
+        ctx.cgContext.scaleBy(x: bounds.width / pixels.width, y: bounds.height / pixels.height)
+        let width = min(pixels.width, pixels.height) * 0.01
+        for stroke in committedDrawing?.strokes ?? [] { stroke.draw(in: ctx, width: width) }
+      }
+      committedBounds = bounds.size
+      committedScale = contentScaleFactor
     }
 
     private func point(_ touch: UITouch) -> CGPoint {
@@ -289,9 +314,26 @@ private struct InkCanvas: UIViewRepresentable {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
       touchesMoved(touches, with: event)
-      if let live { commit?(live) }
+      if let live {
+        var next = drawing
+        next.strokes.append(live)
+        drawing = next
+        commit?(live)
+        // Fold it in now so the release frame never shows it vanish before
+        // SwiftUI passes the reducer's new drawing back.
+        committedDrawing = next
+        rebuildCommittedCache()
+      }
       live = nil
       setNeedsDisplay()
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      if committedBounds != bounds.size || committedScale != contentScaleFactor {
+        rebuildCommittedCache()
+        setNeedsDisplay()
+      }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {

@@ -1,3 +1,4 @@
+import Foundation
 import QuartzCore
 import SwiftUI
 import UIKit
@@ -400,10 +401,18 @@ private struct OpenCodeGeometryChangeKey<T: Equatable>: PreferenceKey {
   }
 }
 
+/// Keeps a geometry modifier's last value out of SwiftUI state: writing
+/// `@State` from a preference or scroll observer re-rendered the wrapped
+/// view on every change.
+private final class OpenCodePreviousBox<Value> {
+  nonisolated deinit {}
+  var value: Value?
+}
+
 private struct OpenCodeGeometryChangeModifier<T: Equatable>: ViewModifier {
   let transform: (GeometryProxy) -> T
   let action: (T, T) -> Void
-  @State private var previous: T?
+  @State private var previous = OpenCodePreviousBox<T>()
 
   func body(content: Content) -> some View {
     content
@@ -413,9 +422,9 @@ private struct OpenCodeGeometryChangeModifier<T: Equatable>: ViewModifier {
         }
       }
       .onPreferenceChange(OpenCodeGeometryChangeKey<T>.self) { newValue in
-        guard let newValue else { return }
-        let old = previous ?? newValue
-        previous = newValue
+        guard let newValue, previous.value != newValue else { return }
+        let old = previous.value ?? newValue
+        previous.value = newValue
         action(old, newValue)
       }
   }
@@ -424,15 +433,15 @@ private struct OpenCodeGeometryChangeModifier<T: Equatable>: ViewModifier {
 private struct OpenCodeScrollGeometryChangeModifier<T: Equatable>: ViewModifier {
   let transform: (OpenCodeScrollGeometry) -> T
   let action: (T, T) -> Void
-  @State private var previous: T?
+  @State private var previous = OpenCodePreviousBox<T>()
 
   func body(content: Content) -> some View {
     content.background {
       OpenCodeScrollGeometryObserver { geometry in
         let value = transform(geometry)
-        let old = previous ?? value
-        guard previous != value else { return }
-        previous = value
+        guard previous.value != value else { return }
+        let old = previous.value ?? value
+        previous.value = value
         action(old, value)
       }
     }
@@ -458,38 +467,89 @@ private struct OpenCodeScrollGeometryObserver: UIViewRepresentable {
 private final class OpenCodeScrollGeometryProbeView: UIView {
   var onChange: ((OpenCodeScrollGeometry) -> Void)?
   private weak var scrollView: UIScrollView?
-  private var displayLink: CADisplayLink?
+  private var observations: [NSKeyValueObservation] = []
   private var lastGeometry: OpenCodeScrollGeometry?
+  private var retryTask: Task<Void, Never>?
+  private var retries = 0
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil {
       stop()
     } else {
-      start()
+      retries = 0
+      attach()
     }
   }
 
-  private func start() {
-    guard displayLink == nil else { return }
-    let link = CADisplayLink(target: self, selector: #selector(tick))
-    link.add(to: .main, forMode: .common)
-    displayLink = link
+  override func didMoveToSuperview() {
+    super.didMoveToSuperview()
+    guard window != nil else { return }
+    retries = 0
+    attach()
   }
 
-  private func stop() {
-    displayLink?.invalidate()
-    displayLink = nil
-  }
-
-  @objc private func tick() {
-    attachIfNeeded()
+  private func attach() {
+    guard window != nil else { return }
+    let found = findScrollView()
+    if let found, found === scrollView {
+      retries = 0
+      stopRetries()
+      return
+    }
+    stopRetries()
+    observations.removeAll()
+    scrollView = found
+    lastGeometry = nil
+    guard let found else {
+      scheduleRetry()
+      return
+    }
+    retries = 0
+    observe(found)
     emit()
   }
 
-  private func attachIfNeeded() {
-    if let scrollView, scrollView.window != nil { return }
-    scrollView = findScrollView()
+  private func stop() {
+    observations.removeAll()
+    scrollView = nil
+    lastGeometry = nil
+    retries = 0
+    stopRetries()
+  }
+
+  private func observe(_ scrollView: UIScrollView) {
+    // contentOffset carries scrolling; the rest follow layout and inset changes.
+    observations.append(scrollView.observe(\.contentOffset) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.emit() }
+    })
+    observations.append(scrollView.observe(\.contentSize) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.emit() }
+    })
+    observations.append(scrollView.observe(\.adjustedContentInset) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.emit() }
+    })
+    observations.append(scrollView.observe(\.frame) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.emit() }
+    })
+    observations.append(scrollView.observe(\.contentInset) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.emit() }
+    })
+  }
+
+  private func emit() {
+    guard let scrollView else { return }
+    let insets = scrollView.adjustedContentInset
+    let geometry = OpenCodeScrollGeometry(
+      contentOffset: scrollView.contentOffset,
+      contentInsets: EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right),
+      containerSize: scrollView.bounds.size,
+      contentSize: scrollView.contentSize,
+      visibleRect: CGRect(origin: scrollView.contentOffset, size: scrollView.bounds.size)
+    )
+    guard geometry != lastGeometry else { return }
+    lastGeometry = geometry
+    onChange?(geometry)
   }
 
   private func findScrollView() -> UIScrollView? {
@@ -512,19 +572,22 @@ private final class OpenCodeScrollGeometryProbeView: UIView {
     return nil
   }
 
-  private func emit() {
-    guard let scrollView else { return }
-    let insets = scrollView.adjustedContentInset
-    let geometry = OpenCodeScrollGeometry(
-      contentOffset: scrollView.contentOffset,
-      contentInsets: EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right),
-      containerSize: scrollView.bounds.size,
-      contentSize: scrollView.contentSize,
-      visibleRect: CGRect(origin: scrollView.contentOffset, size: scrollView.bounds.size)
-    )
-    guard geometry != lastGeometry else { return }
-    lastGeometry = geometry
-    onChange?(geometry)
+  /// SwiftUI may attach the scroll view after this probe moves into the
+  /// window: retry briefly, then rely on later move events instead of polling.
+  private func scheduleRetry() {
+    guard retries < 20, retryTask == nil else { return }
+    retries += 1
+    retryTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(50))
+      guard !Task.isCancelled else { return }
+      self?.retryTask = nil
+      self?.attach()
+    }
+  }
+
+  private func stopRetries() {
+    retryTask?.cancel()
+    retryTask = nil
   }
 }
 

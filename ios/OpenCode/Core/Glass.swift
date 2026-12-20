@@ -128,10 +128,11 @@ private struct OpenCodeFallbackGlassPressModifier: ViewModifier {
   @ViewBuilder
   func body(content: Content) -> some View {
     if enabled {
+      // Literals, not Motion: this file is shared with the Share extension.
       content
-        .scaleEffect(isPressed && !reduceMotion ? Motion.pressScale.value : 1)
-        .opacity(isPressed && reduceMotion ? MotionPress.reducedOpacity : 1)
-        .animation(Motion.press.animation(isPressed ? .enter : .exit, reduceMotion: reduceMotion), value: isPressed)
+        .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+        .opacity(isPressed && reduceMotion ? 0.72 : 1)
+        .animation(.easeOut(duration: 0.10), value: isPressed)
         .simultaneousGesture(
           DragGesture(minimumDistance: 0)
             .updating($isPressed) { _, pressed, _ in pressed = true }

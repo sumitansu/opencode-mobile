@@ -480,7 +480,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
       .hiddenUnderComposerPanel(isCovered)
     }
     .frame(width: proxy.size.width, height: proxy.size.height)
-    .background { DrawnProbe { isDrawn = $0 } }
+    .background { DrawnProbe { isDrawn = $0 }.allowsHitTesting(false) }
     }
   }
 
@@ -1142,7 +1142,7 @@ struct DrawnProbe: UIViewRepresentable {
       isAccessibilityElement = false
       registerForTraitChanges([ScreenCoveredTrait.self]) { (self: Self, _) in self.report() }
     }
-
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil } // visibility probe only; never a hit target
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 

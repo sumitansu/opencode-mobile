@@ -247,7 +247,9 @@ private struct GoalPresentation: ViewModifier {
         .hiddenUnderComposerPanel(isCovered)
       }
       .frame(width: proxy.size.width, height: proxy.size.height)
-      .background { DrawnProbe { isDrawn = $0 } }
+      // The probe is only a visibility observer; it must never take touches
+      // meant for the header, transcript or composer below the overlay.
+      .background { DrawnProbe { isDrawn = $0 }.allowsHitTesting(false) }
     }
   }
 

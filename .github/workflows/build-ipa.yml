@@ -63,6 +63,22 @@ jobs:
             DEVELOPMENT_TEAM="" \
             archive
 
+      - name: Build simulator app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project OpenCode.xcodeproj \
+            -scheme OpenCode \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
       - name: Package IPA
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
@@ -71,6 +87,18 @@ jobs:
           zip -qry OpenCode.ipa Payload
           cp OpenCode.ipa "OpenCode-${{ steps.archive.outputs.version }}-${GITHUB_SHA::7}.ipa"
           ls -lh OpenCode.ipa "OpenCode-${{ steps.archive.outputs.version }}-${GITHUB_SHA::7}.ipa"
+
+      - name: Package simulator app
+        env:
+          VERSION: ${{ steps.archive.outputs.version }}
+        run: |
+          app=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Release-iphonesimulator/OpenCode.app' -print -quit)
+          test -n "$app"
+          echo "Simulator app: $app"
+          short=${GITHUB_SHA::7}
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/OpenCode-simulator-${VERSION}-${short}.zip"
+          cp "$RUNNER_TEMP/OpenCode-simulator-${VERSION}-${short}.zip" "$RUNNER_TEMP/OpenCode-Simulator.zip"
+          ls -lh "$RUNNER_TEMP/OpenCode-simulator-${VERSION}-${short}.zip"
 
       - name: Publish release
         env:
@@ -81,12 +109,14 @@ jobs:
           tag="v${VERSION}-${short}"
           title="OpenCode iOS ${VERSION} (${short})"
           notes=$(printf '%s\n' \
-            "Unsigned IPA built from \`${GITHUB_SHA}\` (version ${VERSION}) on $(date -u +%Y-%m-%d)." \
+            "Unsigned IPA and iOS Simulator .app zip built from \`${GITHUB_SHA}\` (version ${VERSION}) on $(date -u +%Y-%m-%d)." \
             "" \
-            "Download \`OpenCode.ipa\` and sideload it with AltStore, SideStore, or TrollStore. It is not signed for TestFlight or the App Store.")
+            "Download \`OpenCode.ipa\` and sideload it with AltStore, SideStore, or TrollStore. It is not signed for TestFlight or the App Store." \
+            "\`OpenCode-Simulator.zip\` contains the compressed \`OpenCode.app\` simulator build for Appetize or Xcode Simulator.")
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes "$notes" --latest
           else
             gh release create "$tag" --target "${GITHUB_SHA}" --title "$title" --notes "$notes" --latest
           fi
-          gh release upload "$tag" "$RUNNER_TEMP/OpenCode.ipa" "$RUNNER_TEMP/OpenCode-${VERSION}-${short}.ipa" --clobber
+          gh release upload "$tag" "$RUNNER_TEMP/OpenCode.ipa" "$RUNNER_TEMP/OpenCode-${VERSION}-${short}.ipa" \
+            "$RUNNER_TEMP/OpenCode-Simulator.zip" "$RUNNER_TEMP/OpenCode-simulator-${VERSION}-${short}.zip" --clobber

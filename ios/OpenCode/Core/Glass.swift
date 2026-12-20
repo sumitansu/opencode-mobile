@@ -44,6 +44,9 @@ extension View {
           shape.fill(.ultraThinMaterial)
         }
       }
+      // iOS 17–25 has no system glass press, so interactive glass gets the
+      // app's own touch-down feedback. iOS 26+ keeps Apple's.
+      .modifier(OpenCodeFallbackGlassPressModifier(enabled: interactive))
     } else {
       self
     }
@@ -112,6 +115,29 @@ extension View {
       navigationSubtitle(subtitle)
     } else {
       self
+    }
+  }
+}
+
+/// Press feedback for interactive glass on systems without Liquid Glass.
+private struct OpenCodeFallbackGlassPressModifier: ViewModifier {
+  let enabled: Bool
+  @GestureState private var isPressed = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if enabled {
+      content
+        .scaleEffect(isPressed && !reduceMotion ? Motion.pressScale.value : 1)
+        .opacity(isPressed && reduceMotion ? MotionPress.reducedOpacity : 1)
+        .animation(Motion.press.animation(isPressed ? .enter : .exit, reduceMotion: reduceMotion), value: isPressed)
+        .simultaneousGesture(
+          DragGesture(minimumDistance: 0)
+            .updating($isPressed) { _, pressed, _ in pressed = true }
+        )
+    } else {
+      content
     }
   }
 }

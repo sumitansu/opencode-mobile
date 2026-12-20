@@ -21,9 +21,13 @@ extension View {
   /// capsule's place, so it hides like the pills.
   func goalPresentation(
     store: StoreOf<SessionFeature>, isPresented: Binding<Bool>, isCovered: Bool = false,
-    transcript: SessionScrollEdgeBridge? = nil, onToggle: @escaping () -> Void = {}
+    transcript: SessionScrollEdgeBridge? = nil, sideMargin: CGFloat = 0,
+    onToggle: @escaping () -> Void = {}
   ) -> some View {
-    modifier(GoalPresentation(store: store, isPresented: isPresented, isCovered: isCovered, transcript: transcript, onToggle: onToggle))
+    modifier(GoalPresentation(
+      store: store, isPresented: isPresented, isCovered: isCovered,
+      transcript: transcript, sideMargin: sideMargin, onToggle: onToggle
+    ))
   }
 }
 
@@ -79,17 +83,21 @@ private struct GoalPresentation: ViewModifier {
   @Binding var isPresented: Bool
   let isCovered: Bool
   let transcript: SessionScrollEdgeBridge?
+  /// The composer column's side margin; the panel spans its width, not the
+  /// goal capsule's, so a preceding pill never squeezes it.
+  let sideMargin: CGFloat
   /// Before the capsule toggles the panel (the composer gives up focus).
   let onToggle: () -> Void
 
   init(
     store: StoreOf<SessionFeature>, isPresented: Binding<Bool>, isCovered: Bool,
-    transcript: SessionScrollEdgeBridge?, onToggle: @escaping () -> Void
+    transcript: SessionScrollEdgeBridge?, sideMargin: CGFloat, onToggle: @escaping () -> Void
   ) {
     _store = Bindable(store)
     _isPresented = isPresented
     self.isCovered = isCovered
     self.transcript = transcript
+    self.sideMargin = sideMargin
     self.onToggle = onToggle
     // A session that opens on a goal shows its capsule at once.
     _capsuleShown = State(initialValue: store.goal != nil)
@@ -258,11 +266,10 @@ private struct GoalPresentation: ViewModifier {
     let pill = capsule.insetBy(dx: 0, dy: BackgroundWorkMotion.capsuleInset)
     let maxHeight = max(160, pill.maxY - proxy.safeAreaInsets.top - 72)
     let height = max(pill.height, min(contentHeight ?? GoalPanelContent.estimatedHeight(goal), maxHeight))
-    // Rooted on the capsule: its bottom and leading edges are the capsule's,
-    // and it widens across the composer's column and up.
-    let panel = CGRect(
-      x: pill.minX, y: pill.maxY - height,
-      width: max(pill.width, proxy.size.width - 2 * pill.minX), height: height
+    // Rooted on the capsule and spanning the composer's column: the goal
+    // pill can sit right of background work, so its own x is not the column's.
+    let panel = GoalPanelLayout.panelFrame(
+      pill: pill, height: height, containerWidth: proxy.size.width, sideMargin: sideMargin
     )
     ZStack(alignment: .topLeading) {
       if isPanel {
@@ -477,6 +484,24 @@ private struct GoalPresentation: ViewModifier {
       dragController.reset()
       if !isCovered, store.goal != nil { capsuleShown = true }
     }
+  }
+}
+
+/// The panel's place: the composer column's leading edge and width, whatever
+/// pill position the goal capsule has in the pill row.
+enum GoalPanelLayout {
+  static func columnLeading(containerWidth: CGFloat, sideMargin: CGFloat) -> CGFloat {
+    let padded = max(0, containerWidth - 2 * sideMargin)
+    let columnWidth = min(padded, TranscriptMetrics.readableColumnWidth)
+    return (containerWidth - columnWidth) / 2
+  }
+
+  static func panelFrame(pill: CGRect, height: CGFloat, containerWidth: CGFloat, sideMargin: CGFloat) -> CGRect {
+    let leading = columnLeading(containerWidth: containerWidth, sideMargin: sideMargin)
+    return CGRect(
+      x: leading, y: pill.maxY - height,
+      width: max(pill.width, containerWidth - 2 * leading), height: height
+    )
   }
 }
 

@@ -6,14 +6,18 @@ extension HomeFeature {
     switch action {
     case .browser, _ where action.sendsComposer:
       // The drawer lists the root, which is where the activity shows.
-      state.noteScreenSendIfAccepted(detail: state.subagentStack[id: id], action: action, at: now)
+      let acceptedRootID = state.noteScreenSendIfAccepted(detail: state.subagentStack[id: id], action: action, at: now)
+      let activity = acceptedRootID.map { startSessionActivity(&state, sessionID: $0) } ?? .none
       guard case .browser = action,
             state.subagentStack.last?.id == id,
             let detail = state.subagentStack[id: id],
             let voice = state.sessionDetail?.voice,
             voice.target.sessionID == detail.session?.id,
-            voice.viewing != detail.browser.viewing else { return .none }
-      return .send(.sessionDetail(.presented(.voice(.presented(.viewingChanged(detail.browser.viewing))))))
+            voice.viewing != detail.browser.viewing else { return activity }
+      return .merge(
+        activity,
+        .send(.sessionDetail(.presented(.voice(.presented(.viewingChanged(detail.browser.viewing))))))
+      )
     case let .modelApplied(sessionID, model):
       state.noteModel(model, sessionID: sessionID)
       state.sessionDetail?.modelApplied(model, sessionID: sessionID)

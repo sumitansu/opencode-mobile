@@ -217,7 +217,16 @@ nonisolated final class CallAudioPlayer: @unchecked Sendable {
           graph.node.play()
         }
       } catch {
-        return (false, nil)
+        // The node stopped: clear the old track's state so nothing keeps
+        // ticking or reports it as playing.
+        player.ticker?.cancel()
+        player.ticker = nil
+        let old = player.file
+        player.file = nil
+        player.track = nil
+        player.isPaused = false
+        player.ducker = CallAudioDucker()
+        return (false, old)
       }
       let old = player.file
       player.file = downloaded

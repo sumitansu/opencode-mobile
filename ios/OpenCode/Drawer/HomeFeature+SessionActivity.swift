@@ -26,7 +26,7 @@ extension HomeFeature.State {
         title: title, isServerActive: false, isWorking: false, needsInput: false, preview: tracked.content.preview
       )
     }
-    let isServerActive = activeSessionIDs.contains(id)
+    let isServerActive = busySessionIDs.contains(id)
     let waitedIdle = tracked.settledItems != nil
     let isWorking: Bool = if waitedIdle {
       false
@@ -37,7 +37,9 @@ extension HomeFeature.State {
       // Elsewhere, it works until the server has run it and stopped.
       isServerActive || !tracked.sawServerRun
     }
-    let needsInput = !waitedIdle && (attentionSessionIDs.contains(id) || detail?.dockRequestID != nil)
+    let needsAttention = attentionSessionIDs.contains(id)
+      || SessionActivity.ancestors(of: attentionSessionIDs, parents: knownParents).contains(id)
+    let needsInput = !waitedIdle && (needsAttention || detail?.dockRequestID != nil)
     var run = SessionLiveActivity.Run(
       title: title, isServerActive: isServerActive, isWorking: isWorking, needsInput: needsInput, step: tracked.step
     )
@@ -90,7 +92,9 @@ extension HomeFeature {
 
   /// The run's steps come from its live events, wherever the session is.
   func noteSessionActivityStep(_ state: inout State, sessionID: String, events: [OpenCodeLiveContentEvent]) {
-    guard state.sessionActivity?.attributes.sessionID == sessionID,
+    guard let trackedID = state.sessionActivity?.attributes.sessionID,
+          trackedID == sessionID
+            || SessionActivity.ancestors(of: [sessionID], parents: state.knownParents).contains(trackedID),
           let step = SessionLiveActivity.step(after: events),
           state.sessionActivity?.step != step else { return }
     state.sessionActivity?.step = step

@@ -204,6 +204,8 @@ final class FloatingCallConnectMotion {
   func cancel() {
     pending = []
     active = false
+    returning = false
+    spin = nil
     isBreakingOut = false
     if frame != nil { frame = nil }
     if button != 0 { button = 0 }

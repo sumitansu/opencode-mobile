@@ -520,7 +520,7 @@ struct SessionView: View {
       // The capsule draws above the menu's dismiss area: tapping it closes the menu.
       if attachmentMenu != .closed { closeAttachmentMenu() }
     }
-    .goalPresentation(store: store, isPresented: $showsGoal, isCovered: composerPanelCovers || showsBackgroundWork, transcript: scrollEdgeBridge) {
+    .goalPresentation(store: store, isPresented: $showsGoal, isCovered: composerPanelCovers || showsBackgroundWork, transcript: scrollEdgeBridge, sideMargin: composerSideMargin) {
       modelListFocusRestore.cancel()
       endTextFocus()
       showsBackgroundWork = false

@@ -317,45 +317,46 @@ struct ServerDiagnosticsSection: View {
           .accessibilityValue("\(check.status.spokenLabel), \(check.detail)")
         }
 
-        if let action = diagnosis.primaryAction {
-          Button {
-            switch action {
-            case .runActiveTest: monitor.startDiagnosis(error: error)
-            case .openIOSSettings: onOpenSettings()
-            case .scanNewQR: onScanNewQR()
-            case .retry: onRetry()
-            case .editServer: onEditServer()
-            }
-          } label: {
-            HStack(spacing: 10) {
-              Image(systemName: actionSymbol(action)).foregroundStyle(.secondary)
-              Text(actionLabel(action))
-            }
+        let action = diagnosis.primaryAction
+        Button {
+          switch action {
+          case .runActiveTest: monitor.startDiagnosis(error: error)
+          case .openIOSSettings: onOpenSettings()
+          case .scanNewQR: onScanNewQR()
+          case .retry: onRetry()
+          case .editServer: onEditServer()
           }
-          .foregroundStyle(.primary)
-          .disabled(action == .runActiveTest && monitor.isDiagnosing)
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: actionSymbol(action)).foregroundStyle(.secondary)
+            Text(actionLabel(action))
+          }
         }
+        .foregroundStyle(.primary)
+        .disabled(action == .runActiveTest && monitor.isDiagnosing)
       }
 
-      Button {
-        monitor.startDiagnosis(error: error)
-      } label: {
-        HStack(spacing: 10) {
-          Image(systemName: "waveform.path.ecg").foregroundStyle(.secondary)
-          Text(
-            monitor.isDiagnosing
-              ? "Testing Connection…"
-              : (monitor.diagnosis == nil ? "Test Connection" : "Run Test Again")
-          )
-          if monitor.isDiagnosing {
-            Spacer()
-            ProgressView().controlSize(.small)
+      if monitor.diagnosis?.primaryAction != .runActiveTest {
+        Button {
+          monitor.startDiagnosis(error: error)
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: "waveform.path.ecg").foregroundStyle(.secondary)
+            Text(
+              monitor.isDiagnosing
+                ? "Testing Connection…"
+                : (monitor.diagnosis == nil ? "Test Connection" : "Run Test Again")
+            )
+            if monitor.isDiagnosing {
+              Spacer()
+              ProgressView().controlSize(.small)
+            }
           }
         }
+        .foregroundStyle(.primary)
+        .disabled(monitor.isDiagnosing)
+        .accessibilityIdentifier("server-page-diagnose")
       }
-      .foregroundStyle(.primary)
-      .disabled(monitor.isDiagnosing)
-      .accessibilityIdentifier("server-page-diagnose")
     } header: {
       Text("Connection Diagnostics")
     } footer: {

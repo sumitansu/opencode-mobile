@@ -943,10 +943,7 @@ actor VoiceAudioEngine {
   func handleInterruption(_ type: AVAudioSession.InterruptionType?) {
     switch type {
     case .began:
-      guard running else {
-        finishStop()
-        return
-      }
+      guard running else { return }
       interruptionInProgress = true
       recoveryPending = true
       cancelRecoveryRetry()

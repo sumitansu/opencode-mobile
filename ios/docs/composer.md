@@ -1014,7 +1014,11 @@ extra attempts; the identity is observational only (network-resilience.md).
 - Choosing a row (tap, or Return/Tab when a selectable row exists; `↑`/`↓` moves the
   highlight; Escape, tap outside, backspacing past the trigger, or a space after no match
   dismisses) flies a solid opaque chip (`AutocompleteFlightOverlay`) into a non-breaking
-  inline chip (`AutocompleteChipView` in `ComposerAutocompleteTextBridge`). Trigger
+  inline chip (`AutocompleteChipView` in `ComposerAutocompleteTextBridge`). Typing without
+  picking a row still activates the closest command, skill, or subagent: the first space ends
+  the token and commits that highlighted row into a chip (not when the highlighted row is a
+  file or session, and not while a session title is being searched), and sending converts any
+  remaining typed `/command` or `@skill`/`@subagent` token the same way. Trigger
   detection is caret-aware (`AutocompleteTrigger.detect(in:chips:caretUTF16Offset:)`), and a
   single backspace at or inside a chip deletes the chip whole while multi-character
   selections delete normally and prune chips in `draftChanged`.

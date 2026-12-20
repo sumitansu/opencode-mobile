@@ -145,7 +145,7 @@ extension SessionView {
   func answerTrailingControls(_ bar: RequestBar) -> some View {
     let responding = store.dockRequestID.map { store.respondingRequestIDs.contains($0) } ?? false
     return HStack(spacing: 4) {
-      secondaryMicButton
+      if !callOwnsAudio && !callLanding { secondaryMicButton }
       switch bar {
       case let .decline(verb):
         Button {
@@ -467,7 +467,10 @@ extension SessionView {
       onSendNow: { store.send(.pendingInputSendNowTapped($0)) },
       onCopy: { store.send(.copyTextTapped($0)) },
       onCancel: { store.send(.pendingInputCancelTapped($0)) },
-      onClose: { showsQueuedMessages = false }
+      onClose: {
+        showsQueuedMessages = false
+        focusComposer()
+      }
     )
     .openCodeNavigationTransitionZoom(sourceID: "queued-messages", in: queuedMessagesZoom)
   }

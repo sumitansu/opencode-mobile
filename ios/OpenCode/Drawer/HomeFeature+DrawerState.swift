@@ -36,17 +36,18 @@ extension HomeFeature.State {
           && (archiving.isEmpty || !archiving.contains($0.id))
       }
     }
+    let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
     let local = sessions.filter {
       $0.parentID == nil && !$0.isArchived && (archiving.isEmpty || !archiving.contains($0.id))
-        && $0.title.localizedCaseInsensitiveContains(search)
+        && $0.title.localizedCaseInsensitiveContains(query)
     }
     guard let found = sessionPages.search, !found.results.isEmpty else { return local }
-    let current = found.query == search.trimmingCharacters(in: .whitespacesAndNewlines)
+    let current = found.query == query
     let known = Set(sessions.map(\.id))
     let extra = found.results.filter { result in
       !known.contains(result.id) && result.parentID == nil && !result.isArchived && !recentlyDeletedIDs.contains(result.id)
         && !archiving.contains(result.id)
-        && (current || result.title.localizedCaseInsensitiveContains(search))
+        && (current || result.title.localizedCaseInsensitiveContains(query))
     }
     return local + extra
   }

@@ -550,8 +550,8 @@ extension SessionView {
   }
 
   func focusComposer() {
-    // Under the Living Orb's card the field is hidden: it waits for the orb.
-    guard !floatingCallCovers else { return }
+    // Under the Living Orb's card or a client-tool card the field is hidden.
+    guard !floatingCallCovers, !holdsClientToolCard else { return }
     if !messageFieldFocused {
       withAnimation(composerFocusAnimation) {
         messageFieldFocused = true

@@ -767,7 +767,7 @@ nonisolated extension OpenCodeClient {
       var sessionID: String?
       var parentID: String?
       /// `session.viewed`'s idle watermark, in epoch milliseconds.
-      var idle: Double?
+      var idle: Int64?
       var inboxID: String?
       var title: String?
       var form: Form?
@@ -866,7 +866,7 @@ nonisolated extension OpenCodeClient {
       return .sessionCreated(sessionID: id, parentID: nil)
     case "session.viewed":
       guard let id = envelope.data?.sessionID, let idle = envelope.data?.idle else { return nil }
-      return .sessionViewChanged(sessionID: id, idle: Int64(idle))
+      return .sessionViewChanged(sessionID: id, idle: idle)
     case "session.revert.staged":
       guard let id = envelope.data?.sessionID, let boundary = envelope.data?.revert?.messageID else { return nil }
       return .revertChanged(sessionID: id, messageID: boundary, committed: false)

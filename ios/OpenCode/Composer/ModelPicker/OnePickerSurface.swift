@@ -624,6 +624,7 @@ struct OnePickerPanelContent: View, Equatable {
   @FocusState private var searchFieldFocused: Bool
   @State private var scrollEdges = OnePickerScrollEdges()
   @State private var grabberDragActive = false
+  @State private var searchDismissOnly = false
   @GestureState private var grabberGestureLive = false
   @GestureState private var searchGestureLive = false
   @State private var listActions = OnePickerListActions()
@@ -650,7 +651,7 @@ struct OnePickerPanelContent: View, Equatable {
       ? .init(hiddenCount: hiddenModelCount, showsAll: store.showsAllModels)
       : nil
     let showsSpinner = store.isLoadingModels && store.models.isEmpty
-    let showsEmptyState = sections.isEmpty && !store.isLoadingModels && hiddenModelCount == 0
+    let showsEmptyState = sections.isEmpty && !store.isLoadingModels && (isSearching || hiddenModelCount == 0)
 
     // Built once per body, outside the morph's per-frame closure, which
     // only sizes it.
@@ -759,7 +760,9 @@ struct OnePickerPanelContent: View, Equatable {
     .onChange(of: grabberGestureLive || searchGestureLive) { _, live in
       // A cancelled drag resets its gesture state without calling `onEnded`:
       // settle it at its detent so the display link comes to rest.
-      guard !live, grabberDragActive else { return }
+      guard !live else { return }
+      searchDismissOnly = false
+      guard grabberDragActive else { return }
       grabberDragActive = false
       if !isSheetFallback { controller.cancelDrag() }
     }
@@ -897,9 +900,10 @@ struct OnePickerPanelContent: View, Equatable {
         .updating($searchGestureLive) { _, live, _ in live = true }
         .onChanged { value in
           guard !isSheetFallback else { return }
-          if searchFieldFocused {
-            if value.translation.height > 24 {
+          if searchFieldFocused || searchDismissOnly {
+            if searchFieldFocused, value.translation.height > 24 {
               searchFieldFocused = false
+              searchDismissOnly = true
               controller.dismissDockedKeyboardTracking(rideDuration: Motion.keyboard.curve().duration)
             }
             return
@@ -913,6 +917,7 @@ struct OnePickerPanelContent: View, Equatable {
           }
         }
         .onEnded { value in
+          searchDismissOnly = false
           guard !isSheetFallback, grabberDragActive else { return }
           grabberDragActive = false
           finishInteractiveDrag(dy: value.translation.height, vy: value.velocity.height)

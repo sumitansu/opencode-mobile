@@ -242,6 +242,7 @@ extension SessionView {
     transaction.disablesAnimations = true
     withTransaction(transaction) {
       onePicker.reset()
+      if store.activePicker == .model { store.activePicker = nil }
     }
   }
 

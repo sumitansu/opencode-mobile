@@ -30,6 +30,7 @@ extension AppFeature {
         return cancelResonanceAttempt(&state)
 
       case let .scanned(text):
+        guard state.pendingPairing == nil else { return .none }
         return pair(withCode: text, tap: false, &state)
 
       case .openManual:

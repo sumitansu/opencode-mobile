@@ -278,9 +278,10 @@ struct TranscriptUserMessageView: View {
 
   private var images: some View {
     let images = message.images
-    let side: CGFloat = images.count > 1 ? 130 : 200
+    let maxSide: CGFloat = images.count > 1 ? 130 : 200
     let trailing = corners(.images)
-    let strip = HStack(spacing: TranscriptMetrics.clustered) {
+    func strip(side: CGFloat) -> some View {
+      HStack(spacing: TranscriptMetrics.clustered) {
         // By position: a steering message's images are the phone's copies
         // (local IDs) until it's delivered and the server's arrive, and
         // keeping the views through that swap lets them undim and move with
@@ -300,15 +301,23 @@ struct TranscriptUserMessageView: View {
             onPreviewImage: onPreviewImage
           )
         }
+      }
     }
     return Group {
-      // Up to three always fit the column; a scroll view around them would
-      // update the row outside the promotion's transaction, so it snaps
-      // undimmed and loses its label at once instead of moving with it.
+      // Up to three shrink to fit the bubble column; a scroll view around
+      // them would update the row outside the promotion's transaction, so it
+      // is only the fallback when even the smallest strip cannot fit.
       if images.count <= 3 {
-        strip
+        ViewThatFits(in: .horizontal) {
+          strip(side: maxSide)
+          strip(side: 100)
+          strip(side: 84)
+          ScrollView(.horizontal) { strip(side: maxSide) }
+            .scrollIndicators(.hidden)
+            .openCodeDefaultScrollAnchorForAlignment(.trailing)
+        }
       } else {
-        ScrollView(.horizontal) { strip }
+        ScrollView(.horizontal) { strip(side: maxSide) }
           .scrollIndicators(.hidden)
           .openCodeDefaultScrollAnchorForAlignment(.trailing)
       }

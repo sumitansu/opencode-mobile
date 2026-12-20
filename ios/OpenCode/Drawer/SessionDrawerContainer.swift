@@ -1058,7 +1058,7 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
   private func updateScrollsToTop() {
     guard isViewLoaded else { return }
     cardScrollsToTop.apply(isCovered || (restsOpen && sidebarShown == nil), to: cardView)
-    drawerScrollsToTop.apply(isCovered || sidebarShown == false || (sidebarShown == nil && !restsOpen), to: drawerHost.view)
+    drawerScrollsToTop.apply(isCovered || sidebarShown != nil || (sidebarShown == nil && !restsOpen), to: drawerHost.view)
   }
 
   /// Fires the frame the drawer first lands on the far edge; a reversal

@@ -111,12 +111,13 @@ extension AppFeature {
     case let .success(link):
       state.pairingError = nil
       state.ignoredPendingPairingCount = 0
+      state.resonance.lockedCode = nil
       state.pendingPairing = .init(
         id: uuid(),
         link: link,
         replacedServerNames: link.replacedServers(in: state.knownServers).map(\.displayName)
       )
-      return .none
+      return .cancel(id: ResonanceFeature.CancelID.lock)
     case let .failure(error):
       haptics.play(.error)
       state.pairingError = error.message

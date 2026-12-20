@@ -42,7 +42,7 @@ struct ResonanceView: View {
         palette.canvas
 
         if screen.isOverCamera {
-          ResonanceCameraFeed(isRunning: scenePhase == .active) { code in
+          ResonanceCameraFeed(isRunning: scenePhase == .active && screen.deepLink == nil) { code in
             store.send(.resonance(.codeFound(code)))
           }
           ResonanceViewfinder(
@@ -131,6 +131,7 @@ struct ResonanceView: View {
           store.send(.resonance(.sceneBecameActive))
         } else {
           fieldInput.touchEnded()
+          store.send(.resonance(.sceneBecameInactive))
         }
       }
       .tuningContext(.resonance)

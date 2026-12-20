@@ -197,9 +197,9 @@ private struct ShellStatusLabel: View {
       VStack(alignment: .leading, spacing: 1) {
         HStack(spacing: 4) {
           Text(title)
-          if let startedAt = state.shell.startedAt, state.shell.status == .running || state.shell.completedAt != nil {
+          if let startedAt = state.shell.startedAt, state.isRunning || state.shell.completedAt != nil {
             Text("·").accessibilityHidden(true)
-            ShellElapsedTime(since: startedAt, until: state.shell.status == .running ? nil : state.shell.completedAt)
+            ShellElapsedTime(since: startedAt, until: state.isRunning ? nil : state.shell.completedAt)
               .monospacedDigit()
           }
         }

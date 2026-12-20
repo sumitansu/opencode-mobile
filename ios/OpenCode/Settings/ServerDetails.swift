@@ -45,6 +45,8 @@ struct ServerDetailsFeature {
     var signIn: SignIn?
     /// The sign-in page shows a code to paste back (`code` mode).
     var awaitingCode = false
+    /// Why the last pasted code was rejected, shown with the prompt again.
+    var codeError: String?
 
     /// The server as the person sees it, connecting while an action is in flight.
     func displayed(_ mcp: OpenCodeMCPServer) -> OpenCodeMCPServer {
@@ -84,6 +86,7 @@ struct ServerDetailsFeature {
     case signInFinished(name: String, OpenCodeOAuthStatus)
     case codeSubmitted(String)
     case codeCancelled
+    case codeRejected(String)
 
     static func primaryAction(for mcp: OpenCodeMCPServer) -> Self? {
       switch mcp.status {
@@ -124,6 +127,7 @@ struct ServerDetailsFeature {
         }
         state.signIn = nil
         state.awaitingCode = false
+        state.codeError = nil
         let server = state.server
         return .merge(
           .cancel(id: CancelID.load),
@@ -167,6 +171,7 @@ struct ServerDetailsFeature {
         state.changingMCP.insert(name)
         state.signingIn = name
         state.mcpError = nil
+        state.codeError = nil
         let server = state.server
         return .merge(
           .run { _ in await haptics.play(.tap) },
@@ -183,6 +188,7 @@ struct ServerDetailsFeature {
 
       case let .signInStarted(signIn):
         state.signIn = signIn
+        state.codeError = nil
         let server = state.server
         let open: Effect<Action> = .run { _ in await openURL(signIn.attempt.url) }
         guard signIn.attempt.mode == .auto else {
@@ -211,14 +217,24 @@ struct ServerDetailsFeature {
             try await client.completeIntegrationOAuth(server, signIn.integrationID, signIn.attempt.attemptID, trimmed)
             await send(.signInFinished(name: signIn.mcp, .complete))
           } catch {
-            await send(.signInFinished(name: signIn.mcp, .failed(error.message)))
+            await send(.codeRejected(error.message))
           }
         }
         .cancellable(id: CancelID.signIn, cancelInFlight: true)
 
+      case let .codeRejected(message):
+        // A wrong or expired code keeps the attempt open so it can be corrected or retried.
+        guard let signIn = state.signIn else { return .none }
+        state.signingIn = nil
+        state.changingMCP.remove(signIn.mcp)
+        state.awaitingCode = true
+        state.codeError = message
+        return .none
+
       case .codeCancelled:
         guard let signIn = state.signIn else { return .none }
         state.awaitingCode = false
+        state.codeError = nil
         state.signIn = nil
         state.signingIn = nil
         state.changingMCP.remove(signIn.mcp)
@@ -232,6 +248,7 @@ struct ServerDetailsFeature {
         state.signIn = nil
         state.signingIn = nil
         state.awaitingCode = false
+        state.codeError = nil
         guard status == .complete else {
           state.changingMCP.remove(name)
           AppLog.network.notice("MCP sign-in ended without completing")

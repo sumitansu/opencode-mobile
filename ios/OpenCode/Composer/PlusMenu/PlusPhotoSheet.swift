@@ -656,7 +656,7 @@ struct PlusPhotoSheetContent: View {
           } else if !library.photos.isEmpty {
             let viewportWidth = max(flights.sheetViewport.width, 300)
             let rowStride = max((viewportWidth - Self.spacing * 2) / 3 + Self.spacing, 60)
-            let row = max(Int(floor(offset / rowStride)), 1)
+            let row = Int(floor(offset / rowStride))
             let photoIndex = min(max(row * 3 - 1, 0), library.photos.count - 1)
             library.savedScrollPhotoID = library.photos[photoIndex].id
           }

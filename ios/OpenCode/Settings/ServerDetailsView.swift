@@ -68,7 +68,8 @@ struct ServerDetailsView: View {
       }
       .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     } message: {
-      Text(store.signIn?.attempt.instructions ?? "")
+      let instructions = store.signIn?.attempt.instructions ?? ""
+      Text([store.codeError, instructions].compactMap { $0 }.joined(separator: "\n\n"))
     }
     // The pasted authorization code shows in a plain field.
     .hidesFromScreenshots(while: store.awaitingCode)

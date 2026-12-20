@@ -262,6 +262,7 @@ extension TranscriptListViewController {
     var anchorAdjustment = anchorDelta
     if anchor.layoutReady, visit.behavior.mode == .following || visit.isStartingReveal, !isUserScrolling {
       if anchorMeasured {
+        var pendingHeld: CGFloat?
         UIView.performWithoutAnimation {
           for _ in 0..<64 {
             let resolved = anchor.resolved(preferringTail: prefersTailAnchor, using: layoutMinY(forStableID:))
@@ -296,14 +297,20 @@ extension TranscriptListViewController {
             let nextLowerHeld = nextAllowsTopGap ? nextRawHeld : max(nextBounds.lowerBound, nextRawHeld)
             let nextHeld = min(nextLowerHeld, max(offsetBefore, nextBounds.upperBound))
             anchorDelta = nextDelta
+            pendingHeld = nextHeld
             if abs(nextDelta - delta) <= 0.5,
                abs(nextBounds.upperBound - upperBefore) <= 0.5 {
               if abs(collectionView.contentOffset.y - nextHeld) > 0.01 {
                 scrollTrace?.expectOffsetChange("hold")
                 moveOffset(to: nextHeld)
               }
+              pendingHeld = nil
               break
             }
+          }
+          if let held = pendingHeld, abs(collectionView.contentOffset.y - held) > 0.01 {
+            scrollTrace?.expectOffsetChange("hold")
+            moveOffset(to: held)
           }
         }
       } else if collectionView.contentOffset.y > contentOffsetBounds.upperBound {

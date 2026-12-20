@@ -492,7 +492,9 @@ struct ServerPage: View {
         monitor: monitor,
         error: error,
         onOpenSettings: { onServerAction(.openIOSSettingsRequested) },
-        onEditServer: onEditServer
+        onEditServer: onEditServer,
+        onRetry: onRetry,
+        onScanNewQR: { onServerAction(.pairServerRequested) }
       )
 
       SettingsServersSection(

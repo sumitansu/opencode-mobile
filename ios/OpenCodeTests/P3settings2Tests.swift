@@ -35,6 +35,33 @@ struct P3settings2Tests {
     #expect(completions.value == 0)
   }
 
+  @Test func rejectedAuthorizationCodeKeepsAttemptOpenAndShowsServerError() async throws {
+    let url = try #require(URL(string: "https://example.com/device"))
+    let attempt = OpenCodeOAuthAttempt(attemptID: "att_reject", url: url, instructions: "Paste the code", mode: .code)
+    var initial = ServerDetailsFeature.State(server: server)
+    initial.changingMCP = ["linear"]
+    initial.signingIn = "linear"
+    initial.signIn = ServerDetailsFeature.SignIn(mcp: "linear", integrationID: "linear", attempt: attempt)
+    initial.awaitingCode = true
+
+    let store = TestStore(initialState: initial) {
+      ServerDetailsFeature()
+    } withDependencies: {
+      $0.openCodeClient.completeIntegrationOAuth = { _, _, _, _ in
+        throw OpenCodeClientError(message: "Invalid verification code")
+      }
+    }
+
+    await store.send(.codeSubmitted("wrong-code"))
+    await store.receive(\.codeRejected, timeout: .seconds(1)) {
+      $0.signingIn = nil
+      $0.changingMCP = []
+      $0.awaitingCode = true
+      $0.codeError = "Invalid verification code"
+    }
+    #expect(store.state.signIn?.attempt.attemptID == "att_reject")
+  }
+
   @Test func resonanceManualSheetClampsTopAndComputesDockedKeyboardOverlap() {
     let portrait = ResonanceGeometry(size: CGSize(width: 390, height: 844), safeTop: 59)
     #expect(ResonanceManualSheet.sheetTop(for: portrait, isAccessibilitySize: false) == 372)

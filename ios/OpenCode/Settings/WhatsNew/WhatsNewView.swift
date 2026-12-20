@@ -319,6 +319,8 @@ struct WhatsNewServerPage: View {
     ))
   }
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   private var link: ConnectionHealth.Link {
     ConnectionMonitor.link(store.connectionStatus, switchingTo: store.switchingTo, credentialsRejected: store.credentialsRejected)
   }
@@ -338,6 +340,7 @@ struct WhatsNewServerPage: View {
     // refused password) and the server itself (a rename, a switch landing).
     .onChange(of: link) { _, link in monitor.update(server: store.server, link: link) }
     .onChange(of: store.server) { _, server in monitor.update(server: server, link: link) }
+    .onChange(of: reduceMotion, initial: true) { _, reduce in monitor.reduceMotion = reduce }
     .renameServerAlert($renaming) { store.send(.serverRenamed($0, $1)) }
   }
 }

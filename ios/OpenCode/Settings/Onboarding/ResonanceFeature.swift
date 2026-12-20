@@ -98,6 +98,7 @@ struct ResonanceFeature {
     case appeared
     case disappeared
     case sceneBecameActive
+    case sceneBecameInactive
     case modeTapped(Mode)
     case scanTapped
     case cameraChecked(CameraAccess)
@@ -170,6 +171,11 @@ struct ResonanceFeature {
         let access = pairingCamera.access()
         if state.camera != access { state.camera = access }
         return .none
+
+      case .sceneBecameInactive:
+        guard state.lockedCode != nil else { return .none }
+        state.lockedCode = nil
+        return .cancel(id: CancelID.lock)
 
       case let .modeTapped(mode):
         guard mode != state.mode else { return .none }

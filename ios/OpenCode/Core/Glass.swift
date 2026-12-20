@@ -44,6 +44,8 @@ extension View {
           shape.fill(.ultraThinMaterial)
         }
       }
+    } else {
+      self
     }
   }
 
@@ -381,7 +383,7 @@ extension View {
             contentInsets: geometry.contentInsets,
             containerSize: geometry.containerSize,
             contentSize: geometry.contentSize,
-            visibleRect: .zero
+            visibleRect: geometry.visibleRect
           )
         )
       } action: { old, new in

@@ -306,7 +306,9 @@ extension SessionFeature {
         cancelCommandsID: CancelID.autocompleteCommands,
         cancelFilesID: CancelID.autocompleteFiles,
         cancelSessionsID: CancelID.autocompleteSessions,
-        cancelAutoRunID: CancelID.autocompleteAutoRun
+        cancelAutoRunID: CancelID.autocompleteAutoRun,
+        uuid: { uuid() },
+        haptics: haptics
       )
     )
   }

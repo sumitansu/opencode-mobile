@@ -54,7 +54,8 @@ struct ShellGlyph: View {
 
   var body: some View {
     let model = ShellGlyphModels.shared.model(for: key ?? "shell|" + shellIDs.joined(separator: ","))
-    let active = !isPaused && isVisible && scenePhase == .active && !reducedMotion
+    let pollingActive = !isPaused && isVisible && scenePhase == .active
+    let active = pollingActive && !reducedMotion
     let _ = (restChecks, outputEnd)
     let paused = !active || model.isResting(at: Date.timeIntervalSinceReferenceDate, shellIDs: shellIDs)
     // 60 Hz by Kit's choice, Oct 17: looks better than 30; Apple would allow lower
@@ -81,8 +82,8 @@ struct ShellGlyph: View {
     .accessibilityHidden(true)
     .onAppear { isVisible = true }
     .onDisappear { isVisible = false }
-    .task(id: Polling(shellIDs: shellIDs, probe: probe, isActive: active)) {
-      guard active, let probe else { return }
+    .task(id: Polling(shellIDs: shellIDs, probe: probe, isActive: pollingActive)) {
+      guard pollingActive, let probe else { return }
       let client = openCodeClient
       await ShellGlyphPoll.run(
         shellIDs: shellIDs, meter: ShellOutputMeter.shared,

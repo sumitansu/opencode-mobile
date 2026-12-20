@@ -208,6 +208,53 @@ nonisolated extension ComposerAutocompleteAction {
   }
 }
 
+/// Closest matches for tokens the person typed without choosing a row.
+/// Commands and `@` skills/subagents activate automatically on the first space
+/// (or on send); files and sessions keep their multi-word search.
+nonisolated enum ComposerAutocompleteImplicit {
+  static func row(
+    for trigger: AutocompleteTrigger,
+    in autocomplete: ComposerAutocompleteState
+  ) -> AutocompleteItem? {
+    let selectable = autocomplete.rows.filter(\.isSelectable)
+    let eligible: (AutocompleteItem) -> Bool
+    switch trigger.mode {
+    case .command:
+      eligible = { $0.kind == .command }
+    case .mention:
+      eligible = { $0.kind == .skill || $0.kind == .agent }
+    }
+    if let id = autocomplete.selectedRowID,
+       let selected = selectable.first(where: { $0.id == id }),
+       eligible(selected) {
+      return selected
+    }
+    return selectable.first(where: eligible)
+  }
+
+  static func command(query: String, commands: [OpenCodeAutocompleteCommand]) -> AutocompleteItem? {
+    guard !query.isEmpty, !query.contains(where: \.isWhitespace), !query.contains("/") else { return nil }
+    guard !commands.isEmpty else {
+      // The catalog may still be loading; a typed `/goal` is still a command.
+      return .command(OpenCodeAutocompleteCommand(name: query, description: nil))
+    }
+    let pool = commands.map(AutocompleteItem.command)
+    return AutocompleteFuzzy.results(pool, query: query).first(where: { $0.kind == .command && $0.isSelectable })
+  }
+
+  static func mention(
+    query: String,
+    skills: [OpenCodeAutocompleteSkill],
+    agents: [OpenCodeAutocompleteAgent]
+  ) -> AutocompleteItem? {
+    guard !query.isEmpty, !query.contains(where: \.isWhitespace), !query.contains("@") else { return nil }
+    let pool = skills.map(AutocompleteItem.skill)
+      + agents.filter { !$0.hidden && $0.mode != "primary" }.map(AutocompleteItem.agent)
+    return AutocompleteFuzzy.results(pool, query: query)
+      .first(where: { ($0.kind == .skill || $0.kind == .agent) && $0.isSelectable })
+  }
+}
+
 /// Pure reducer helpers for Composer Autocomplete, called from `SessionFeature`.
 enum ComposerAutocompleteReducer {
   static let fileSearchDebounce: Duration = .milliseconds(120)
@@ -236,6 +283,8 @@ enum ComposerAutocompleteReducer {
     cancelFilesID: CancelFiles,
     cancelSessionsID: CancelSessions,
     cancelAutoRunID: CancelAutoRun,
+    uuid: () -> UUID,
+    haptics: HapticsClient,
     isCaretUpdate: Bool = false
   ) -> Effect<SessionFeature.Action> {
     guard !state.isAnsweringRequest else {
@@ -252,6 +301,28 @@ enum ComposerAutocompleteReducer {
       state.autocomplete.setCaret(offset: min(max(0, caret + newLength - oldLength), newLength), draftLength: newLength)
     }
     if let chips = state.autocomplete.chipsLeft(in: draft) { state.autocomplete.chips = chips }
+
+    // A space ends the /command or @skill/@agent token: commit the closest
+    // match into a chip instead of closing the popover and losing the trigger.
+    // With no skill or subagent match, multi-word session-title searches stay
+    // open for the next space.
+    if let trigger = state.autocomplete.activeTrigger,
+       !trigger.query.isEmpty,
+       !trigger.query.contains(where: \.isWhitespace),
+       let row = ComposerAutocompleteImplicit.row(for: trigger, in: state.autocomplete),
+       spaceEndsTrigger(trigger, in: draft) {
+      return chooseRow(
+        id: row.id,
+        in: &state,
+        consumingSpace: true,
+        clock: clock,
+        uuid: uuid,
+        haptics: haptics,
+        cancelFilesID: cancelFilesID,
+        cancelSessionsID: cancelSessionsID,
+        cancelAutoRunID: cancelAutoRunID
+      )
+    }
 
     let openMention = state.autocomplete.activeTrigger.flatMap { $0.mode == .mention ? $0.key : nil }
     let detected = AutocompleteTrigger.detect(
@@ -401,6 +472,121 @@ enum ComposerAutocompleteReducer {
     return effects.isEmpty ? .none : .merge(effects)
   }
 
+  /// The draft still holds the trigger token exactly, now followed by a
+  /// space: the edit just ended the token.
+  private static func spaceEndsTrigger(_ trigger: AutocompleteTrigger, in draft: String) -> Bool {
+    let ns = draft as NSString
+    let range = trigger.nsRange
+    let end = NSMaxRange(range)
+    guard end < ns.length, ns.character(at: end) == 0x20 else { return false }
+    let marker = trigger.mode == .command ? "/" : "@"
+    return ns.substring(with: range) == marker + trigger.query
+  }
+
+  /// Turns typed `/command` and `@skill`/`@subagent` tokens into chips when
+  /// sending without choosing a row. The closest loaded match wins; an
+  /// unmatched command stays a command when the catalog has not loaded yet.
+  static func implicitChipsForSend(in state: inout SessionFeature.State, uuid: () -> UUID) {
+    let draft = state.draft
+    guard !draft.isEmpty else { return }
+    let ns = draft as NSString
+    let existing = AutocompleteTrigger.resolvedChipRanges(in: draft, chips: state.autocomplete.chips)
+    var existingByStart: [Int: (chip: ComposerAutocompleteChip, range: NSRange)] = [:]
+    for entry in existing { existingByStart[entry.range.location] = entry }
+    let commands = state.autocomplete.commands
+    let skills = state.autocomplete.skills
+    let agents = state.autocomplete.agents
+    let scanMentions = ns.length <= 8_192
+    var outChips: [ComposerAutocompleteChip] = []
+    var output = ""
+    var copied = 0
+    var index = 0
+    var changed = false
+    func appendToken(_ row: AutocompleteItem, from start: Int, to end: Int) {
+      output += ns.substring(with: NSRange(location: copied, length: start - copied))
+      output += row.draftToken
+      outChips.append(ComposerAutocompleteChip(id: uuid(), item: row))
+      copied = end
+      index = end
+      changed = true
+    }
+    while index < ns.length {
+      if !scanMentions, index > 0 { break }
+      if let entry = existingByStart[index] {
+        outChips.append(entry.chip)
+        index = NSMaxRange(entry.range)
+        continue
+      }
+      let ch = ns.character(at: index)
+      if ch == 0x2F, index == 0, existingByStart[0] == nil {
+        var end = 1
+        var valid = true
+        while end < ns.length {
+          let next = ns.character(at: end)
+          if AutocompleteTrigger.isWhitespaceUTF16(next) { break }
+          if next == 0x2F { valid = false; break }
+          end += 1
+        }
+        let query = valid && end > 1 ? ns.substring(with: NSRange(location: 1, length: end - 1)) : ""
+        if valid,
+           let row = implicitRow(
+             in: state.autocomplete,
+             range: NSRange(location: 0, length: end),
+             fallback: { ComposerAutocompleteImplicit.command(query: query, commands: commands) }
+           ) {
+          appendToken(row, from: 0, to: end)
+          continue
+        }
+      }
+      if scanMentions, ch == 0x40,
+         index == 0 || AutocompleteTrigger.isWhitespaceUTF16(ns.character(at: index - 1)) {
+        var end = index + 1
+        var valid = true
+        while end < ns.length {
+          let next = ns.character(at: end)
+          if AutocompleteTrigger.isWhitespaceUTF16(next) { break }
+          if next == 0x40 { valid = false; break }
+          end += 1
+        }
+        let query = valid && end > index + 1
+          ? ns.substring(with: NSRange(location: index + 1, length: end - index - 1))
+          : ""
+        if !query.isEmpty,
+           let row = implicitRow(
+             in: state.autocomplete,
+             range: NSRange(location: index, length: end - index),
+             fallback: { ComposerAutocompleteImplicit.mention(query: query, skills: skills, agents: agents) }
+           ) {
+          appendToken(row, from: index, to: end)
+          continue
+        }
+      }
+      index += 1
+    }
+    guard changed else { return }
+    if copied < ns.length { output += ns.substring(from: copied) }
+    state.draft = output
+    if !scanMentions, !state.autocomplete.chips.isEmpty {
+      let added = outChips
+      outChips.append(contentsOf: state.autocomplete.chips.filter { chip in !added.contains(where: { $0.id == chip.id }) })
+    }
+    state.autocomplete.chips = outChips
+  }
+
+  /// The popover row the person was looking at when it is the token at `range`;
+  /// a multi-word session mention or a file/session row stays prose.
+  private static func implicitRow(
+    in autocomplete: ComposerAutocompleteState,
+    range: NSRange,
+    fallback: () -> AutocompleteItem?
+  ) -> AutocompleteItem? {
+    guard let trigger = autocomplete.activeTrigger,
+          NSIntersectionRange(trigger.nsRange, range).length > 0
+    else { return fallback() }
+    guard trigger.nsRange == range else { return nil }
+    return ComposerAutocompleteImplicit.row(for: trigger, in: autocomplete)
+  }
+
   /// Closes the popover and calls off the lookups it started.
   private static func close<
     CancelFiles: Hashable & Sendable,
@@ -525,6 +711,8 @@ enum ComposerAutocompleteReducer {
         cancelFilesID: cancelFilesID,
         cancelSessionsID: cancelSessionsID,
         cancelAutoRunID: cancelAutoRunID,
+        uuid: uuid,
+        haptics: haptics,
         isCaretUpdate: true
       )
 
@@ -591,6 +779,8 @@ enum ComposerAutocompleteReducer {
         cancelFilesID: cancelFilesID,
         cancelSessionsID: cancelSessionsID,
         cancelAutoRunID: cancelAutoRunID,
+        uuid: uuid,
+        haptics: haptics,
         isCaretUpdate: true
       )
 
@@ -637,6 +827,7 @@ enum ComposerAutocompleteReducer {
   >(
     id: String,
     in state: inout SessionFeature.State,
+    consumingSpace: Bool = false,
     clock: any Clock<Duration>,
     uuid: () -> UUID,
     haptics: HapticsClient,
@@ -649,13 +840,16 @@ enum ComposerAutocompleteReducer {
     else { return .none }
 
     let ns = state.draft as NSString
-    let range = trigger.nsRange
+    var range = trigger.nsRange
     guard range.location != NSNotFound, NSMaxRange(range) <= ns.length else { return .none }
+    if consumingSpace, NSMaxRange(range) < ns.length, ns.character(at: NSMaxRange(range)) == 0x20 {
+      range.length += 1
+    }
 
     let chip = ComposerAutocompleteChip(id: uuid(), item: item)
     let replacement = "\(chip.token) "
     state.draft = ns.replacingCharacters(in: range, with: replacement)
-    let newCaret = range.location + (replacement as NSString).length
+    let newCaret = trigger.nsRange.location + (replacement as NSString).length
     state.autocomplete.setCaret(offset: newCaret, draftLength: (state.draft as NSString).length)
     state.autocomplete.chips.append(chip)
     state.autocomplete.chooseGeneration += 1
@@ -669,7 +863,7 @@ enum ComposerAutocompleteReducer {
       wasSearching ? .cancel(id: cancelFilesID) : .none,
       wasSearchingSessions ? .cancel(id: cancelSessionsID) : .none
     )
-    if item.kind == .command, ComposerAutocompleteTunables.commandAction.value == .run {
+    if consumingSpace == false, item.kind == .command, ComposerAutocompleteTunables.commandAction.value == .run {
       let delay = Duration.seconds(max(0.01, ComposerAutocompleteTunables.runDelay.value))
       return .merge(
         cancelEffect,

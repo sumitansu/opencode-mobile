@@ -18,13 +18,14 @@ nonisolated enum MarkdownTailHeal {
   /// open: its last block is finished.
   static func healLastBlock(_ segment: String) -> String {
     guard let start = lastInlineRunStart(segment) else { return segment }
-    let contentStart = markerEnd(segment, from: start)
+    // Table cells are inline content, never list/quote/heading markers.
+    let contentStart = endsInTableRow(segment) ? start : markerEnd(segment, from: start)
     let content = String(segment[contentStart...])
     let healed = heal(content)
-    if healed == content { return segment }
     // Healed to nothing, the block would draw as its bare marker (a `-` or
     // `##` paragraph): hold it back like `holdingPendingMarker` does.
     if contentStart > start, healed.allSatisfy(\.isWhitespace) { return String(segment[..<start]) }
+    if healed == content { return segment }
     return String(segment[..<contentStart]) + healed
   }
 
@@ -78,6 +79,11 @@ nonisolated enum MarkdownTailHeal {
     // Display math streams as text until it closes (docs/transcript.md).
     if head.hasPrefix("$$") || head.hasPrefix("\\[") { return nil }
     return lines[first].startIndex
+  }
+
+  private static func endsInTableRow(_ segment: String) -> Bool {
+    guard let last = segment.split(separator: "\n", omittingEmptySubsequences: false).last else { return false }
+    return last.trimmingCharacters(in: .whitespaces).hasPrefix("|")
   }
 
   private static func startsBlock(_ trimmed: String) -> Bool {

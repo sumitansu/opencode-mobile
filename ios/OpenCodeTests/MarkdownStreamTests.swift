@@ -233,6 +233,10 @@ struct MarkdownStreamTests {
     #expect(MarkdownTailHeal.healLastBlock("| a | b |\n|---|---|\n| **x | `y") == "| a | b |\n|---|---|\n| **x | `y`")
     #expect(MarkdownTailHeal.healLastBlock("> q **a\n> b") == "> q **a\n> b**")
     #expect(MarkdownTailHeal.healLastBlock("$$\n\\sum_{i}^{*}") == "$$\n\\sum_{i}^{*}")
+    #expect(MarkdownTailHeal.healLastBlock("- ") == "")
+    #expect(MarkdownTailHeal.healLastBlock("> ") == "")
+    #expect(MarkdownTailHeal.healLastBlock("## ") == "")
+    #expect(MarkdownTailHeal.healLastBlock("| item | - **") == "| item | -")
   }
 
   @Test func healedTailDrawsFormattingNotMarkers() {

@@ -314,7 +314,7 @@ private struct GoalPresentation: ViewModifier {
     .accessibilityLabel(summary)
     .accessibilityValue("Collapsed")
     .accessibilityHint("Shows the goal")
-    .animation(BackgroundWorkMotion.resize, value: status)
+    .animation(Motion.layout.animation(reduceMotion: reducedMotion), value: status)
     .frame(width: room, height: capsule.height, alignment: .leading)
     .position(x: capsule.minX + room / 2, y: capsule.midY)
   }

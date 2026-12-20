@@ -273,6 +273,9 @@ extension SessionFeature {
     // sent before the request arrived: it goes as the message it was.
     guard !state.hasPendingRequests || keepsDictation else { return .none }
     LabMarks.mark("send_tap", sessionID: state.session?.id)
+    // Typed `/goal` or `@skill` without choosing a row still runs as that
+    // command or mention: turn unmatched tokens into chips before resolving.
+    ComposerAutocompleteReducer.implicitChipsForSend(in: &state, uuid: { uuid() })
     // Both delivery modes are admitted to the inbox. Steering promotes at
     // the next step; an explicit queue waits until the response completes.
     let typed = state.draft.trimmingCharacters(in: .whitespacesAndNewlines)

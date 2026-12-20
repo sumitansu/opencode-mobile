@@ -49,11 +49,12 @@ final class RecentPhotoPeek {
     haptics.play(.lightTap)
   }
 
-  /// Sliding reads only the finger's x, once it has left +.
+  /// Sliding picks along the strip, once the finger has left + and is on it.
   func moved(to point: CGPoint, button: CGRect) {
     guard isShown else { return }
     let left = !button.insetBy(dx: -Self.buttonSlop, dy: -Self.buttonSlop).contains(point)
-    let id = left ? Self.tile(atX: point.x, in: tiles) : nil
+    let onStrip = tiles.first.map { point.y >= $0.frame.minY && point.y <= $0.frame.maxY } ?? false
+    let id = left && onStrip ? Self.tile(atX: point.x, in: tiles) : nil
     guard id != highlighted else { return }
     highlighted = id
     if id != nil { haptics.play(.selection) }

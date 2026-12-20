@@ -114,6 +114,7 @@ extension TranscriptListViewController {
     // down with the viewport, or settle onto the new end.
     if !isMovingOffset, !isExecutingCommands, !isAnimatingDisclosure, hasLaidOutContent, visit.behavior.mode == .following,
        !isUserScrolling, !scrollView.isTracking, !scrollView.isDragging, !scrollView.isDecelerating,
+       !isAssistiveScrolling(),
        previousOffset > scrollView.contentOffset.y + 0.5,
        abs(scrollView.contentOffset.y - contentOffsetBounds.upperBound) < 0.5,
        previousOffset - scrollView.contentOffset.y <= collectionView.bounds.height {

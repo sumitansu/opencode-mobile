@@ -268,6 +268,28 @@ struct ServerDiagnosticsSection: View {
   let error: String?
   let onOpenSettings: () -> Void
   let onEditServer: () -> Void
+  let onRetry: () -> Void
+  let onScanNewQR: () -> Void
+
+  private func actionLabel(_ action: ConnectionDiagnosis.Action) -> String {
+    switch action {
+    case .runActiveTest: "Run Connection Test"
+    case .openIOSSettings: "Open iOS Settings"
+    case .scanNewQR: "Scan Fresh QR Code"
+    case .retry: "Retry Connection"
+    case .editServer: "Edit Server…"
+    }
+  }
+
+  private func actionSymbol(_ action: ConnectionDiagnosis.Action) -> String {
+    switch action {
+    case .runActiveTest: "waveform.path.ecg"
+    case .openIOSSettings: "gear"
+    case .scanNewQR: "qrcode.viewfinder"
+    case .retry: "arrow.clockwise"
+    case .editServer: "slider.horizontal.3"
+    }
+  }
 
   var body: some View {
     Section {
@@ -295,22 +317,23 @@ struct ServerDiagnosticsSection: View {
           .accessibilityValue("\(check.status.spokenLabel), \(check.detail)")
         }
 
-        if diagnosis.primaryAction == .openIOSSettings {
-          Button { onOpenSettings() } label: {
+        if let action = diagnosis.primaryAction {
+          Button {
+            switch action {
+            case .runActiveTest: monitor.startDiagnosis(error: error)
+            case .openIOSSettings: onOpenSettings()
+            case .scanNewQR: onScanNewQR()
+            case .retry: onRetry()
+            case .editServer: onEditServer()
+            }
+          } label: {
             HStack(spacing: 10) {
-              Image(systemName: "gear").foregroundStyle(.secondary)
-              Text("Open iOS Settings")
+              Image(systemName: actionSymbol(action)).foregroundStyle(.secondary)
+              Text(actionLabel(action))
             }
           }
           .foregroundStyle(.primary)
-        } else if diagnosis.primaryAction == .editServer {
-          Button { onEditServer() } label: {
-            HStack(spacing: 10) {
-              Image(systemName: "slider.horizontal.3").foregroundStyle(.secondary)
-              Text("Edit Server…")
-            }
-          }
-          .foregroundStyle(.primary)
+          .disabled(action == .runActiveTest && monitor.isDiagnosing)
         }
       }
 

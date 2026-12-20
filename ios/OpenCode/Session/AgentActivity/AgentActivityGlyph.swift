@@ -80,7 +80,7 @@ extension AgentActivitySource {
   /// How fast the orb's own time runs: the Working line's Done or Failed
   /// plays inside its shorter finale.
   fileprivate var rate: Double {
-    guard case let .session(working) = self, working.phase != .running else { return 1 }
+    guard case let .session(working) = self, working.phase == .done || working.phase == .failed else { return 1 }
     return WorkingActivity.finaleRate
   }
 

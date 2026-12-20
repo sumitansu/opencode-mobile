@@ -353,7 +353,7 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
 
   static let maxTriggerScanUTF16 = 512
 
-  fileprivate static func isWhitespaceUTF16(_ unit: unichar) -> Bool {
+  static func isWhitespaceUTF16(_ unit: unichar) -> Bool {
     if unit < 0x80 {
       return unit == 0x20 || unit == 0x0A || unit == 0x09 || unit == 0x0D || unit == 0x0B || unit == 0x0C
     }
@@ -404,7 +404,7 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
     }
 
     // 1. `/` at the very start of the message (no chips before it, no whitespace, no second `/`).
-    if chipRanges.isEmpty, ns.character(at: 0) == 0x2F, limit <= Self.maxTriggerScanUTF16 {
+    if ns.character(at: 0) == 0x2F, limit <= Self.maxTriggerScanUTF16 {
       var isSingleSlashToken = true
       for idx in 1..<limit {
         let ch = ns.character(at: idx)
@@ -413,7 +413,9 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
           break
         }
       }
-      if isSingleSlashToken {
+      let candidateRange = NSRange(location: 0, length: limit)
+      if isSingleSlashToken,
+         !chipRanges.contains(where: { NSIntersectionRange(candidateRange, $0.range).length > 0 }) {
         let body = limit > 1 ? ns.substring(with: NSRange(location: 1, length: limit - 1)) : ""
         return AutocompleteTrigger(
           mode: .command,
@@ -480,7 +482,7 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
     return nil
   }
 
-  /// Locates each chip's token in `draft` in order, skipping overlapping matches.
+  /// Locates each chip's token in `draft`, skipping overlapping matches, in document order.
   static func resolvedChipRanges(
     in draft: String,
     chips: [ComposerAutocompleteChip]
@@ -488,12 +490,12 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
     guard !chips.isEmpty, !draft.isEmpty else { return [] }
     let ns = draft as NSString
     var result: [(chip: ComposerAutocompleteChip, range: NSRange)] = []
-    var searchStart = 0
     for chip in chips {
       let token = chip.token
-      guard !token.isEmpty, searchStart < ns.length else { continue }
-      var scan = searchStart
-      while scan <= ns.length - (token as NSString).length {
+      let tokenLength = (token as NSString).length
+      guard !token.isEmpty, tokenLength <= ns.length else { continue }
+      var scan = 0
+      while scan <= ns.length - tokenLength {
         let found = ns.range(of: token, options: [], range: NSRange(location: scan, length: ns.length - scan))
         guard found.location != NSNotFound else { break }
         let validStart = found.location == 0 || isWhitespaceUTF16(ns.character(at: found.location - 1))
@@ -504,15 +506,14 @@ nonisolated struct AutocompleteTrigger: Equatable, Hashable, Sendable {
           isWhitespaceUTF16(ns.character(at: end))
             || (UnicodeScalar(ns.character(at: end)).map { ".,;:!?)]}".unicodeScalars.contains($0) } ?? false)
         }
-        if validStart && validEnd {
+        if validStart && validEnd, !result.contains(where: { NSIntersectionRange($0.range, found).length > 0 }) {
           result.append((chip, found))
-          searchStart = end
           break
         }
         scan = found.location + 1
       }
     }
-    return result
+    return result.sorted { $0.range.location < $1.range.location }
   }
 }
 

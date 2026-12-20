@@ -742,15 +742,17 @@ extension TranscriptListViewController {
     repaintTask = Task { [weak self] in
       // Long enough for in-row transitions (the rolling tool count) to finish.
       try? await Task.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: 0.4)))
-      guard !Task.isCancelled, let self else { return }
-      let motion = visit.promotionMotionUntil - AnimationTimeScale.shared.now()
-      if motion > 0 { try? await Task.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: motion))) }
-      // Nor mid-slide, while the reader's finger/inertia owns the list, or while rows arrive
-      // from the loading mark (a reload replaces their cells mid-arrival).
-      while (visit.revealGlide != nil || isUserScrolling || markHandoff != nil), !Task.isCancelled {
-        try? await Task.sleep(for: .milliseconds(50))
+      // Nor mid-promotion/morph, mid-slide, while the reader's finger/inertia
+      // owns the list, or while rows arrive from the loading mark (a reload
+      // replaces their cells mid-arrival). Re-checked each pass so a promotion
+      // that starts or extends while waiting still holds it.
+      while let self, !Task.isCancelled,
+            self.isPromoting || !self.activeMorphs.isEmpty || self.visit.revealGlide != nil
+              || self.isUserScrolling || self.markHandoff != nil {
+        let remaining = self.visit.promotionMotionUntil - AnimationTimeScale.shared.now()
+        try? await Task.sleep(for: .seconds(max(0.016, AnimationTimeScale.shared.wallSeconds(forVirtual: remaining))))
       }
-      guard !Task.isCancelled else { return }
+      guard let self, !Task.isCancelled else { return }
       // Nor under a reply selection (a reload remounts the leaves under its
       // handles): the rows stay pending until it lets go (`resumeIdleRepaint`).
       if replySelection.hasSelection {

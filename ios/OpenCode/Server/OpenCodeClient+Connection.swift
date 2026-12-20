@@ -134,10 +134,14 @@ nonisolated extension OpenCodeClient {
     guard let secure = server.candidateURLs.first(where: { URLComponents(string: $0)?.scheme?.lowercased() == "https" }) else {
       throw OpenCodeClientError(message: "Encrypted notification previews need an HTTPS server connection.")
     }
+    // Pin to the HTTPS candidate: `at(url:)` keeps the other addresses as
+    // alternates, and routing would race them (including plain HTTP).
+    var target = server.at(url: secure)
+    target.alternateURLs = []
     let response: Reply = try await request(
       path: "/api/rpc/mobile-notifications/pair", method: "POST",
       body: encodedBody(Body(input: .init(callbackURL: callbackURL, ref: ref, publicKey: publicKey))),
-      timeout: 3, idempotency: .idempotent, retry: .once, followsRedirects: false, server: server.at(url: secure)
+      timeout: 3, idempotency: .idempotent, retry: .once, followsRedirects: false, server: target
     )
     return response.output.publicKey
   }

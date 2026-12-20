@@ -228,7 +228,7 @@ struct GoalGlyph: View {
         scale: displayScale,
         buffer: orbBuffer
       )
-      .onChange(of: frame.resting) { _, resting in
+      .onChange(of: frame.resting, initial: true) { _, resting in
         if resting { rests += 1 }
       }
     }

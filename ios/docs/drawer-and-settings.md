@@ -232,8 +232,8 @@ OpenCode yet? and Or run this in a terminal with Paste); the saved-server list i
     returns it and `returnToApp` opens it through `openViewedSession`, so it becomes
     Last Viewed and its read is acknowledged. It replaces an empty draft on screen
     too, but never a draft with words in it, and it stays if it's already on screen.
-  - The ⋯ menu's **Open at Launch** (a checkmarked toggle under Mute;
-    `HomeFeature.Action.toggleOpenAtLaunch`) chooses its session, moving it from any
+  - The ⋯ menu's **Session ▸ Open at Launch** (a checkmarked toggle after Mute and
+    Mark as Unread; `HomeFeature.Action.toggleOpenAtLaunch`) chooses its session, moving it from any
     other; unchecking it returns to the choice it replaced (`unchecked`), as does
     choosing New Session or Last Session in Settings
     (`HomeSettingsFeature.Action.openAtLaunchChanged`). The footer reads “What the app
@@ -869,10 +869,13 @@ OpenCode yet? and Or run this in a terminal with Paste); the saved-server list i
   Pin, Mark as Read/Unread, Mute, Delete. The title's rename target grows downward over the location line to 44 pt
   or more as drawn: the sheet's grabber takes touches just above it.
 - The glass **…** button opens the same actions as a menu
-  (`SessionFeature.Action.sessionMenu`, `SessionActionPresentations`), with **Media**
-  (`sessionMediaTapped`) before Session Info, **Open at Launch** (a checkmarked toggle)
-  after Mute, plus **Report a
-  Problem** when Developer Mode is on (`ProblemReportSheet`, `TraceUploadsFeature`). Its
+  (`SessionFeature.Action.sessionMenu`, `SessionActionPresentations`), grouped so the
+  top level stays short: Compact, Fork, Export (Markdown or JSON) and Session Info;
+  **Session ▸** holds Pin/Unpin, Rename, Copy Session ID, Mark as Read/Unread, Mute/Unmute
+  and **Open at Launch** (a checkmarked toggle after Mute); **More Actions ▸** holds
+  **Media** (`sessionMediaTapped`), **Send Feedback**, **Report a Problem** when Developer
+  Mode is on (`ProblemReportSheet`, `TraceUploadsFeature`), and **Archive**; Delete
+  Session stays at the bottom. Its
   whole 44 pt square takes taps (`.contentShape(.rect)` on the `Menu`): the glass blooms
   across the square, and a circle-only target let corner taps press it and open nothing
   (`testHeaderControlsTakeTapsInsideTheEdgeContainer`). Context usage (the Session

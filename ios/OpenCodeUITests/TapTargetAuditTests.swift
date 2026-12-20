@@ -96,7 +96,7 @@ final class TapTargetAuditTests: SessionLabUITestCase {
     audit(app.buttons["composer-model"], "model (keyboard down)", .shows(app.descendants(matching: .any)["model-list"], undo: .tapTop))
     audit(app.buttons["session-title"], "title (draft)", .action("sessionInfoTapped"))
     // Last: a tap outside a menu only closes it.
-    audit(app.buttons["session-menu"], "… menu", .shows(app.buttons["Rename"], undo: .dismissMenu))
+    audit(app.buttons["session-menu"], "… menu", .shows(app.buttons["Session Info"], undo: .dismissMenu))
     report()
   }
 

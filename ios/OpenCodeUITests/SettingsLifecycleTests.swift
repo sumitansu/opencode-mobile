@@ -411,11 +411,17 @@ final class ReportProblemLabTests: SessionLabUITestCase {
     try await startSession(developerMode: false)
     tap(menu)
     XCTAssertTrue(app.buttons["Session Info"].waitForExistence(timeout: 5))
+    let more = app.buttons["More Actions"]
+    XCTAssertTrue(more.waitForExistence(timeout: 5), "More Actions submenu is in the menu")
+    tap(more)
     XCTAssertFalse(app.buttons["Report a Problem"].exists, "Report a Problem is hidden when Developer Mode is off")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)).tap()
 
     try await startSession(developerMode: true)
     tap(menu)
+    let moreDev = app.buttons["More Actions"]
+    XCTAssertTrue(moreDev.waitForExistence(timeout: 5), "More Actions submenu is in the menu")
+    tap(moreDev)
     let reportItem = app.buttons["Report a Problem"]
     XCTAssertTrue(reportItem.waitForExistence(timeout: 5), "Report a Problem is visible when Developer Mode is on")
     tap(reportItem)
@@ -440,9 +446,12 @@ final class ReportProblemLabTests: SessionLabUITestCase {
   /// without it too, for `scripts/lab-compare.sh`.
   func testASentReportReachesTheSession() async throws {
     try await startSession(developerMode: true, tuning: true)
-    let reportItem = app.buttons["Report a Problem"]
     try await waitUntilStill([menu], timeout: 2)
     tap(menu)
+    let submenu = app.buttons["More Actions"]
+    XCTAssertTrue(submenu.waitForExistence(timeout: 5), "More Actions is in the menu")
+    tap(submenu)
+    let reportItem = app.buttons["Report a Problem"]
     if !reportItem.waitForExistence(timeout: 3) {
       // On some simulators the menu's first tap after launch opens nothing;
       // it opens once the session sheet has been up.
@@ -453,6 +462,7 @@ final class ReportProblemLabTests: SessionLabUITestCase {
       app.swipeDown(velocity: .fast)
       try await waitUntil { !sessionSheet.exists }
       tap(menu)
+      tap(app.buttons["More Actions"])
     }
     XCTAssertTrue(reportItem.waitForExistence(timeout: 5))
     tap(reportItem)

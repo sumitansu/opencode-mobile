@@ -702,7 +702,10 @@ change must keep, and the tests that pin them.
   revised rows above it at once, pins `browsingWindowStartID` when earlier history
   expands so tail arrivals never evict paged rows, and retains the rendered window (or
   starts `JumpGlide` from the surviving window's top if the prefix is evicted) when
-  returning to the end.
+  returning to the end. When an anchored row keeps its content but takes a new stable
+  identity (a tool group merging or being renamed), the anchor follows its item IDs
+  (`PositionAnchor.followContent`) instead of treating the old ID as evicted and
+  resetting to the top.
 - The window of loaded rows (`State.windowStart`) never starts partway through an
   entry: it moves back to the first row of a tool group or a send's rows
   (`TranscriptEntry.entryStart`). Once drawn, `retainRenderedWindowStart` keeps the

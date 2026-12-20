@@ -343,6 +343,44 @@ import Testing
     #expect(plan.entryStableIDs["user-msg_second"] == "msg_second")
   }
 
+  /// A tool group that gathers another row's notice and takes its name
+  /// changes its row identity; a reader anchored on the notice's row follows
+  /// the merged row instead of losing the anchor and resetting to the top.
+  @Test @MainActor func browsingAnchorFollowsAToolGroupWhoseIdentityChanges() throws {
+    let read = tool("msg_1-tool-read")
+    let notice = OpenCodeTranscriptItem.notice(id: "notice", text: "Shell finished · build")
+    let text = OpenCodeTranscriptItem.assistantMarkdown(id: "text", blocks: OpenCodeMarkdownBlock.blocks(from: "Done."))
+    let previous = TranscriptEntry.build(from: [read, text, notice], isRunning: true)
+    let settled = TranscriptEntry.build(from: [notice, read, text])
+    let stable = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, "stable-\($0.id)") })
+    let plan = TranscriptRowIdentityPlan.make(
+      previousEntries: previous,
+      previousQueued: [],
+      previousEntryStableIDs: stable,
+      previousQueuedStableIDs: [:],
+      entries: settled,
+      queued: []
+    )
+    let oldNotice = try #require(previous.last)
+    var anchor = TranscriptListViewController.PositionAnchor(
+      layoutReady: true,
+      followedBottom: false,
+      stableID: stable[oldNotice.id],
+      minY: 420,
+      fallbacks: [],
+      tailCandidates: [],
+      itemIDs: oldNotice.itemIDs
+    )
+    let rows = Dictionary(uniqueKeysWithValues: settled.map { entry in
+      (plan.entryStableIDs[entry.id]!, TranscriptListViewController.MessageRow.entry(entry))
+    })
+    let items = settled.map { TranscriptListViewController.ItemID.message(plan.entryStableIDs[$0.id]!) }
+    anchor.followContent(into: items, rows: rows)
+    let mergedID = try #require(plan.entryStableIDs[settled[0].id])
+    #expect(mergedID != stable[oldNotice.id], "The notice row's old identity is gone")
+    #expect(anchor.stableID == mergedID, "The anchor follows the merged row's new identity")
+  }
+
   private func tool(_ id: String, name: String = "read") -> OpenCodeTranscriptItem {
     .tool(id: id, call: .test(callID: "call-\(id)", name: name))
   }

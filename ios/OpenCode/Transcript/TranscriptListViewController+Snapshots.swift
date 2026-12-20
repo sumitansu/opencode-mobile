@@ -81,7 +81,7 @@ extension TranscriptListViewController {
     }
     let oldOrder = dataSource.snapshot().itemIdentifiers
     let oldItems = Set(oldOrder)
-    let anchor = capturePositionAnchor()
+    var anchor = capturePositionAnchor()
     let identityPlan = TranscriptRowIdentityPlan.make(
       previousEntries: previousEntries,
       previousQueued: previousConfiguration?.queuedInputs ?? [],
@@ -95,6 +95,9 @@ extension TranscriptListViewController {
     let built = buildSnapshotItems(from: configuration, supersededQueuedIDs: identityPlan.supersededQueuedIDs)
     let queuedItems = built.queuedItems
     let items = holdingDivider(in: built.items, oldOrder: oldOrder, configuration: configuration, isInitial: isInitial)
+    // A tool group that merged or was renamed keeps the reader on its row
+    // instead of treating the old stable ID as an evicted top row.
+    anchor.followContent(into: items, rows: visit.messageRowsByStableID)
 
     var snapshot = NSDiffableDataSourceSnapshot<Section, ItemID>()
     snapshot.appendSections([.transcript])

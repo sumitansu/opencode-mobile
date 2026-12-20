@@ -775,7 +775,7 @@ final class GauntletTests: GauntletUITestCase {
     let menu = app.buttons["session-menu"]
     XCTAssertTrue(menu.waitForExistence(timeout: 5))
     try await waitUntilStill([menu], timeout: 2)
-    tap(menu)
+    try await revealHeaderMenuItem("Unpin")
     let unpin = app.buttons["Unpin"]
     XCTAssertTrue(unpin.waitForExistence(timeout: 3))
     for _ in 0..<3 where unpin.exists {

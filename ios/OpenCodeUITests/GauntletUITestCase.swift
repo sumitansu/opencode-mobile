@@ -35,6 +35,26 @@ class GauntletUITestCase: FixtureUITestCase {
     try await fixture(path: "/lab/act", body: parameters.merging(["action": action]) { $1 })
   }
 
+  /// Opens the session header's ⋯ menu and enters the submenu holding `item`
+  /// (Session or More Actions) when it lives there.
+  func revealHeaderMenuItem(_ item: String) async throws {
+    tap(app.buttons["session-menu"])
+    let sessionItems: Set<String> = [
+      "Pin", "Unpin", "Rename", "Copy Session ID", "Mark as Read", "Mark as Unread", "Mute", "Unmute", "Open at Launch",
+    ]
+    let moreItems: Set<String> = ["Media", "Send Feedback", "Report a Problem", "Archive"]
+    if sessionItems.contains(item) {
+      let submenu = app.buttons["Session"]
+      XCTAssertTrue(submenu.waitForExistence(timeout: 3))
+      tap(submenu)
+    } else if moreItems.contains(item) {
+      let submenu = app.buttons["More Actions"]
+      XCTAssertTrue(submenu.waitForExistence(timeout: 3))
+      tap(submenu)
+    }
+    XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 3))
+  }
+
   /// One saved server, named as a phone would show it: the drawer's title.
   func connectDrawer() async throws {
     var environment = launchEnvironment

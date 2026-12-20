@@ -257,6 +257,10 @@ final class MotionAuditTests: SessionLabUITestCase {
     try await waitUntilStill([menu])
     menu.tapDrawn()
     let button = app.buttons[item]
+    if !button.waitForExistence(timeout: 2) {
+      let submenu = app.buttons["Session"]
+      if submenu.waitForExistence(timeout: 2) { submenu.tap() }
+    }
     XCTAssertTrue(button.waitForExistence(timeout: 5), "\(item) is in the header menu")
     try await Task.sleep(for: .milliseconds(500))
     button.tap()

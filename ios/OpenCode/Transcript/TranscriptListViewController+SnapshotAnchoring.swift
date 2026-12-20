@@ -10,6 +10,30 @@ extension TranscriptListViewController {
     var minY: CGFloat?
     var fallbacks: [(stableID: String, minY: CGFloat)] = []
     var tailCandidates: [(stableID: String, minY: CGFloat)] = []
+    /// The entry's item IDs when captured: lets a row that kept its content
+    /// but changed stable identity (a tool group merging or renaming) be
+    /// found again instead of losing the reading anchor.
+    var itemIDs: [String] = []
+
+    /// Follows a row whose stable ID changed rather than being evicted: the
+    /// same entry, now under another identity, keeps the reading position.
+    mutating func followContent(into items: [ItemID], rows: [String: MessageRow]) {
+      guard let current = stableID, !itemIDs.isEmpty else { return }
+      func contains(_ row: MessageRow) -> Bool {
+        switch row {
+        case let .entry(entry, _, _):
+          return entry.itemIDs.contains(where: itemIDs.contains)
+        case let .queued(input, _):
+          return itemIDs.contains(input.id)
+        }
+      }
+      if let row = rows[current], contains(row) { return }
+      for item in items {
+        guard case let .message(id) = item, let row = rows[id], contains(row) else { continue }
+        stableID = id
+        return
+      }
+    }
 
     func resolved(
       preferringTail: Bool = false,
@@ -76,13 +100,20 @@ extension TranscriptListViewController {
         return (stableID, frame.minY)
       }
       : []
+    let anchorItemIDs: [String] = if let firstID,
+       case let .entry(entry, _, _)? = visit.messageRowsByStableID[firstID] {
+      entry.itemIDs
+    } else {
+      []
+    }
     return PositionAnchor(
       layoutReady: true,
       followedBottom: followedBottom,
       stableID: firstID,
       minY: firstMinY,
       fallbacks: fallbacks,
-      tailCandidates: tailCandidates
+      tailCandidates: tailCandidates,
+      itemIDs: anchorItemIDs
     )
   }
 

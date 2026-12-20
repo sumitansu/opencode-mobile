@@ -369,63 +369,69 @@ extension SessionView {
   private var sessionMenuItems: some View {
     let title = store.session?.title ?? "Session"
     Section {
-      if let isPinned = listContext.isPinned {
-        Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") {
-          store.send(.sessionMenu(.pinTapped))
-        }
-      }
-      Button("Rename", systemImage: "pencil") {
-        store.send(.sessionMenu(.renameTapped(currentTitle: title)))
-      }
-      Button("Copy Session ID", systemImage: "square.on.square") {
-        store.send(.sessionMenu(.copySessionIDTapped))
-      }
-      if listContext.isPinned != nil {
-        Button(
-          listContext.isUnread ? "Mark as Read" : "Mark as Unread",
-          systemImage: listContext.isUnread ? "envelope.open" : "envelope.badge"
-        ) {
-          store.send(.sessionMenu(.readTapped))
-        }
-        Button(listContext.isMuted ? "Unmute" : "Mute", systemImage: listContext.isMuted ? "bell" : "bell.slash") {
-          store.send(.sessionMenu(.muteTapped))
-        }
-        Toggle("Open at Launch", systemImage: "arrow.up.forward.app", isOn: Binding(
-          get: { listContext.isOpenAtLaunch },
-          set: { _ in store.send(.sessionMenu(.openAtLaunchTapped)) }
-        ))
-        .accessibilityIdentifier("session-menu-open-at-launch")
-      }
-    }
-    Section {
       Button("Compact", systemImage: "rectangle.compress.vertical") { store.send(.sessionMenu(.compactTapped)) }
       Button("Fork", systemImage: "arrow.triangle.branch") { store.send(.sessionMenu(.forkTapped)) }
       Menu("Export", systemImage: "square.and.arrow.up") {
         Button("Markdown") { store.send(.sessionMenu(.exportTapped(.markdown, title: title))) }
         Button("JSON") { store.send(.sessionMenu(.exportTapped(.json, title: title))) }
       }
-      Button("Media", systemImage: "photo.on.rectangle") { store.send(.sessionMediaTapped) }
-        .accessibilityIdentifier("session-menu-media")
       Button("Session Info", systemImage: "info.circle") { showSessionInfo() }
-      if FeedbackConfiguration.isAvailable {
-        Button("Send Feedback", systemImage: "text.bubble") { store.send(.sendFeedbackTapped) }
-          .accessibilityIdentifier("session-menu-feedback")
-      }
-#if !APP_STORE
-      if developerMode {
-        Button("Report a Problem", systemImage: "exclamationmark.bubble") {
-          store.send(.reportProblemTapped)
+    }
+    Section {
+      Menu("Session", systemImage: "slider.horizontal.3") {
+        if let isPinned = listContext.isPinned {
+          Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") {
+            store.send(.sessionMenu(.pinTapped))
+          }
         }
-        .accessibilityIdentifier("session-menu-report-problem")
+        Button("Rename", systemImage: "pencil") {
+          store.send(.sessionMenu(.renameTapped(currentTitle: title)))
+        }
+        Button("Copy Session ID", systemImage: "square.on.square") {
+          store.send(.sessionMenu(.copySessionIDTapped))
+        }
+        if listContext.isPinned != nil {
+          Button(
+            listContext.isUnread ? "Mark as Read" : "Mark as Unread",
+            systemImage: listContext.isUnread ? "envelope.open" : "envelope.badge"
+          ) {
+            store.send(.sessionMenu(.readTapped))
+          }
+          Button(listContext.isMuted ? "Unmute" : "Mute", systemImage: listContext.isMuted ? "bell" : "bell.slash") {
+            store.send(.sessionMenu(.muteTapped))
+          }
+          Toggle("Open at Launch", systemImage: "arrow.up.forward.app", isOn: Binding(
+            get: { listContext.isOpenAtLaunch },
+            set: { _ in store.send(.sessionMenu(.openAtLaunchTapped)) }
+          ))
+          .accessibilityIdentifier("session-menu-open-at-launch")
+        }
       }
+      Menu("More Actions", systemImage: "ellipsis.circle") {
+        Button("Media", systemImage: "photo.on.rectangle") { store.send(.sessionMediaTapped) }
+          .accessibilityIdentifier("session-menu-media")
+        if FeedbackConfiguration.isAvailable {
+          Button("Send Feedback", systemImage: "text.bubble") { store.send(.sendFeedbackTapped) }
+            .accessibilityIdentifier("session-menu-feedback")
+        }
+#if !APP_STORE
+        if developerMode {
+          Button("Report a Problem", systemImage: "exclamationmark.bubble") {
+            store.send(.reportProblemTapped)
+          }
+          .accessibilityIdentifier("session-menu-report-problem")
+        }
 #endif
+        if listContext.isPinned != nil {
+          Button("Archive", systemImage: "archivebox") {
+            store.send(.sessionMenu(.archiveTapped))
+          }
+          .accessibilityIdentifier("session-menu-archive")
+        }
+      }
     }
     if listContext.isPinned != nil {
       Section {
-        Button("Archive", systemImage: "archivebox") {
-          store.send(.sessionMenu(.archiveTapped))
-        }
-        .accessibilityIdentifier("session-menu-archive")
         Button("Delete Session", systemImage: "trash", role: .destructive) {
           store.send(.sessionMenu(.deleteTapped))
         }

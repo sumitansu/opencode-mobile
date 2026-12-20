@@ -336,6 +336,9 @@ final class TitleLoadingCompareTests: SessionLabUITestCase {
     let menu = app.buttons["session-menu"]
     XCTAssertTrue(menu.waitForExistence(timeout: 5))
     menu.tapDrawn()
+    let sessionSubmenu = app.buttons["Session"]
+    XCTAssertTrue(sessionSubmenu.waitForExistence(timeout: 5))
+    sessionSubmenu.tap()
     let rename = app.buttons["Rename"]
     XCTAssertTrue(rename.waitForExistence(timeout: 5))
     try await Task.sleep(for: .milliseconds(600))
@@ -367,6 +370,9 @@ final class TitleLoadingCompareTests: SessionLabUITestCase {
     let menu = app.buttons["session-menu"]
     XCTAssertTrue(menu.waitForExistence(timeout: 5))
     menu.tapDrawn()
+    let sessionSubmenu = app.buttons["Session"]
+    XCTAssertTrue(sessionSubmenu.waitForExistence(timeout: 5))
+    sessionSubmenu.tap()
     let rename = app.buttons["Rename"]
     XCTAssertTrue(rename.waitForExistence(timeout: 5))
     try await Task.sleep(for: .milliseconds(600))

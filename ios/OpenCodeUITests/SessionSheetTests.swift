@@ -16,9 +16,18 @@ final class SessionSheetTests: SessionLabUITestCase {
     return environment
   }
 
+  private static let sessionSubmenuItems: Set<String> = [
+    "Pin", "Unpin", "Rename", "Copy Session ID", "Mark as Read", "Mark as Unread", "Mute", "Unmute", "Open at Launch",
+  ]
+
   private func openMenuItem(_ name: String) {
     tap(menu)
     let item = app.buttons[name]
+    if Self.sessionSubmenuItems.contains(name) {
+      let submenu = app.buttons["Session"]
+      XCTAssertTrue(submenu.waitForExistence(timeout: 5), "Session submenu is in the menu")
+      tap(submenu)
+    }
     XCTAssertTrue(item.waitForExistence(timeout: 5), "\(name) is in the menu")
     tap(item)
   }
@@ -580,11 +589,17 @@ final class SessionSheetTests: SessionLabUITestCase {
     for appearance in ["light", "dark"] {
       try await startLab("complete", appearance: appearance) { try await setContext(64) }
       tap(menu)
-      for item in ["Pin", "Rename", "Copy Session ID", "Mark as Unread", "Compact", "Fork", "Export", "Session Info", "Delete Session"] {
+      for item in ["Compact", "Fork", "Export", "Session Info", "Delete Session"] {
         XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), "\(item) is in the menu")
       }
       try await Task.sleep(for: .milliseconds(600))
       capture("header-menu-\(appearance)")
+      let sessionSubmenu = app.buttons["Session"]
+      XCTAssertTrue(sessionSubmenu.waitForExistence(timeout: 5), "Session submenu is in the menu")
+      tap(sessionSubmenu)
+      for item in ["Pin", "Rename", "Copy Session ID", "Mark as Unread"] {
+        XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), "\(item) is in the Session submenu")
+      }
       tap(app.buttons["Rename"])
       let field = app.textFields["Title"]
       XCTAssertTrue(field.waitForExistence(timeout: 5), "Rename prompts from the header")

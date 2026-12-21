@@ -14,6 +14,7 @@ nonisolated enum AppTheme: String, Codable, CaseIterable, Equatable, Hashable, I
   case dracula
   case rosepine
   case github
+  case oledDark = "oled-dark"
 
   var id: String { rawValue }
 
@@ -26,6 +27,7 @@ nonisolated enum AppTheme: String, Codable, CaseIterable, Equatable, Hashable, I
     case .dracula: "Dracula"
     case .rosepine: "Rosé Pine"
     case .github: "GitHub"
+    case .oledDark: "OLED Dark"
     }
   }
 }

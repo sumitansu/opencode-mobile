@@ -514,15 +514,16 @@ struct SessionHeaderStyleTests {
     #expect(!ComposerSurface<EmptyView>.usesInteractiveGlass(isExpanded: false, controlsTakeTouches: true), "Open for typing, its controls take presses")
 
     // A downward swipe >= 18 pt (or a quick downward flick) that is predominantly vertical dismisses the focused composer.
-    #expect(ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 22), isFocused: true))
-    #expect(ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 10, height: 28), isFocused: true))
-    #expect(ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 12), predictedEndTranslation: CGSize(width: 0, height: 80), isFocused: true))
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 14), isFocused: true), "Too short")
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: -30), isFocused: true), "Upward drag")
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 25, height: 26), isFocused: true), "Too horizontal")
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 30), isFocused: false), "Keyboard already down")
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 30), isFocused: true, isHoldingMic: true), "Mic hold owns the touch")
-    #expect(!ComposerSwipeDown.shouldDismissKeyboard(translation: CGSize(width: 0, height: 30), isFocused: true, isScrollingUp: true), "Multi-line scroll owns the drag")
+    #expect(ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: 22), isFocused: true))
+    #expect(ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 10, height: 28), isFocused: true))
+    #expect(ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: 12), predictedEndTranslation: CGSize(width: 0, height: 80), isFocused: true))
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: 14), isFocused: true), "Too short")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: -30), isFocused: true), "Upward drag")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 25, height: 26), isFocused: true), "Too horizontal")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: false, translation: CGSize(width: 0, height: 30), isFocused: false), "Keyboard already down")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: false, translation: CGSize(width: 0, height: 30), isFocused: true), "Gesture started unfocused")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: 30), isFocused: true, isHoldingMic: true), "Mic hold owns the touch")
+    #expect(!ComposerSwipeDown.shouldDismissKeyboard(isFocusedBeforeGesture: true, translation: CGSize(width: 0, height: 30), isFocused: true, isScrollingUp: true), "Multi-line scroll owns the drag")
 
     // An upward swipe >= 18 pt (or a quick upward flick) on the unfocused composer focuses it.
     #expect(ComposerSwipeDown.shouldFocusKeyboard(translation: CGSize(width: 0, height: -22), isFocused: false))

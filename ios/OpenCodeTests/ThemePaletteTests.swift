@@ -9,7 +9,7 @@ import UIKit
 struct ThemePaletteTests {
   @Test func allCuratedThemesResolveLightAndDarkPalettes() {
     #expect(AppTheme.allCases.map(\.rawValue) == [
-      "system", "oc-2", "tokyonight", "catppuccin", "dracula", "rosepine", "github",
+      "system", "oc-2", "tokyonight", "catppuccin", "dracula", "rosepine", "github", "oled-dark",
     ])
 
     for theme in AppTheme.allCases {

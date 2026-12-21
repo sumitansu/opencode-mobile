@@ -698,6 +698,7 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
       let predictedSize = CGSize(width: translation.x + velocity.x * 0.15, height: translation.y + velocity.y * 0.15)
       if swipeBeganFocused {
         guard ComposerSwipeDown.shouldDismissKeyboard(
+          isFocusedBeforeGesture: swipeBeganFocused,
           translation: translationSize,
           predictedEndTranslation: predictedSize,
           isFocused: isFirstResponder || isSuppressingFocusAfterSwipe,
@@ -724,6 +725,7 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
       let predictedSize = CGSize(width: translation.x + velocity.x * 0.15, height: translation.y + velocity.y * 0.15)
       if swipeBeganFocused {
         if isSuppressingFocusAfterSwipe || ComposerSwipeDown.shouldDismissKeyboard(
+          isFocusedBeforeGesture: swipeBeganFocused,
           translation: translationSize,
           predictedEndTranslation: predictedSize,
           isFocused: isFirstResponder,

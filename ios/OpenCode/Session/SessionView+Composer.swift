@@ -435,6 +435,7 @@ extension SessionView {
     )
     if beganFocused {
       let dismisses = ComposerSwipeDown.shouldDismissKeyboard(
+        isFocusedBeforeGesture: beganFocused,
         translation: value.translation,
         predictedEndTranslation: usesPredictedEnd ? value.predictedEndTranslation : .zero,
         isFocused: messageFieldFocused,

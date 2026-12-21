@@ -552,26 +552,21 @@ extension SessionView {
   func focusComposer() {
     // Under the Living Orb's card or a client-tool card the field is hidden.
     guard !floatingCallCovers, !holdsClientToolCard else { return }
-    if !messageFieldFocused {
-      withAnimation(composerFocusAnimation) {
-        messageFieldFocused = true
-      }
-    }
+    // Defer setting messageFieldFocused until after first responder transitions to avoid race with swipe dismissal
     Task { @MainActor in
       let textView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
       if let textView, textView.window != nil, textView.isReachable(ignoringFade: false), !textView.isFirstResponder {
         _ = textView.becomeFirstResponder()
-        return
       }
       await Task.yield()
       let retryView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
       if let retryView, retryView.window != nil, retryView.isReachable(ignoringFade: false), !retryView.isFirstResponder {
         _ = retryView.becomeFirstResponder()
       }
-      if !messageFieldFocused {
-        withAnimation(composerFocusAnimation) {
-          messageFieldFocused = true
-        }
+      // Animate the visual expansion of the composer after focus is established,
+      // all within the same Task on MainActor to prevent races with swipe dismissal
+      withAnimation(composerFocusAnimation) {
+        messageFieldFocused = true
       }
     }
   }

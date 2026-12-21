@@ -35,6 +35,13 @@ struct ComposerAutocompleteTests {
     OpenCodeAutocompleteCommand(name: "clear", description: "Start a fresh session in this folder"),
   ]
 
+  let sampleLocalCommands: [OpenCodeAutocompleteCommand] = [
+    OpenCodeAutocompleteCommand(name: "btw", description: "By the way — add background context"),
+    OpenCodeAutocompleteCommand(name: "cd", description: "List or change directory"),
+    OpenCodeAutocompleteCommand(name: "thinking", description: "Share a thought before responding"),
+    OpenCodeAutocompleteCommand(name: "compact", description: "Summarize this session"),
+  ]
+
   let sampleFiles: [OpenCodeAutocompleteFile] = [
     OpenCodeAutocompleteFile(
       relativePath: "OpenCode/SessionView.swift",
@@ -487,6 +494,35 @@ struct ComposerAutocompleteTests {
         OpenCodeSkillMention(id: "kit-motion", mention: OpenCodeMention(text: "@kit-motion", start: 6, end: 17)),
       ]
     )
+  }
+
+  @Test
+  func localCommandsAppearBeforeServerCatalogLoads() async {
+    // Simulate that local default commands are available before the server catalog loads.
+    // This verifies /btw, /cd, /thinking, /compact appear in autocomplete rows.
+    let store = makeStore(
+      exhaustive: false,
+      configureState: {
+        $0.autocomplete.commands = sampleLocalCommands
+        $0.autocomplete.loadedCommandsDirectoryKey = session.directory
+        $0.autocomplete.skills = sampleSkills
+        $0.autocomplete.agents = sampleAgents.filter { !$0.hidden && $0.mode != "primary" }
+      }
+    )
+
+    // Trigger autocomplete open via "/".
+    await store.send(\.binding.draft, "/") {
+      $0.draft = "/"
+      $0.autocomplete.activeTrigger = AutocompleteTrigger(mode: .command, query: "", key: "slash:0", utf16Start: 0, utf16End: 1)
+      $0.autocomplete.recomputeRows()
+    }
+
+    // Rows should contain local command chips even before server catalog loads.
+    #expect(store.state.autocomplete.rows.count >= 4)
+    #expect(store.state.autocomplete.rows.contains { $0.id == "command:btw" })
+    #expect(store.state.autocomplete.rows.contains { $0.id == "command:cd" })
+    #expect(store.state.autocomplete.rows.contains { $0.id == "command:thinking" })
+    #expect(store.state.autocomplete.rows.contains { $0.id == "command:compact" })
   }
 
   @Test

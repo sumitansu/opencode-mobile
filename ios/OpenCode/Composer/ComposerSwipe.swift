@@ -9,13 +9,14 @@ nonisolated enum ComposerSwipeDown {
   static let verticalRatio: CGFloat = 1.3
 
   static func shouldDismissKeyboard(
+    isFocusedBeforeGesture: Bool,
     translation: CGSize,
     predictedEndTranslation: CGSize = .zero,
     isFocused: Bool,
     isHoldingMic: Bool = false,
     isScrollingUp: Bool = false
   ) -> Bool {
-    guard isFocused, !isHoldingMic, !isScrollingUp else { return false }
+    guard isFocusedBeforeGesture, isFocused, !isHoldingMic, !isScrollingUp else { return false }
     let dy = translation.height
     let dx = translation.width
     guard dy > 0, abs(dy) > abs(dx) * verticalRatio else { return false }

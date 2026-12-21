@@ -395,6 +395,7 @@ nonisolated enum ThemePalette {
     case .dracula: dracula
     case .rosepine: rosepine
     case .github: github
+    case .oledDark: oledDark
     }
   }
 

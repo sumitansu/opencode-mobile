@@ -294,7 +294,7 @@ final class SettingsAppearanceLabTests: SessionLabUITestCase {
     guard ProcessInfo.processInfo.environment["OPENCODE_CAPTURE_THEME_GALLERY"] == "1" else {
       throw XCTSkip("Set OPENCODE_CAPTURE_THEME_GALLERY=1 to capture all 14 light/dark theme stills")
     }
-    let themes = ["system", "oc-2", "tokyonight", "catppuccin", "dracula", "rosepine", "github"]
+    let themes = ["system", "oc-2", "tokyonight", "catppuccin", "dracula", "rosepine", "github", "oled-dark"]
     for appearance in ["dark", "light"] {
       for theme in themes {
         try await start(

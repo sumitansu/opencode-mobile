@@ -31,12 +31,16 @@ extension HomeFeature {
       }
 
     case let .sessionActivityAnswer(requestID, value):
+      if let child = state.subagentStack.last(where: {
+        $0.formRequests.contains(where: { $0.id == requestID })
+          && !$0.respondingRequestIDs.contains(requestID)
+          && !$0.completedRequestIDs.contains(requestID)
+      }) {
+        return .send(.subagentStack(.element(id: child.id, action: .liveActivityAnswer(requestID: requestID, value: value))))
+      }
       if let detail = state.sessionDetail,
          detail.formRequests.contains(where: { $0.id == requestID }) {
         return .send(.sessionDetail(.presented(.liveActivityAnswer(requestID: requestID, value: value))))
-      }
-      if let child = state.subagentStack.last(where: { $0.formRequests.contains(where: { $0.id == requestID }) }) {
-        return .send(.subagentStack(.element(id: child.id, action: .liveActivityAnswer(requestID: requestID, value: value))))
       }
       return .none
 

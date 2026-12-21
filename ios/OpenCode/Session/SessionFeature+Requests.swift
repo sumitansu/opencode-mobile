@@ -130,7 +130,8 @@ extension SessionFeature {
 
     case let .liveActivityAnswer(requestID, value):
       guard let form = state.formRequests.first(where: { $0.id == requestID }),
-            !state.respondingRequestIDs.contains(requestID) else { return .none }
+            !state.respondingRequestIDs.contains(requestID),
+            !state.completedRequestIDs.contains(requestID) else { return .none }
       let fields = form.activeFields(answers: state.formAnswers[requestID] ?? [:])
       guard fields.count == 1, let field = fields.first,
             field.type == .string || field.type == .boolean,

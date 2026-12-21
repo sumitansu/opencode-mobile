@@ -130,8 +130,11 @@ private struct OpenCodeFallbackGlassPressModifier: ViewModifier {
     if enabled {
       // Literals, not Motion: this file is shared with the Share extension.
       content
+        // motion-allow: ad-hoc-press -- fallback press scale for glass shared with the Share extension, which links no Motion helpers
         .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
         .opacity(isPressed && reduceMotion ? 0.72 : 1)
+        // motion-allow: bare-system-curve -- shared fallback press fade; the Share extension has no Motion tokens
+        // motion-allow: literal-timing -- the 0.10 s press fade is a fixed system-feel constant for the shared fallback
         .animation(.easeOut(duration: 0.10), value: isPressed)
         .simultaneousGesture(
           DragGesture(minimumDistance: 0)

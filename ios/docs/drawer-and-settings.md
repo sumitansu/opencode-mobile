@@ -892,7 +892,7 @@ OpenCode yet? and Or run this in a terminal with Paste); the saved-server list i
   uploads the app-wide diagnostics timeline, recent `AppLog` lines, and the previous run
   (when recent or after an unexpected foreground exit) tagged with the session ID and
   a hashed server key (`ShareConversation.serverKey(for:)`; never message text, tokens,
-  server addresses, usernames, or pairing codes) to `packages/voice-logs` under
+  server addresses, usernames, or pairing codes) to our log server under
   `RetryPolicy.send`. It then queues a short `[problem report …]` message (note, report ID,
   trace link) into the session's family root (else the most recent top-level session)
   with the full report attached as `report-<id>.md` through the composer's file upload,

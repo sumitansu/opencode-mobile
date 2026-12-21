@@ -78,10 +78,10 @@ existing primitives instead of duplicating them.
 - Materialize `OpenCode.xcodeproj` (gitignored) from `Project.swift` via `keel ensure` or
   `scripts/ensure-project.sh`; `scripts/test-tier.sh`, `mac-remote`, `mac-sim-lease`, and
   `ci_post_clone.sh` run it automatically (~2 ms when clean).
-- iOS 26.0 minimum for every target, set once in `Project.swift`. Never pass
-  `IPHONEOS_DEPLOYMENT_TARGET` to `xcodebuild` (it breaks swift-perception). No pre-26
-  fallbacks. Gate iOS 27 APIs through `Glass.swift` helpers or availability
-  checks; never raise targets or upgrade dependencies for a new API. Recheck official
+- iOS 17.0 minimum for every target, set once in `Project.swift`. Never pass
+  `IPHONEOS_DEPLOYMENT_TARGET` to `xcodebuild` (it breaks swift-perception). Gate iOS 18
+  and iOS 26 APIs and Liquid Glass through availability checks and `Glass.swift`
+  fallbacks; never raise targets or upgrade dependencies for a new API. Recheck official
   availability before adopting a newer SDK feature (docs/native-ui-guidance.md).
 - Iterate on SwiftUI and reducer bodies with HotReloadKit, gated behind `Env.flag("HOT_RELOAD")`
   in `Project.swift` (`HOT_RELOAD=true scripts/hotreload-local.sh`); the
@@ -260,13 +260,12 @@ docs/voice.md; `HapticsAuditTests` pins it.
   (docs/drawer-and-settings.md#whats-new).
   What's New top entries are user-facing features only; developer tooling entries are
   marked developer and shown only in Developer Mode.
-- **How `dev` ships:** pushing `dev` doesn't build. `.github/workflows/ios-release.yml` (repo root)
-  cuts a GitHub Release of `dev` at noon and 6 p.m. Central when `ios/` has new commits; its
-  `ios/v*` tag starts Xcode Cloud, which builds and sends it to TestFlight. Keep `dev`
-  shippable, and tell Kit which scheduled release his change rides.
-- **Never cut a release by hand** (Ryan and Kit, Nov 2026; agents cut eight in one day).
-  Every GitHub Release pings external testers. No `gh release create`, release scripts or
-  manual workflow runs. Only an urgent fix, and only with Kit's explicit OK for that release.
+- **How `dev` ships:** every push to `dev` or `main` runs `.github/workflows/build-ipa.yml`
+  (repo root), which builds an unsigned IPA and simulator `.app` zip and publishes them as
+  its own GitHub Release tagged `v<version>-<short>` (not a prerelease). Keep `dev`
+  shippable.
+- **Never cut a release by hand.** Releases are created by the push workflow; no release
+  scripts or manual workflow runs unless an urgent fix needs one with explicit OK.
 - Never archive and upload to TestFlight yourself (`asc publish`, `asc release`, `asc
   builds upload`, Organizer): it steals Xcode Cloud's build number and breaks every
   release after it.

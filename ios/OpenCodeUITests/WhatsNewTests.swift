@@ -200,7 +200,7 @@ final class WhatsNewTests: SessionLabUITestCase {
     tap(whatsNewButton)
     XCTAssertTrue(whatsNewBar.waitForExistence(timeout: 5))
     let math = entry("math-and-diagrams")
-    for _ in 0..<6 where !(math.exists && math.isHittable) { list.swipeUp() }
+    for _ in 0..<10 where !(math.exists && math.isHittable) { list.swipeUp() }
     tap(math)
     XCTAssertTrue(detail("math-and-diagrams").waitForExistence(timeout: 5))
     for _ in 0..<3 where !tryIt.isHittable { detail("math-and-diagrams").swipeUp() }

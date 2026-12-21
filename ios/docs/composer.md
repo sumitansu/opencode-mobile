@@ -1434,6 +1434,19 @@ extra attempts; the identity is observational only (network-resilience.md).
   silent and not retried. Voice steers do the same via
   `OpenCodeClient.moveToBackgroundBeforeSteer`.
 
+## Goal
+
+- When the open session has a goal, a status capsule joins the composer pill row
+  and morphs into `GoalPanel`: `GoalGlyph` shows active, paused or reached, and the
+  panel shows the objective, the last change's reason, and Pause/Resume (active or
+  paused) or Clear/Dismiss controls that send `/goal pause`, `/goal resume` or
+  `/goal clear` as steer commands (`SessionFeature+Goal.swift`, `GoalPanel.swift`).
+- The goal is read with the session's refresh jobs on open, reconnect, resume and
+  background moves, then kept by `rpc.opencode.goal.changed` events; it is never
+  polled. Reads attempt three times for a just-started server. A command in flight
+  disables the controls; a failure plays the error haptic and appends “Couldn’t
+  update the goal”.
+
 ## Hide Unused Models (experimental `hideModels`, OC-510)
 
 - **Settings › Models** (shown only with the experiment on, after Composer) lists the

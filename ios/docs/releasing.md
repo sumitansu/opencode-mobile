@@ -64,13 +64,10 @@ The short rules are in AGENTS.md. This is the detail.
   `monotonicSeconds` anchored to app launch, `C617.1`/`3B52.1` file timestamps; verified
   by `PrivacyManifestTests`). Developer Mode trace and call-log uploads are internal-only
   and intentionally not declared in `NSPrivacyCollectedDataTypes`.
-- The only release path is a GitHub Release. Its `ios/v*` tag starts the existing Xcode Cloud
-  workflow (`Default`, tag start condition `ios/v` prefix; pushes to `dev` don't build),
-  which archives with App Store Connect distribution and distributes to the `External`
-  group with tester notification. Never create a replacement workflow or duplicate
-  post-action.
-- `.github/workflows/ios-release.yml` (at the repo root) releases `dev` automatically at noon and
-  6 p.m. Central when `ios/` changed since the last release. That is how `dev` ships.
+- The release path in this fork is `.github/workflows/build-ipa.yml`: every push to `dev`
+  or `main` builds unsigned `OpenCode.ipa` and `OpenCode-Simulator.zip` and publishes them
+  as a GitHub Release tagged `v<version>-<short>`. The upstream `ios/v*` tag and Xcode
+  Cloud flow described below is not part of this fork.
 - Never cut a release by hand (Ryan and Kit, November 2026): every release pings external
   testers, and agents cut eight in one day. Only an urgent fix gets one, and only with Kit's explicit OK
   for that release, from a green `dev` commit:
@@ -180,7 +177,7 @@ version and submitting are Ryan's or Kit's call; agents don't without being aske
   Leave submissions in App Store Connect.
 - Triage status (`.beta-feedback/triage.json`) is local to the checkout; a fresh checkout
   may show addressed reports as new.
-- Diagnostics go to our log server (`packages/voice-logs`) only with **Developer Mode**
+- Diagnostics go to our log server only with **Developer Mode**
   on (`Settings › Developer`, off by default): finished voice call logs and
   explicit **Report a Problem** sends from the session menu (`TraceUploadsFeature`) under a
   random per-phone owner key, viewable at `/c/<owner>` for 30 days. Nothing uploads from

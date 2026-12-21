@@ -3,7 +3,7 @@ import Security
 import Sharing
 
 /// Developer Mode: finished voice calls and explicit problem reports
-/// (`TraceUploadsFeature`) go to the log server (`packages/voice-logs`) under
+/// (`TraceUploadsFeature`) go to the log server under
 /// this iPhone's random owner key. Anyone with `webURL` can view them; they
 /// expire after 30 days. Off by default; while it's on, diagnostics recording
 /// stays on too, so reports have a timeline.

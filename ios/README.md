@@ -20,7 +20,7 @@ Agent-facing specs for each area are indexed in [AGENTS.md](AGENTS.md).
 
 ## Build and test
 
-Use a leased **iPhone 17 Pro Max** simulator. The deployment target is iOS 26;
+Use a leased **iPhone 17 Pro Max** simulator. The deployment target is iOS 17;
 `Project.swift` is the source of truth, and `OpenCode.xcodeproj` is generated
 deterministically (and gitignored):
 
@@ -35,22 +35,16 @@ scripts/ensure-project.sh
 `Package.resolved` committed. HotReloadKit is opt-in through
 `scripts/hotreload-local.sh`; the normal project does not require its checkout.
 
-## Release through Xcode Cloud
+## Releases and builds
 
-Builds come only from Xcode Cloud. The [iOS release workflow](../.github/workflows/ios-release.yml)
-cuts a GitHub Release from `dev` at noon and 6 p.m. Central when `ios/` has
-changed since the last release. Its `ios/v*` tag starts Xcode Cloud, which
-archives, numbers and uploads the build and distributes it to external
-TestFlight. Pushing `dev` alone doesn't start a build.
-
-Never cut a release by hand (no `gh release create`, release scripts or manual
-workflow runs). Never archive or upload a build yourself or pick a build number:
-an outside upload takes Xcode Cloud's next number and fails its runs. A release is not
-proof of a successful build or available beta: verify the cloud result,
-processing, assignment to **External**, and Beta App Review status. Missing
-local App Store Connect access can block verification, not an authorized
-release. Version changes require an explicitly approved value. Team identity
-and verification rules are in [docs/releasing.md](docs/releasing.md#testflight).
+Every push to `dev` or `main` builds in GitHub Actions
+([build-ipa.yml](../.github/workflows/build-ipa.yml) on the `xcode-27` runner) and
+publishes an unsigned `OpenCode.ipa` plus `OpenCode-Simulator.zip` as its own
+non-prerelease GitHub Release tagged `v<version>-<short>`. You can also trigger a
+build manually from the Actions tab. Download `OpenCode.ipa` from the latest release
+and sideload it with AltStore, SideStore, or TrollStore; it is not signed for
+TestFlight or the App Store. `docs/releasing.md` describes the upstream
+TestFlight/App Store process; this fork's releases are the unsigned GitHub builds.
 
 `ci_scripts/ci_post_clone.sh` resolves packages with the selected cloud Xcode
 before its strict archive step. TCA provides toolchain-specific manifests, so a

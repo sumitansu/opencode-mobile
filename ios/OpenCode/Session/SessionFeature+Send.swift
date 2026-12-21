@@ -335,6 +335,16 @@ extension SessionFeature {
       state.sharedMessageID = nil
       let existingSessionID = state.session?.id
       let draftDirectory = state.draftProject?.directory
+      if cmd.name.lowercased() == ComposerLocalCommands.compactName {
+        // `/compact` uses the session's own compact endpoint, like the
+        // session menu, instead of posting a server command.
+        guard existingSessionID != nil else {
+          state.draftState = savedDraft
+          haptics.play(.error)
+          return .none
+        }
+        return .merge(stopDictating, .send(.sessionMenu(.compactTapped)))
+      }
       let clientSessionID: String? = if existingSessionID == nil {
         state.sharedSessionID ?? state.callSessionID ?? serverID.sessionID()
       } else {

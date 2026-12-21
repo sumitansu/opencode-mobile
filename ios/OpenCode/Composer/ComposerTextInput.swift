@@ -697,11 +697,12 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
       let translationSize = CGSize(width: translation.x, height: translation.y)
       let predictedSize = CGSize(width: translation.x + velocity.x * 0.15, height: translation.y + velocity.y * 0.15)
       if swipeBeganFocused {
+        guard !isSuppressingFocusAfterSwipe else { return }
         guard ComposerSwipeDown.shouldDismissKeyboard(
           isFocusedBeforeGesture: swipeBeganFocused,
           translation: translationSize,
           predictedEndTranslation: predictedSize,
-          isFocused: isFirstResponder || isSuppressingFocusAfterSwipe,
+          isFocused: isFirstResponder,
           isHoldingMic: yieldedToText,
           isScrollingUp: isScrollingUp
         ) else { return }
@@ -724,7 +725,7 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
       let translationSize = CGSize(width: translation.x, height: translation.y)
       let predictedSize = CGSize(width: translation.x + velocity.x * 0.15, height: translation.y + velocity.y * 0.15)
       if swipeBeganFocused {
-        if isSuppressingFocusAfterSwipe || ComposerSwipeDown.shouldDismissKeyboard(
+        if !isSuppressingFocusAfterSwipe, ComposerSwipeDown.shouldDismissKeyboard(
           isFocusedBeforeGesture: swipeBeganFocused,
           translation: translationSize,
           predictedEndTranslation: predictedSize,
@@ -734,6 +735,8 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
         ) {
           isSuppressingFocusAfterSwipe = true
           dismissKeyboard()
+        }
+        if isSuppressingFocusAfterSwipe {
           DispatchQueue.main.async { [weak self] in
             self?.isSuppressingFocusAfterSwipe = false
           }

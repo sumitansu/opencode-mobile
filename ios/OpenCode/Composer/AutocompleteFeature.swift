@@ -493,7 +493,8 @@ enum ComposerAutocompleteReducer {
     let existing = AutocompleteTrigger.resolvedChipRanges(in: draft, chips: state.autocomplete.chips)
     var existingByStart: [Int: (chip: ComposerAutocompleteChip, range: NSRange)] = [:]
     for entry in existing { existingByStart[entry.range.location] = entry }
-    let commands = state.autocomplete.commands
+    let localCatalog = ComposerLocalCommands.merged(state.autocomplete.commands)
+    let serverCatalogEmpty = state.autocomplete.commands.isEmpty
     let skills = state.autocomplete.skills
     let agents = state.autocomplete.agents
     let scanMentions = ns.length <= 8_192
@@ -532,7 +533,12 @@ enum ComposerAutocompleteReducer {
            let row = implicitRow(
              in: state.autocomplete,
              range: NSRange(location: 0, length: end),
-             fallback: { ComposerAutocompleteImplicit.command(query: query, commands: commands) }
+             fallback: {
+               ComposerAutocompleteImplicit.command(query: query, commands: localCatalog)
+                 ?? (serverCatalogEmpty
+                   ? .command(OpenCodeAutocompleteCommand(name: query, description: nil))
+                   : nil)
+             }
            ) {
           appendToken(row, from: 0, to: end)
           continue
@@ -584,7 +590,10 @@ enum ComposerAutocompleteReducer {
           NSIntersectionRange(trigger.nsRange, range).length > 0
     else { return fallback() }
     guard trigger.nsRange == range else { return nil }
-    return ComposerAutocompleteImplicit.row(for: trigger, in: autocomplete)
+    if let row = ComposerAutocompleteImplicit.row(for: trigger, in: autocomplete) {
+      return row
+    }
+    return fallback()
   }
 
   /// Closes the popover and calls off the lookups it started.

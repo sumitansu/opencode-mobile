@@ -276,31 +276,28 @@ struct ComposerImplicitAutocompleteTests {
   }
 
   @Test
-  func sendingTypedLocalCommandCompactOptional() async {
-    let idleGate = AsyncStream<Void>.makeStream()
-    let captured = Mutex<(name: String, text: String)?>(nil)
+  func sendingTypedLocalCommandCompactUsesCompactSession() async {
+    let compacted = Mutex<String?>(nil)
     let store = makeStore(
       exhaustive: false,
       configureState: {
         $0.draft = "/compact"
       },
       configureDependencies: {
-        $0.openCodeClient.sendCommand = { _, _, name, text, _, _ in
-          captured.withLock { $0 = (name: name, text: text) }
+        $0.openCodeClient.compactSession = { _, sessionID in
+          compacted.withLock { $0 = sessionID }
         }
-        $0.openCodeClient.waitForIdle = { _, _ in
-          for await _ in idleGate.stream { break }
-        }
+        $0.openCodeClient.pendingInputs = { _, _ in [] }
       }
     )
 
     await store.send(.sendTapped)
-    await store.receive(\.autocomplete.commandFinished)
+    await store.receive(\.sessionSheet.compactFinished)
+    await store.receive(\.sessionSheet.delegate.compacted)
     await store.skipInFlightEffects()
 
-    let sent = captured.withLock { $0 }
-    #expect(sent?.name == "compact")
-    #expect(sent?.text == nil || sent?.text == "")
+    #expect(compacted.withLock { $0 } == session.id)
+    #expect(store.state.draft.isEmpty)
   }
 
   @Test

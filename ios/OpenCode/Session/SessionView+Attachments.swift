@@ -552,21 +552,32 @@ extension SessionView {
   func focusComposer() {
     // Under the Living Orb's card or a client-tool card the field is hidden.
     guard !floatingCallCovers, !holdsClientToolCard else { return }
-    // Defer setting messageFieldFocused until after first responder transitions to avoid race with swipe dismissal
-    Task { @MainActor in
+    composerFocusTask?.cancel()
+    composerFocusTask = Task { @MainActor in
+      guard !Task.isCancelled, !floatingCallCovers, !holdsClientToolCard else { return }
       let textView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
       if let textView, textView.window != nil, textView.isReachable(ignoringFade: false), !textView.isFirstResponder {
         _ = textView.becomeFirstResponder()
       }
-      await Task.yield()
-      let retryView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
-      if let retryView, retryView.window != nil, retryView.isReachable(ignoringFade: false), !retryView.isFirstResponder {
-        _ = retryView.becomeFirstResponder()
-      }
-      // Animate the visual expansion of the composer after focus is established,
-      // all within the same Task on MainActor to prevent races with swipe dismissal
-      withAnimation(composerFocusAnimation) {
-        messageFieldFocused = true
+      if !messageFieldFocused {
+        if let textView, textView.isFirstResponder {
+          withAnimation(composerFocusAnimation) { messageFieldFocused = true }
+        } else {
+          await Task.yield()
+          guard !Task.isCancelled, !floatingCallCovers, !holdsClientToolCard else { return }
+          let retryView = scrollEdgeBridge.sendTransition.input as? ImagePasteTextView
+          if let retryView {
+            if retryView.window != nil, retryView.isReachable(ignoringFade: false), !retryView.isFirstResponder {
+              _ = retryView.becomeFirstResponder()
+            }
+            if retryView.isFirstResponder, !messageFieldFocused {
+              withAnimation(composerFocusAnimation) { messageFieldFocused = true }
+            }
+          } else if !Task.isCancelled, !floatingCallCovers, !holdsClientToolCard {
+            // The field isn't mounted yet; its binding focuses it on mount.
+            withAnimation(composerFocusAnimation) { messageFieldFocused = true }
+          }
+        }
       }
     }
   }
@@ -600,6 +611,10 @@ extension SessionView {
       focusComposer()
     }
     .onChange(of: messageFieldFocused) { _, focused in
+      if !focused {
+        composerFocusTask?.cancel()
+        composerFocusTask = nil
+      }
       // Typing comes before most holds on +: the recent strip's photos are
       // warm by then (first focus on this screen only).
       if focused { plusPhotos.primeOnIntent() }

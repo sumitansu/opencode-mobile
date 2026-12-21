@@ -35,13 +35,6 @@ struct ComposerAutocompleteTests {
     OpenCodeAutocompleteCommand(name: "clear", description: "Start a fresh session in this folder"),
   ]
 
-  let sampleLocalCommands: [OpenCodeAutocompleteCommand] = [
-    OpenCodeAutocompleteCommand(name: "btw", description: "By the way — add background context"),
-    OpenCodeAutocompleteCommand(name: "cd", description: "List or change directory"),
-    OpenCodeAutocompleteCommand(name: "thinking", description: "Share a thought before responding"),
-    OpenCodeAutocompleteCommand(name: "compact", description: "Summarize this session"),
-  ]
-
   let sampleFiles: [OpenCodeAutocompleteFile] = [
     OpenCodeAutocompleteFile(
       relativePath: "OpenCode/SessionView.swift",
@@ -498,12 +491,10 @@ struct ComposerAutocompleteTests {
 
   @Test
   func localCommandsAppearBeforeServerCatalogLoads() async {
-    // Simulate that local default commands are available before the server catalog loads.
-    // This verifies /btw, /cd, /thinking, /compact appear in autocomplete rows.
+    // With no server catalog loaded, the app's built-in commands still appear.
     let store = makeStore(
       exhaustive: false,
       configureState: {
-        $0.autocomplete.commands = sampleLocalCommands
         $0.autocomplete.loadedCommandsDirectoryKey = session.directory
         $0.autocomplete.skills = sampleSkills
         $0.autocomplete.agents = sampleAgents.filter { !$0.hidden && $0.mode != "primary" }

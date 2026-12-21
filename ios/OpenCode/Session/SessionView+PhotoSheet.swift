@@ -830,6 +830,8 @@ extension SessionView {
 
   /// Ends typing in the composer (or the answer it's become).
   func endTextFocus() {
+    composerFocusTask?.cancel()
+    composerFocusTask = nil
     withAnimation(composerFocusAnimation) {
       messageFieldFocused = false
     }
@@ -911,6 +913,8 @@ extension SessionView {
   }
 
   func dismissComposerKeyboard() {
+    composerFocusTask?.cancel()
+    composerFocusTask = nil
     photoFlights.clearRestingComposer()
     // With several windows (Multiple Windows), only the one in use.
     let scenes = ActiveScene.current.map { [$0] } ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

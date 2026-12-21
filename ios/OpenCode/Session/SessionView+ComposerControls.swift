@@ -210,6 +210,8 @@ extension SessionView {
   /// An agent's screen request or link came up: the keyboard and the
   /// composer's panels would stand over its card.
   func clearOverClientToolCard() {
+    composerFocusTask?.cancel()
+    composerFocusTask = nil
     messageFieldFocused = false
     // Closing the + menu mustn't bring the keyboard back.
     attachmentMenuRestoresFocus = false

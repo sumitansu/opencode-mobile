@@ -53,6 +53,30 @@ nonisolated struct OpenCodeAutocompleteCommand: Equatable, Hashable, Codable, Se
   var description: String?
 }
 
+/// Built-in commands the app offers even when a server's `/api/command`
+/// catalog doesn't list them.
+nonisolated enum ComposerLocalCommands {
+  static let compactName = "compact"
+
+  static let defaults: [OpenCodeAutocompleteCommand] = [
+    OpenCodeAutocompleteCommand(name: "btw", description: "By the way — add background context"),
+    OpenCodeAutocompleteCommand(name: "cd", description: "List or change directory"),
+    OpenCodeAutocompleteCommand(name: "thinking", description: "Share a thought before responding"),
+    OpenCodeAutocompleteCommand(name: compactName, description: "Summarize this session"),
+  ]
+
+  /// The server's catalog first, then any local command it didn't list.
+  static func merged(_ server: [OpenCodeAutocompleteCommand]) -> [OpenCodeAutocompleteCommand] {
+    var names = Set(server.map { $0.name.lowercased() })
+    var result = server
+    for command in defaults {
+      let key = command.name.lowercased()
+      if names.insert(key).inserted { result.append(command) }
+    }
+    return result
+  }
+}
+
 /// A file returned by `GET /api/fs/find`.
 nonisolated struct OpenCodeAutocompleteFile: Equatable, Hashable, Codable, Sendable, Identifiable {
   var id: String { relativePath }
@@ -625,7 +649,7 @@ nonisolated enum AutocompleteFuzzy {
     let pool: [AutocompleteItem]
     switch mode {
     case .command:
-      pool = commands.map(AutocompleteItem.command)
+      pool = ComposerLocalCommands.merged(commands).map(AutocompleteItem.command)
     case .mention:
       pool = skills.map(AutocompleteItem.skill)
         + agents.filter { !$0.hidden && $0.mode != "primary" }.map(AutocompleteItem.agent)
@@ -634,7 +658,16 @@ nonisolated enum AutocompleteFuzzy {
 
     let matched: [AutocompleteItem]
     if query.isEmpty {
-      matched = Array(pool.prefix(limit))
+      if mode == .command {
+        // Keep the built-in commands visible even when the server catalog
+        // already fills the popover: drop the tail of the server list instead.
+        let serverNames = Set(commands.map { $0.name.lowercased() })
+        let missingLocal = ComposerLocalCommands.defaults.filter { !serverNames.contains($0.name.lowercased()) }.count
+        let serverLimit = max(0, limit - missingLocal)
+        matched = Array(pool.prefix(min(commands.count, serverLimit))) + Array(pool.suffix(missingLocal).prefix(limit))
+      } else {
+        matched = Array(pool.prefix(limit))
+      }
     } else {
       let filtered = results(pool, query: query)
       if filtered.isEmpty {

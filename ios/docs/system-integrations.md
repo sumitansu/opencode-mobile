@@ -231,29 +231,52 @@ feature”). It names nothing compiled out of the App Store build or behind Expe
 - `sessionLiveActivity`, off by default; off, nothing is tracked and nothing changes.
 - An accepted send on the open screen (or the session a draft's send creates) starts
   following its root session's run (`HomeFeature.State.sessionActivity`,
-  `HomeFeature+SessionActivity.swift`); a later send replaces it. ActivityKit starts an
-  activity only in the foreground, so a run that settled before it showed gets none.
+  `HomeFeature+SessionActivity.swift`); a later send replaces it. Opening, restoring,
+  switching to, reconnecting or snapshot-refreshing the last-opened session adopts it
+  (`adoptSessionActivity`): a running/waiting root starts or switches the activity, and
+  opening an idle one ends it. ActivityKit starts an activity only in the foreground; at
+  launch, leftover activities from a previous process end before the followed one shows.
 - It shows the session title and Working with the agent's step (a tool's row title,
   Thinking, Replying; never message text) and a timer; Needs your input while the session
   has a pending request; then Done with the reply's opening prose line
   (`SessionLiveActivity.preview(in:)`, 80 characters, never logged; the widget marks it
   `.privacySensitive()`, so it's redacted while locked and on a hidden-content Lock Screen)
-  or Failed. A run stopped from the
-  app ends it at once. A settled activity ends with `.after` 4 minutes.
-  Tapping opens `opencode://session/<id>?server=<key>`, where a pending request docks.
-- While it works, a step change alone reaches ActivityKit at most every 1.5 s
-  (`SessionActivityStepThrottle`: the latest step when the interval ends, or at once when
-  the scene goes inactive, since the Lock Screen is next); a start, a
-  rename, Needs your input, Done, Failed or an end goes at once. ActivityKit budgets
-  updates, and each one wakes the widgets extension.
+  or Failed. A run stopped from the app ends it at once. A settled activity ends with
+  `.after` 4 minutes. Tapping opens `opencode://session/<id>?server=<key>`, where a
+  pending request docks.
+- Alongside the title it shows live icon counts in `ContentState`:
+  concurrent root runs, catch-up (blue), failed runs (red), questions waiting (yellow),
+  the followed turn's tools, running subagents, context percent (whole percent from
+  `contextFraction`) and the session's goal status (active, paused, complete). Counts
+  come from `sessionActivityMetrics`/`sessionActivityRun` (busy roots, statusSnapshot
+  catch-up, attention roots, transcript-cache failures) and the open screens' detail.
+- A pending question renders its prompt (`.privacySensitive()`) and, when it has a single
+  active field of type `.string`/`.boolean`, a non-empty option list of at most 4 and is
+  on its first page, one `Button(intent: AnswerSessionQuestionIntent(requestID:value:))`
+  per option. The intent is a `LiveActivityIntent` (runs in the app's process) and sends
+  `SessionActivityCommand.answer` on `SessionActivityCommandChannel`; Home's connection
+  task consumes it and routes `HomeFeature.Action.sessionActivityAnswer` to the screen
+  holding the form, where `SessionFeature.Action.liveActivityAnswer` sets the answer and
+  submits through the normal request path. Free text, multipage, multiselect, more than
+  4 choices, or no listener leaves the prompt without tap buttons so the activity opens
+  the app instead; `.send` (not `.perform`) keeps the activity alive when nothing is
+  listening. Widgets have no network or App Group and cannot answer on their own.
+- While it works, a step or live-counter change alone reaches ActivityKit at most every
+  1.5 s (`SessionActivityStepThrottle`: the latest content when the interval ends, or at
+  once when the scene goes inactive, since the Lock Screen is next); a start, a rename,
+  Needs your input, Done, Failed or an end goes at once. ActivityKit budgets updates,
+  and each one wakes the widgets extension.
 - Home keeps it current while the app runs (the derived `sessionActivityRun`, watched in
   `detailChain` and after `builtBody`'s fast stream path). On leaving, the stream's 30 s
   hold plus one background-task `/wait` (25 s, `waitToSettleSessionActivity`) can settle
   it. There is no push: a run still going after that shows its last state, then reads
-  “Last seen working” once stale (15 minutes after its last update), until the app runs again.
-- The widget is `OpenCodeWidgets/SessionRunLiveActivity.swift`; attributes in
-  `System/LiveActivity/SessionActivity.swift`; the owner is `LiveSessionActivity`.
-  `SessionLiveActivityTests` cover the mapping, Home, and leaving Home.
+  “Last seen working” once stale (15 minutes after its last update), until the app runs
+  again. Updates while the app is suspended or force-quit, push-to-start activities and
+  answers that wake a dead app are not possible client-side and need server APNs push.
+- The widget is `OpenCodeWidgets/SessionRunLiveActivity.swift`; attributes, question
+  payload and command in `System/LiveActivity/SessionActivity.swift`; the owner is
+  `LiveSessionActivity`. `SessionLiveActivityTests` and `RequestAnswerTests` cover the
+  mapping, counters, question answer path, Home, and leaving Home.
 
 ## Client tools and Share Screen with Agents (Experimental)
 

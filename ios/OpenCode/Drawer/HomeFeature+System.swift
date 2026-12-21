@@ -30,6 +30,16 @@ extension HomeFeature {
       case .toggleMute: return .send(.sessionDetail(.presented(.voice(.presented(.muteTapped)))))
       }
 
+    case let .sessionActivityAnswer(requestID, value):
+      if let detail = state.sessionDetail,
+         detail.formRequests.contains(where: { $0.id == requestID }) {
+        return .send(.sessionDetail(.presented(.liveActivityAnswer(requestID: requestID, value: value))))
+      }
+      if let child = state.subagentStack.last(where: { $0.formRequests.contains(where: { $0.id == requestID }) }) {
+        return .send(.subagentStack(.element(id: child.id, action: .liveActivityAnswer(requestID: requestID, value: value))))
+      }
+      return .none
+
     case let .dictationCommand(command):
       if let child = state.subagentStack.last(where: \.hasLiveDictation) {
         switch command {

@@ -128,6 +128,20 @@ extension SessionFeature {
       }
       return .merge([models, startPendingWork(&state, attempt: attempt), watchdog(&state)] + recovery)
 
+    case let .liveActivityAnswer(requestID, value):
+      guard let form = state.formRequests.first(where: { $0.id == requestID }),
+            !state.respondingRequestIDs.contains(requestID) else { return .none }
+      let fields = form.activeFields(answers: state.formAnswers[requestID] ?? [:])
+      guard fields.count == 1, let field = fields.first,
+            field.type == .string || field.type == .boolean,
+            RequestDockAnswer.options(for: field).contains(where: { $0.value == value }),
+            case .success = form.validatedAnswer([field.key: RequestDockAnswer.pickedValue(value, for: field, current: nil)])
+      else { return .none }
+      var answers = state.formAnswers
+      answers[requestID, default: [:]][field.key] = RequestDockAnswer.pickedValue(value, for: field, current: nil)
+      state.formAnswers = answers
+      return submitForm(id: requestID, in: &state)
+
     case .requestDock(.reviewRequestSelected),
          .requestDock(.questionPageChanged),
          .requestDock(.collapseChanged),

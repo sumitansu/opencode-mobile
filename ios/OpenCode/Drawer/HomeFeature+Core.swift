@@ -73,6 +73,7 @@ extension HomeFeature {
 
     case .voiceCallCommand,
          .dictationCommand,
+         .sessionActivityAnswer,
          .sharesReceived,
          .systemActionOpened,
          .systemPublishRequested:

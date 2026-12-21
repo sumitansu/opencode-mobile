@@ -797,6 +797,8 @@ struct SessionFeature {
     /// A live permission/question/form event; the request list is stale.
     case requestsChanged
     case requestDock(RequestDockFeature.Action)
+    /// A choice tapped on a session's Lock Screen activity.
+    case liveActivityAnswer(requestID: String, value: String)
     case sessionInfoTapped
     case reportProblemTapped
     case sendFeedbackTapped

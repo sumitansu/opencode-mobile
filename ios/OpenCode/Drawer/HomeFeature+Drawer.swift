@@ -508,9 +508,11 @@ extension HomeFeature {
     } else if acknowledgesView, state.sessionDetail?.session?.id == session.id {
       state.sessionDetail?.awaitsInitialViewReceipt = false
     }
+    let activity = adoptSessionActivity(&state, sessionID: session.id)
     return .merge(
       openedNewDetail ? cancelBackgroundTranscriptReads(&state, including: [session.id]) : .none,
-      acknowledgesView ? acknowledgeView(session, server: state.server) : .none
+      acknowledgesView ? acknowledgeView(session, server: state.server) : .none,
+      activity
     )
   }
 

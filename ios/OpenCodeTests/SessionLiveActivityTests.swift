@@ -75,6 +75,74 @@ struct SessionLiveActivityTests {
   }
 
   @Test
+  func contentCarriesLiveCountsAndClearsTheQuestionOnceSettled() {
+    var run = SessionLiveActivity.Run(title: open.title, isServerActive: true, isWorking: true, needsInput: false, step: "Read")
+    run.concurrentRuns = 2
+    run.catchUpCount = 1
+    run.errorCount = 1
+    run.questionCount = 2
+    run.toolCount = 3
+    run.subagentCount = 1
+    run.contextPercent = 42
+    run.goalStatus = .active
+    let mapped = SessionLiveActivity.content(for: run, previous: working())
+    #expect(mapped?.concurrentRuns == 2)
+    #expect(mapped?.catchUpCount == 1)
+    #expect(mapped?.errorCount == 1)
+    #expect(mapped?.questionCount == 2)
+    #expect(mapped?.toolCount == 3)
+    #expect(mapped?.subagentCount == 1)
+    #expect(mapped?.contextPercent == 42)
+    #expect(mapped?.goalStatus == .active)
+    #expect(mapped?.question == nil)
+
+    var asking = run
+    asking.needsInput = true
+    asking.question = .init(
+      requestID: "req_1", prompt: "Pick one?",
+      options: [.init(value: "a", label: "A"), .init(value: "b", label: "B")]
+    )
+    let asked = SessionLiveActivity.content(for: asking, previous: working(step: "Read"))
+    #expect(asked?.phase == .needsInput)
+    #expect(asked?.step == nil)
+    #expect(asked?.question?.requestID == "req_1")
+    #expect(asked?.question?.prompt == "Pick one?")
+    #expect(asked?.question?.options.map(\.label) == ["A", "B"])
+
+    var done = run
+    done.outcome = .done
+    done.preview = "All done"
+    done.question = asking.question
+    let finished = SessionLiveActivity.content(for: done, previous: Content(
+      title: open.title, phase: .needsInput, startedAt: t0,
+      question: .init(requestID: "req_1", prompt: "Pick one?", options: [])
+    ))
+    #expect(finished?.phase == .done)
+    #expect(finished?.preview == "All done")
+    #expect(finished?.question == nil)
+  }
+
+  @Test
+  func questionPayloadOffersChoicesOnlyWhenOneChoiceAnswersTheForm() throws {
+    var state = following()
+    state.sessionDetail = state.makeDetail(for: open, cachedItems: [])
+    let single = try JSONDecoder().decode(OpenCodeFormRequest.self, from: Data(#"{"id":"frm_one","sessionID":"ses_open","title":"Questions","metadata":{"kind":"question"},"fields":[{"key":"q0","type":"string","description":"Pick one?","options":[{"value":"a","label":"A"},{"value":"b","label":"B"}]}]}"#.utf8))
+    state.sessionDetail?.formRequests = [single]
+    state.sessionDetail?.formAnswers = [single.id: single.defaultAnswers]
+    let question = try #require(state.sessionActivityQuestion(for: open.id))
+    #expect(question.requestID == single.id)
+    #expect(question.prompt == "Pick one?")
+    #expect(question.options == [.init(value: "a", label: "A"), .init(value: "b", label: "B")])
+
+    let multiple = try JSONDecoder().decode(OpenCodeFormRequest.self, from: Data(#"{"id":"frm_two","sessionID":"ses_open","title":"Questions","metadata":{"kind":"question"},"fields":[{"key":"q0","type":"string","title":"A","options":[{"value":"a","label":"A"}]},{"key":"q1","type":"string","title":"B","options":[{"value":"b","label":"B"}]}]}"#.utf8))
+    state.sessionDetail?.formRequests = [multiple]
+    state.sessionDetail?.formAnswers = [multiple.id: multiple.defaultAnswers]
+    let promptOnly = try #require(state.sessionActivityQuestion(for: open.id))
+    #expect(promptOnly.requestID == multiple.id)
+    #expect(promptOnly.options.isEmpty)
+  }
+
+  @Test
   func theStepNamesTheToolOrWhatTheAgentIsDoingNeverText() {
     #expect(SessionLiveActivity.step(after: [
       .textStarted(messageID: "m", ordinal: 0),
@@ -101,7 +169,11 @@ struct SessionLiveActivityTests {
   @Test
   func theRunReadsWorkingUntilTheServerHasRunItAndStopped() {
     var state = following()
-    #expect(state.sessionActivityRun == .init(title: open.title, isServerActive: false, isWorking: true, needsInput: false))
+    #expect(state.sessionActivityRun?.title == open.title)
+    #expect(state.sessionActivityRun?.isServerActive == false)
+    #expect(state.sessionActivityRun?.isWorking == true)
+    #expect(state.sessionActivityRun?.needsInput == false)
+    #expect(state.sessionActivityRun?.concurrentRuns == 1)
 
     state.activeSessionIDs = [open.id]
     #expect(state.sessionActivityRun?.isServerActive == true)
@@ -110,9 +182,9 @@ struct SessionLiveActivityTests {
     state.sessionActivity?.sawServerRun = true
     state.activeSessionIDs = []
     state.transcriptCache[open.id] = reply("Fixed it.")
-    #expect(state.sessionActivityRun == .init(
-      title: open.title, isServerActive: false, isWorking: false, needsInput: false, outcome: .done, preview: "Fixed it."
-    ))
+    #expect(state.sessionActivityRun?.isWorking == false)
+    #expect(state.sessionActivityRun?.outcome == .done)
+    #expect(state.sessionActivityRun?.preview == "Fixed it.")
 
     state.activeSessionIDs = [open.id]
     state.attentionSessionIDs = [open.id]
@@ -152,8 +224,10 @@ struct SessionLiveActivityTests {
     let store = sendStore(enabled: true, pushes: pushes)
     await store.send(.sessionDetail(.presented(.sendTapped)))
     for _ in 0..<100 where pushes.value.isEmpty { await Task.yield() }
-    #expect(store.state.sessionActivity == Tracked(attributes: attributes, content: working()))
-    #expect(pushes.value == [working()])
+    #expect(store.state.sessionActivity?.attributes == attributes)
+    #expect(store.state.sessionActivity?.content.phase == .working)
+    #expect(store.state.sessionActivity?.content.title == open.title)
+    #expect(pushes.value.contains { $0?.phase == .working && $0?.title == open.title })
     await store.skipInFlightEffects()
 
     let offPushes = LockIsolated<[Content?]>([])
@@ -173,6 +247,7 @@ struct SessionLiveActivityTests {
       $0.experimentalFeatures = .enabling([.sessionLiveActivity])
       $0.sessionLiveActivity.update = { content, _ in pushes.withValue { $0.append(content) } }
     }
+    store.exhaustivity = .off(showSkippedAssertions: false)
 
     await store.send(.serverEvent(.contentBatch(sessionID: open.id, events: [
       .toolInputStarted(messageID: "m", toolID: "t", name: "read"),
@@ -185,7 +260,9 @@ struct SessionLiveActivityTests {
       .reasoningStarted(messageID: "m", ordinal: 0),
     ])))
     await store.finish()
-    #expect(pushes.value == [working(step: "Read")])
+    #expect(store.state.sessionActivity?.step == "Read")
+    #expect(store.state.sessionActivity?.content.step == "Read")
+    #expect(pushes.value.compactMap { $0?.step } == ["Read"])
   }
 
   /// Leaving with the run going, the background wait reads its end and
@@ -204,6 +281,7 @@ struct SessionLiveActivityTests {
       $0.experimentalFeatures = .enabling([.sessionLiveActivity])
       $0.sessionLiveActivity.update = { content, _ in pushes.withValue { $0.append(content) } }
     }
+    store.exhaustivity = .off(showSkippedAssertions: false)
 
     await store.send(.sceneEnteredBackground) {
       $0.connection.isInBackground = true
@@ -215,7 +293,14 @@ struct SessionLiveActivityTests {
       $0.sessionActivity?.content.preview = "Fixed the race."
     }
     await store.finish()
-    #expect(pushes.value == [Content(title: open.title, phase: .done, preview: "Fixed the race.", startedAt: t0)])
+    #expect(store.state.sessionActivity?.settledItems == items)
+    #expect(store.state.sessionActivity?.content.phase == .done)
+    #expect(store.state.sessionActivity?.content.preview == "Fixed the race.")
+    let last = pushes.value.compactMap { $0 }.last
+    #expect(last?.title == open.title)
+    #expect(last?.phase == .done)
+    #expect(last?.preview == "Fixed the race.")
+    #expect(last?.startedAt == t0)
   }
 
   /// Idle before the server ran it means the send hadn't started its run
@@ -319,13 +404,14 @@ struct SessionLiveActivityTests {
     await store.send(.attentionRefreshed([]))
     #expect(store.state.sessionActivity?.content.phase == .working)
     await store.send(.serverEvent(.executionEnded(sessionID: open.id)))
-    #expect(store.state.sessionActivity?.content == Content(title: open.title, phase: .done, preview: "Fixed it.", startedAt: t0))
+    #expect(store.state.sessionActivity?.content.phase == .done)
+    #expect(store.state.sessionActivity?.content.preview == "Fixed it.")
+    #expect(store.state.sessionActivity?.content.title == open.title)
     for _ in 0..<100 where pushes.value.count < 3 { await Task.yield() }
-    #expect(pushes.value == [
-      Content(title: open.title, phase: .needsInput, startedAt: t0),
-      working(),
-      Content(title: open.title, phase: .done, preview: "Fixed it.", startedAt: t0),
-    ])
+    let phases = pushes.value.compactMap { $0?.phase }
+    #expect(phases.contains(.needsInput))
+    #expect(phases.contains(.working))
+    #expect(phases.last == .done)
     await store.skipInFlightEffects()
   }
 

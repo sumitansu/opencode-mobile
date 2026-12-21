@@ -828,6 +828,8 @@ struct HomeFeature {
     case selectedTranscriptResponse(sessionID: String, Result<[OpenCodeTranscriptItem], OpenCodeClientError>, pageCursor: SessionFeature.AuthoritativeRefresh.PageCursor? = nil)
     case voiceCallCommand(VoiceCallCommand)
     case dictationCommand(DictationCommand)
+    /// A choice tapped on the session Live Activity's question.
+    case sessionActivityAnswer(requestID: String, value: String)
     /// The background wait found the followed run's session idle, and read its last items.
     case sessionActivitySettled(sessionID: String, items: [OpenCodeTranscriptItem])
 #if !APP_STORE
@@ -868,7 +870,7 @@ struct HomeFeature {
   }
 
   nonisolated enum CancelID: Hashable {
-    case events, refresh, activeAncestry, attention, prefetch, selectedTranscript, deletionError, voiceCallCommands, dictationCommands
+    case events, refresh, activeAncestry, attention, prefetch, selectedTranscript, deletionError, voiceCallCommands, dictationCommands, sessionActivityCommands
     case snapshotRetry, lastKnownActivity
     case networkPath, connectionGrace
     case inAppNotice

@@ -34,6 +34,15 @@ enum SessionLiveActivity {
     /// How the run's turn ended, once it stopped working, when its items are here.
     var outcome: WorkingRun.Outcome?
     var preview: String?
+    var concurrentRuns: Int? = nil
+    var catchUpCount: Int? = nil
+    var errorCount: Int? = nil
+    var questionCount: Int? = nil
+    var toolCount: Int? = nil
+    var subagentCount: Int? = nil
+    var contextPercent: Int? = nil
+    var goalStatus: SessionActivityAttributes.ContentState.GoalStatus? = nil
+    var question: SessionActivityAttributes.Question? = nil
   }
 
   /// Items read after the background wait: enough for the last turn.
@@ -47,18 +56,30 @@ enum SessionLiveActivity {
   static func content(for run: Run?, previous: Content?) -> Content? {
     guard let run, var next = previous else { return nil }
     next.title = run.title
+    next.concurrentRuns = run.concurrentRuns
+    next.catchUpCount = run.catchUpCount
+    next.errorCount = run.errorCount
+    next.questionCount = run.questionCount
+    next.toolCount = run.toolCount
+    next.subagentCount = run.subagentCount
+    next.contextPercent = run.contextPercent
+    next.goalStatus = run.goalStatus
     // Over: only its preview (and title) can still catch up.
     if next.phase.isSettled {
+      next.question = nil
       if next.phase == .done, let preview = run.preview { next.preview = preview }
       return next
     }
     if run.needsInput {
       next.phase = .needsInput
       next.step = nil
+      next.question = run.question
     } else if run.isWorking {
       next.phase = .working
       next.step = run.step
+      next.question = nil
     } else {
+      next.question = nil
       switch run.outcome {
       case .failed?:
         next.phase = .failed
@@ -126,12 +147,15 @@ nonisolated struct SessionLiveActivityClient: Sendable {
   var update: @Sendable (SessionActivityAttributes.ContentState?, SessionActivityAttributes?) async -> Void
   /// Activities a previous launch left behind: nothing tracks their runs now.
   var endAll: @Sendable () async -> Void
+  /// Answer buttons from the activity's question.
+  var commands: @Sendable () -> AsyncStream<SessionActivityCommand> = { AsyncStream { $0.finish() } }
 }
 
 nonisolated extension SessionLiveActivityClient: DependencyKey {
   static let liveValue = Self(
     update: { content, attributes in await SessionActivityStepThrottle.shared.update(content, attributes) },
-    endAll: { await LiveSessionActivity.shared.enqueue(.endAll) }
+    endAll: { await LiveSessionActivity.shared.enqueue(.endAll) },
+    commands: { SessionActivityCommandChannel.stream }
   )
 
   static let testValue = Self(
@@ -191,7 +215,7 @@ final class SessionActivityStepThrottle {
   }
 
   func update(_ content: Content?, _ attributes: SessionActivityAttributes?) async {
-    if window != nil, let content, isStepOnly(content, attributes) {
+    if window != nil, let content, isCosmeticOnly(content, attributes) {
       held = (content, attributes)
       return
     }
@@ -199,11 +223,19 @@ final class SessionActivityStepThrottle {
     await deliver(content, attributes)
   }
 
-  /// The same run still working, with only its step changed.
-  private func isStepOnly(_ content: Content, _ attributes: SessionActivityAttributes?) -> Bool {
+  /// The same run still working, with only its step or live counters moved.
+  private func isCosmeticOnly(_ content: Content, _ attributes: SessionActivityAttributes?) -> Bool {
     guard let sent, sent.attributes == attributes, var shown = sent.content,
           shown.phase == .working, content.phase == .working else { return false }
     shown.step = content.step
+    shown.concurrentRuns = content.concurrentRuns
+    shown.catchUpCount = content.catchUpCount
+    shown.errorCount = content.errorCount
+    shown.questionCount = content.questionCount
+    shown.toolCount = content.toolCount
+    shown.subagentCount = content.subagentCount
+    shown.contextPercent = content.contextPercent
+    shown.goalStatus = content.goalStatus
     return shown == content
   }
 
@@ -268,6 +300,9 @@ final class LiveSessionActivity {
     case .endAll, .update(nil, _):
       await endEverything()
     case let .update(content?, attributes):
+      // A previous launch may have left its activity behind: the first
+      // update of this process clears those before showing its own.
+      if self.attributes == nil { await System.endAll() }
       // Another send took over (a run is its session and its start): the
       // last run's activity goes at once.
       if let attributes, attributes != self.attributes || content.startedAt != self.content?.startedAt {

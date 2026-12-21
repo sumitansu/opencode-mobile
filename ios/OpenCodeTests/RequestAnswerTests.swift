@@ -56,6 +56,21 @@ struct RequestAnswerTests {
     #expect(store.state.draft == "Half a message")
   }
 
+  @Test func aChoiceOnTheLockScreenActivityAnswersTheQuestion() async {
+    let sent = LockIsolated<[String: OpenCodeFormValue]?>(nil)
+    let store = TestStore(initialState: state(forms: [slack])) { SessionFeature() } withDependencies: {
+      $0.openCodeClient.replyForm = { _, _, _, answer in sent.setValue(answer) }
+      $0.openCodeClient.familyPendingRequests = { _, _, _ in .init(permissions: [], forms: []) }
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+    // An option the question doesn't offer is ignored.
+    await store.send(.liveActivityAnswer(requestID: slack.id, value: "Not an option"))
+    #expect(sent.value == nil)
+    await store.send(.liveActivityAnswer(requestID: slack.id, value: "Draft it instead"))
+    await store.receive(\.requestResponseFinished)
+    #expect(sent.value?["q0"] == .string("Draft it instead"))
+  }
+
   @Test func typingInTheBarAnswersAndTheMarkSetsItAside() async {
     let store = TestStore(initialState: state(forms: [slack])) { SessionFeature() }
     store.exhaustivity = .off(showSkippedAssertions: false)

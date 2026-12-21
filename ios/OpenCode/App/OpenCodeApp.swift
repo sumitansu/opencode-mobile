@@ -57,7 +57,6 @@ struct OpenCodeApp: App {
     }
     Task { await VoiceLiveActivityClient.liveValue.endAll() }
     Task { await DictationLiveActivityClient.liveValue.endAll() }
-    Task { await SessionLiveActivityClient.liveValue.endAll() }
     if !isTesting {
       Task.detached(priority: .utility) { await VoiceCallLogClient.liveValue.recoverInterrupted() }
       // The shapes images were read at before, off the main thread so the

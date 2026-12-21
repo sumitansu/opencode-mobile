@@ -126,6 +126,31 @@ struct NewSessionControlIntent: AppIntent {
   }
 }
 
+nonisolated struct AnswerSessionQuestionIntent: LiveActivityIntent {
+  static let title: LocalizedStringResource = "Answer Question"
+  static let isDiscoverable = false
+
+  @Parameter(title: "Request")
+  var requestID: String
+
+  @Parameter(title: "Answer")
+  var value: String
+
+  init() {}
+
+  init(requestID: String, value: String) {
+    self.requestID = requestID
+    self.value = value
+  }
+
+  func perform() async throws -> some IntentResult {
+    // Intentional send, not perform: with no listener the question stays on
+    // the Lock Screen for the app to answer, never gets dismissed.
+    SessionActivityCommandChannel.send(.answer(requestID: requestID, value: value))
+    return .result()
+  }
+}
+
 nonisolated extension SystemAction {
   /// A control's choice, a `SessionEntity` ID. Nothing chosen, or an ID that
   /// isn't one, means Last Viewed Session. A session that has since gone is

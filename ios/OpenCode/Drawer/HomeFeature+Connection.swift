@@ -64,10 +64,11 @@ extension HomeFeature {
       // Usually decided already on the way in (`sceneWillEnterForeground`);
       // a return that skipped it decides now.
       let returned = returnToApp(&state)
+      let activity = adoptSessionActivity(&state)
       // Decided on the connection's state before it settles this action.
-      guard state.connection.resyncsWhenActive(silence: serverLink.streamSilence(state.server.persistenceID)) else { return returned }
+      guard state.connection.resyncsWhenActive(silence: serverLink.streamSilence(state.server.persistenceID)) else { return .merge(returned, activity) }
       state.unsettleNotices()
-      return .merge(returned, refreshSnapshot(&state))
+      return .merge(returned, activity, refreshSnapshot(&state))
 
     case .reconnectingGraceElapsed, .offlineGraceElapsed:
       return .none
@@ -114,10 +115,19 @@ extension HomeFeature {
     eventStreamFocus.publish(sceneWindow.id, state.streamFocusSessionIDs)
     let voiceLiveActivity = voiceLiveActivity
     let dictationLiveActivity = dictationLiveActivity
+    let sessionLiveActivity = sessionLiveActivity
+    let hadActivity = state.sessionActivity != nil
+    let adoption = adoptSessionActivity(&state)
+    // A launch with nothing to follow still clears activities a previous
+    // launch left behind; one it starts replaces them itself.
+    let leftovers: Effect<Action> = hadActivity || state.sessionActivity != nil
+      ? .none : .run { _ in await sessionLiveActivity.endAll() }
     return .merge(
       state.isConnected
         ? .merge(refreshAttention(state), resolveActiveAncestry(state))
         : refreshSnapshot(&state),
+      adoption,
+      leftovers,
       .run { send in
         for await command in voiceLiveActivity.commands() {
           await send(.voiceCallCommand(command))
@@ -129,7 +139,16 @@ extension HomeFeature {
           await send(.dictationCommand(command))
         }
       }
-      .cancellable(id: CancelID.dictationCommands, cancelInFlight: true)
+      .cancellable(id: CancelID.dictationCommands, cancelInFlight: true),
+      .run { send in
+        for await command in sessionLiveActivity.commands() {
+          switch command {
+          case let .answer(requestID, value):
+            await send(.sessionActivityAnswer(requestID: requestID, value: value))
+          }
+        }
+      }
+      .cancellable(id: CancelID.sessionActivityCommands, cancelInFlight: true)
     )
   }
 
@@ -351,6 +370,7 @@ extension HomeFeature {
       // becomes a session in place starts its polls from there.
       let detailReconnected: Effect<Action> = wasConnected || state.sessionDetail == nil
         ? .none : .send(.sessionDetail(.presented(.requestsConnectionChanged(true))))
+      let activity = adoptSessionActivity(&state)
       // A whole run can start and finish while disconnected. Even idle →
       // idle must revalidate the transcript, not just the working indicator.
       if let detail = state.sessionDetail, let openID = detail.session?.id {
@@ -371,10 +391,11 @@ extension HomeFeature {
           detail.isExternallyActive == runState
             ? .none
             : .send(.sessionDetail(.presented(.externalRunStateChanged(isRunning: runState)))),
-          detailReconnected
+          detailReconnected,
+          activity
         )
       }
-    return .merge(attention, ancestry, prefetch, refreshChanged, voiceSnapshot, detailActivity, subagentRuns, searchesServer, detailReconnected)
+    return .merge(attention, ancestry, prefetch, refreshChanged, voiceSnapshot, detailActivity, subagentRuns, searchesServer, detailReconnected, activity)
   }
 
   @inline(never)
@@ -419,7 +440,7 @@ extension HomeFeature {
       pruned.pruneRequests { $0 is OpenCodePermissionRequest || $0.sessionID != "global" }
       if pruned != snapshot { state.sessionSnapshots[id] = pruned }
     }
-    return .none
+    return adoptSessionActivity(&state)
   }
 
   /// Debounced and serialized: event bursts (subagent swarms finishing)

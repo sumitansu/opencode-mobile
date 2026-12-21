@@ -126,7 +126,7 @@ struct NewSessionControlIntent: AppIntent {
   }
 }
 
-nonisolated struct AnswerSessionQuestionIntent: LiveActivityIntent {
+struct AnswerSessionQuestionIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Answer Question"
   static let isDiscoverable = false
 

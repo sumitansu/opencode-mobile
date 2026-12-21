@@ -213,7 +213,7 @@ extension SessionFeature {
          .pendingInputsRequested, .inputQueueChanged, .pendingInputSendNowTapped,
          .pendingInputMoveToQueueTapped, .pendingInputCancelTapped, .pendingInputUpdateFailed,
          .inputEnqueued, .inputCancelled, .requestsChanged, .requestDock, .sessionInfoTapped, .reportProblemTapped, .sendFeedbackTapped, .sessionMenu,
-         .sessionSheet, .sessionMediaTapped, .sessionMedia, .delegate:
+         .liveActivityAnswer, .sessionSheet, .sessionMediaTapped, .sessionMedia, .delegate:
       passes = true
       return .none
     }

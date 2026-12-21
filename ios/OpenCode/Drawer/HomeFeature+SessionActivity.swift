@@ -35,14 +35,15 @@ extension HomeFeature.State {
   /// The pending question on the followed root, with choices only when one
   /// tap answers the whole form; free text, several fields or pages open the app.
   func sessionActivityQuestion(for id: String) -> SessionActivityAttributes.Question? {
-    for screen in sessionActivityScreens(for: id) {
+    let screens = sessionActivityScreens(for: id)
+    // A form answered on one screen stays settled across the stack.
+    let settled = Set(screens.flatMap { $0.respondingRequestIDs.union($0.completedRequestIDs) })
+    for screen in screens {
       let docked = screen.dockRequestID.flatMap { requestID in
         screen.formRequests.first { $0.id == requestID }
       }
       let candidate = docked?.isQuestion == true ? docked : screen.formRequests.first(where: \.isQuestion)
-      guard let form = candidate,
-            !screen.respondingRequestIDs.contains(form.id),
-            !screen.completedRequestIDs.contains(form.id) else { continue }
+      guard let form = candidate, !settled.contains(form.id) else { continue }
       let fields = form.activeFields(answers: screen.formAnswers[form.id] ?? [:])
       guard let field = fields.first else { continue }
       let prompt = RequestDockAnswer.prompt(for: field, in: form)

@@ -90,7 +90,11 @@ blocks with `data:image/png;base64,...` URIs, exercising the inline collage and
 native swipe/zoom gallery without external image assets.
 The `background-work` checkpoint leaves the session idle with a running subagent and two
 background shells (served by `GET /api/shell`, with status and output pages), so the
-capsule above the composer reads “1 subagent · 2 shells”. `/lab/background-work` ends that work (`{end: "now"}`, or `{end: "onMark", mark}`) and,
+capsule above the composer reads “1 subagent · 2 shells”. `POST /lab/goal` sets the
+session's goal for the goal capsule and panel (`{"goal": {"objective": "...", "status":
+"active"|"paused"|"complete", "reason": "..."}}`, or `{"goal": null}` to clear), emits
+`rpc.opencode.goal.changed`, and is cleared on checkpoint selection; the panel's
+`/goal pause|resume|clear` commands update it too. `/lab/background-work` ends that work (`{end: "now"}`, or `{end: "onMark", mark}`) and,
 once ended, `{restartAfterMs}` starts the subagent again after a delay, so its capsule can
 arrive while a test holds the list. `{counts: [subagents, shells]}` runs exactly that
 many (0–6 subagents, 0–4 shells), announcing each start and end as the server does, so

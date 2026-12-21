@@ -140,6 +140,7 @@ extension SessionView {
       .animation(composerColumnAnimation(opening: store.hasBackgroundWork), value: store.hasBackgroundWork)
       .animation(composerColumnAnimation(opening: store.goal != nil), value: store.goal != nil)
       .animation(composerColumnAnimation(opening: callCapsuleStatus != nil), value: callCapsuleStatus)
+      .animation(composerColumnAnimation(opening: !showsBackgroundWork && !showsGoal), value: [showsBackgroundWork, showsGoal])
   }
 
   /// A row joining or leaving the composer's column (the pill row, the
@@ -226,8 +227,10 @@ extension SessionView {
     let callStatus = callCapsuleStatus
     if hasActivity || goalStatus != nil || hasQueued || callStatus != nil {
       ComposerPillRows(
-        hasActivity: hasActivity,
-        hasGoal: goalStatus != nil,
+        // An open panel keeps its own capsule row as its anchor and drops the
+        // other's, so no empty placeholder row is left under the panel.
+        hasActivity: hasActivity && !showsGoal,
+        hasGoal: goalStatus != nil && !showsBackgroundWork,
         hasCall: callStatus != nil,
         hasQueued: hasQueued,
         activity: { backgroundActivity },

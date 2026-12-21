@@ -1461,6 +1461,8 @@ class Fixture(approvals.Fixture):
             self.prompt_posts = []
             # Slash-command POSTs (`POST /api/session/{id}/command`) and file-search queries (`GET /api/fs/find`).
             self.command_posts = []
+            # The session's goal (`/lab/goal`), cleared on checkpoint selection.
+            self.goal = None
             self.find_queries = []
             self.mention_searches = []
             self.serves_mentions = False
@@ -1639,6 +1641,7 @@ class Fixture(approvals.Fixture):
                          agentSwitches=list(self.agent_switches))
             state.update(fileRanges=self.file_ranges, fileReads=copy.deepcopy(self.file_reads))
             state.update(contextTokens=self.context_tokens, contextWindow=CONTEXT_WINDOW, cost=self.cost,
+                         goal=copy.deepcopy(getattr(self, "goal", None)),
                          globalProject=self.global_project, title=self.title(),
                          sheetActions=copy.deepcopy(self.sheet_actions), forked=self.forked, interrupts=self.interrupts,
                          interruptResumed=getattr(self, "last_interrupt_resume", None),
@@ -3804,6 +3807,9 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
             replayed = self.reply_replay(method, path, body, query)
             if replayed is not None:
                 return replayed
+        if method == "POST" and path == "/api/rpc/opencode.goal/get":
+            with self.condition:
+                return 200, {"output": copy.deepcopy(self.goal)}
         mcp = re.fullmatch(r"/api/experimental/mcp/([^/]+)/(connect|disconnect)", path)
         if mcp and method == "POST":
             with self.condition:
@@ -3871,6 +3877,20 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                     "skills": copy.deepcopy(body.get("skills") or []),
                     "files": copy.deepcopy(body.get("files") or []),
                 })
+                if body["name"] == "goal":
+                    # The goal panel's Pause/Resume/Clear buttons send `/goal <command>`.
+                    text = body["text"].strip()
+                    if text == "clear":
+                        updated = None
+                    elif text in ("pause", "resume") and self.goal is not None:
+                        updated = {**self.goal, "status": "paused" if text == "pause" else "active",
+                                   "reason": "Paused" if text == "pause" else "Resumed"}
+                    else:
+                        updated = self.goal
+                    if updated != self.goal:
+                        self.goal = updated
+                        self.push("rpc.opencode.goal.changed", {"sessionID": ROOT, "goal": copy.deepcopy(updated)})
+                    return 204, None
                 self.sent_messages.append({
                     "id": command_id,
                     "type": "user",
@@ -4159,6 +4179,23 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
         if self.device:
             self.post_device("ai.opencode.lab.header-style")
         return {"headerStyle": body, "posted": bool(self.device)}
+
+    def set_goal(self, body):
+        """`/lab/goal`: set {objective, status, reason?} or clear with null, announced to the app."""
+        expected = "Expected {goal: {objective: string, status: active|paused|complete, reason?: string} or null}"
+        if not isinstance(body, dict) or set(body) != {"goal"}:
+            raise ValueError(expected)
+        goal = body["goal"]
+        if goal is not None:
+            if not isinstance(goal, dict) or not {"objective", "status"} <= set(goal) <= {"objective", "status", "reason"} \
+                    or not isinstance(goal["objective"], str) or goal["status"] not in ("active", "paused", "complete") \
+                    or goal.get("reason") is not None and not isinstance(goal.get("reason"), str):
+                raise ValueError(expected)
+            goal = {"objective": goal["objective"], "status": goal["status"], "reason": goal.get("reason")}
+        with self.condition:
+            self.goal = copy.deepcopy(goal)
+            self.push("rpc.opencode.goal.changed", {"sessionID": ROOT, "goal": copy.deepcopy(goal)})
+        return {"goal": copy.deepcopy(goal)}
 
     def set_context(self, body):
         """{percent: 0...120 | null, cost?: number}: usage on the newest reply, announced like a step ending."""
@@ -6529,11 +6566,11 @@ class Handler(approvals.Handler):
             return self.respond(*self.server.fixture.interrupt(resume=resume))
         if path == "/api/experimental/fs/write":
             return self.write_file()
-        if path not in ("/lab/first-user", "/lab/files", "/lab/upload", "/lab/select", "/lab/reply-delay", "/lab/queue-tail", "/lab/idle-admission", "/lab/window-stream", "/lab/table-stream", "/lab/tool-burst", "/lab/arrivals", "/lab/turn", "/lab/tall-arrival", "/lab/browsing-update", "/lab/image-reply", "/lab/delegations", "/lab/live-tool", "/lab/mark", "/lab/context", "/lab/models", "/lab/voice-models", "/lab/project", "/lab/folder-gone", "/lab/report-failures", "/lab/send-failures", "/lab/page-failures", "/lab/background-work", "/lab/jobs", "/lab/play", "/lab/appearance", "/lab/live", "/lab/catch-up", "/lab/viewed", "/lab/reconnect", "/lab/deliver-notices", "/lab/header-style", "/lab/showcase", "/lab/shell-glyph", "/lab/stream-text", "/lab/time-scale", "/lab/outside-send", "/lab/auth", "/lab/latency", "/lab/other-session", "/lab/mentions", "/lab/session-history", "/lab/folders", "/lab/replay", "/lab/capture"):
+        if path not in ("/lab/first-user", "/lab/files", "/lab/upload", "/lab/select", "/lab/reply-delay", "/lab/queue-tail", "/lab/idle-admission", "/lab/window-stream", "/lab/table-stream", "/lab/tool-burst", "/lab/arrivals", "/lab/turn", "/lab/tall-arrival", "/lab/browsing-update", "/lab/image-reply", "/lab/delegations", "/lab/live-tool", "/lab/mark", "/lab/context", "/lab/goal", "/lab/models", "/lab/voice-models", "/lab/project", "/lab/folder-gone", "/lab/report-failures", "/lab/send-failures", "/lab/page-failures", "/lab/background-work", "/lab/jobs", "/lab/play", "/lab/appearance", "/lab/live", "/lab/catch-up", "/lab/viewed", "/lab/reconnect", "/lab/deliver-notices", "/lab/header-style", "/lab/showcase", "/lab/shell-glyph", "/lab/stream-text", "/lab/time-scale", "/lab/outside-send", "/lab/auth", "/lab/latency", "/lab/other-session", "/lab/mentions", "/lab/session-history", "/lab/folders", "/lab/replay", "/lab/capture"):
             return super().do_POST()
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            max_len = 8 * 1024 * 1024 if path == "/lab/capture" else (131072 if path in ("/lab/mark", "/lab/table-stream") else (4096 if path == "/lab/replay" else 1024))
+            max_len = 8 * 1024 * 1024 if path == "/lab/capture" else (131072 if path in ("/lab/mark", "/lab/table-stream") else (4096 if path in ("/lab/replay", "/lab/goal") else 1024))
             if not 0 < length <= max_len:
                 self.close_connection = True
                 return self.respond(413, {"error": "Expected a small checkpoint request"})
@@ -6637,6 +6674,8 @@ class Handler(approvals.Handler):
                 return self.respond(200, self.server.live.check_in(self.server.fixture.device))
             if path == "/lab/context":
                 return self.respond(200, self.server.fixture.set_context(body))
+            if path == "/lab/goal":
+                return self.respond(200, self.server.fixture.set_goal(body))
             if path == "/lab/models":
                 return self.respond(200, self.server.fixture.set_models(body))
             if path == "/lab/voice-models":

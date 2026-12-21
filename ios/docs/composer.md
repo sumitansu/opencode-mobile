@@ -57,6 +57,8 @@ extra attempts; the identity is observational only (network-resilience.md).
   room for its slot too (open only while it shows), and otherwise floats above the
   rows' trailing end, clear of every pill. Stacked, the same holds for the queued
   pill's row: the label stays whole (`ComposerPillRows`, `ComposerPillRowsFitTests`).
+  While a capsule's panel is open, its own placeholder row stays to anchor the
+  panel and the other capsule's row is omitted, so no empty row is left behind.
   The pill rows are part of the transcript's bottom inset; a lone
   jump button floats in that row's place and never changes insets. Full-width
   `ComposerBanner`s and the request dock take the composer's place on its glass.

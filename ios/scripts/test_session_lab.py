@@ -738,6 +738,28 @@ class SessionLabTests(unittest.TestCase):
         self.select("markdown")
         self.assertIsNone(self.request("/lab/state")[1]["contextTokens"], "Selecting a checkpoint resets usage")
 
+    def test_goal_state_endpoint_and_commands(self):
+        self.select("background-work")
+        get = "/api/rpc/opencode.goal/get"
+        body = {"input": {"sessionID": lab.ROOT}}
+        goal = {"objective": "Ship the goal pill", "status": "active", "reason": "Waiting on review"}
+        self.assertEqual(self.request(get, body)[1], {"output": None})
+        self.assertEqual(self.request("/lab/goal", {"goal": goal}), (200, {"goal": goal}))
+        self.assertEqual(self.request(get, body)[1], {"output": goal})
+        self.assertEqual(self.events("rpc.opencode.goal.changed")[-1], {"sessionID": lab.ROOT, "goal": goal})
+        self.assertEqual(self.request("/lab/goal", {"goal": {"objective": 1, "status": "active"}})[0], 400)
+        command = f"/api/session/{lab.ROOT}/command"
+        self.assertEqual(self.request(command, {"name": "goal", "text": "pause"})[0], 204)
+        paused = {**goal, "status": "paused", "reason": "Paused"}
+        self.assertEqual(self.request(get, body)[1], {"output": paused})
+        self.assertEqual(self.request(command, {"name": "goal", "text": "resume"})[0], 204)
+        self.assertEqual(self.request(get, body)[1], {"output": {**goal, "reason": "Resumed"}})
+        self.assertEqual(self.request(command, {"name": "goal", "text": "clear"})[0], 204)
+        self.assertEqual(self.request(get, body)[1], {"output": None})
+        self.assertEqual(self.events("rpc.opencode.goal.changed")[-1], {"sessionID": lab.ROOT, "goal": None})
+        self.select("background-work")
+        self.assertIsNone(self.request("/lab/state")[1]["goal"], "Selecting a checkpoint resets the goal")
+
     def test_global_project_hides_the_project(self):
         self.select("intro")
         self.assertEqual(self.request(f"/api/session/{lab.ROOT}")[1]["data"]["projectID"], "prj_approval")

@@ -243,7 +243,7 @@ struct ComposerBtwPillRowTests {
         floatingJump: { JumpToLatestPill(isShown: false) {} },
         hasBtw: true,
         btw: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") }.modifier(record("btw")) },
-        btwProbe: { EmptyView() }
+        btwProbe: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") } }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)
@@ -264,9 +264,14 @@ struct ComposerBtwPillRowTests {
     let shown = frames.value
     let label = "\(screen) pt, \(size): \(shown)"
     let rows = try #require(shown["rows"]), activity = try #require(shown["activity"]), btw = try #require(shown["btw"])
-    #expect(abs(btw.minX - rows.minX) < 0.5, "Btw pill shares the leading edge: \(label)")
-    #expect(abs(activity.maxX - rows.maxX) < 0.5, "Activity keeps the trailing edge: \(label)")
-    #expect((activity.maxY <= btw.minY) == stacks, "Stacked: \(stacks): \(label)")
+    #expect(abs(activity.minX - rows.minX) < 0.5, "Background work keeps the leading edge: \(label)")
+    if stacks {
+      #expect(abs(btw.minX - rows.minX) < 0.5, "Btw pill shares the leading edge: \(label)")
+      #expect(activity.maxY <= btw.minY, "Btw pill stacks below background work: \(label)")
+    } else {
+      #expect(btw.minX >= activity.maxX, "Btw pill follows background work in the row: \(label)")
+      #expect(abs(btw.minY - activity.minY) < 0.5, "Btw pill shares the row with background work: \(label)")
+    }
   }
 }
 

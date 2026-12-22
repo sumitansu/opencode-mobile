@@ -342,6 +342,7 @@ final class ComposerKeyboardProgress {
     animations += 1
     animatedUntil = 0
     isAnimating = false
+    link.stop()
     if progress != 0 { withTransaction(Transaction(animation: nil)) { progress = 0 } }
   }
 

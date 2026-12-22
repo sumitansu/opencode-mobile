@@ -1,3 +1,4 @@
+// test-tier: area drawer
 import ComposableArchitecture
 import SwiftUI
 import Testing

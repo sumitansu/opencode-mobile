@@ -170,8 +170,6 @@ extension SessionFeature {
       }
       // Session Media's history reads end with its sheet.
       if state.activePicker != .media { state.sessionMedia = nil }
-      // `/btw`'s answer lives only while its popup is open.
-      if state.activePicker != .btw { state.btw = nil }
       return .none
 
     case let .folderBrowser(.presented(.delegate(.selected(directory)))):

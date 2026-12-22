@@ -12,7 +12,8 @@ extension SessionView {
       focused: messageFieldFocused || onePicker.searchFocused,
       expanded: composerPresentation.expanded,
       pinned: composerPinnedExpanded,
-      reducedMotion: reducedMotion
+      reducedMotion: reducedMotion,
+      resetID: AnyHashable(store.taskIdentity)
     ) {
       composerAreaContent
     }
@@ -141,6 +142,7 @@ extension SessionView {
       .animation(composerColumnAnimation(opening: store.goal != nil), value: store.goal != nil)
       .animation(composerColumnAnimation(opening: callCapsuleStatus != nil), value: callCapsuleStatus)
       .animation(composerColumnAnimation(opening: !showsBackgroundWork && !showsGoal), value: [showsBackgroundWork, showsGoal])
+      .animation(composerColumnAnimation(opening: store.btw != nil), value: store.btw?.pillPhase)
   }
 
   /// A row joining or leaving the composer's column (the pill row, the
@@ -210,7 +212,7 @@ extension SessionView {
   }
 
   var hasComposerPills: Bool {
-    store.hasBackgroundWork || store.goal != nil || !queuedMessages.isEmpty || callCapsuleStatus != nil
+    store.hasBackgroundWork || store.goal != nil || !queuedMessages.isEmpty || callCapsuleStatus != nil || store.btw != nil
   }
 
   /// The call's status pill: reconnecting, or a lost call.
@@ -225,7 +227,8 @@ extension SessionView {
     let goalStatus = store.goal?.status
     let hasQueued = !queuedMessages.isEmpty
     let callStatus = callCapsuleStatus
-    if hasActivity || goalStatus != nil || hasQueued || callStatus != nil {
+    let btw = store.btw
+    if hasActivity || goalStatus != nil || hasQueued || callStatus != nil || btw != nil {
       ComposerPillRows(
         // An open panel keeps its own capsule row as its anchor and drops the
         // other's, so no empty placeholder row is left under the panel.
@@ -255,7 +258,9 @@ extension SessionView {
           // Above a resting orb too.
           jumpToLatestButton(isShown: showsPillJump)
             .modifier(OrbClearanceLift(clearance: orbClearance, base: 44 + ComposerTunables.pillGap.value))
-        }
+        },
+        hasBtw: btw != nil && !showsGoal && !showsBackgroundWork,
+        btw: { if let btw { BtwPill(btw: btw) { store.activePicker = .btw } } }
       )
     }
   }

@@ -164,10 +164,11 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
   /// See `SessionDrawerContainer.contentSessionID`.
   var contentSessionID: String? {
     didSet {
-      // A session chosen in the open drawer, or a new one, opens with the
-      // keyboard down: let go of it while the drawer still covers the card.
-      guard contentSessionID != oldValue, keyboardHold.isHolding, contentSessionID != sessionWhenSuspended else { return }
-      keyboardHold.letGo(leavingCard: true)
+      guard contentSessionID != oldValue else { return }
+      // A session chosen in the open drawer opens with the keyboard down.
+      if keyboardHold.isHolding, contentSessionID != sessionWhenSuspended { keyboardHold.letGo(leavingCard: true) }
+      // Its composer rests at the bottom, never on the last session's inset.
+      DispatchQueue.main.async { [weak self] in self?.clearStaleKeyboardInset() }
     }
   }
   /// Keeps the card's focus and real keyboard while the drawer moves
@@ -513,7 +514,7 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
       if excluded {
         contentHost.view.setNeedsLayout()
         UIView.performWithoutAnimation { view.layoutIfNeeded() }
-      }
+      } else { DispatchQueue.main.async { [weak self] in self?.clearStaleKeyboardInset() } }
     }
     keyboardHold.connect(drawer: drawerHost.view, card: cardView)
 
@@ -544,7 +545,6 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
   private func clearStaleKeyboardInset() {
     guard isViewLoaded, catchUp == nil, contentHost.safeAreaRegions == .all,
           let window = view.window,
-          DockedKeyboard.frameInScreen.map({ $0.height <= 1 || $0.minY >= window.screen.bounds.maxY - 1 }) ?? true,
           contentHost.view.safeAreaInsets.bottom > window.safeAreaInsets.bottom + 1
     else { return }
     contentHost.safeAreaRegions = .container
@@ -1130,8 +1130,6 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
     sidebarShown == nil && UIDevice.current.userInterfaceIdiom == .phone
   }
 
-
-
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     reportWindowBottomInset()
@@ -1157,8 +1155,6 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
       }
     }
   }
-
-
 
   /// UIKit-style navigation-pan arbitration:
   /// - wait for 8 pt before choosing an axis, then fail immediately for vertical;

@@ -104,7 +104,8 @@ struct ComposerPillRowsFitTests {
           JumpToLatestPill(isShown: jump.shown) {}
             .modifier(record("floatingJump"))
             .offset(y: -(44 + ComposerTunables.pillGap.value))
-        }
+        },
+        btw: { EmptyView() }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)
@@ -184,7 +185,8 @@ struct ComposerCallPillRowTests {
         queued: { EmptyView() },
         queuedProbe: { EmptyView() },
         rowJump: { JumpToLatestPill(isShown: false, collapsesSlot: $0) {} },
-        floatingJump: { JumpToLatestPill(isShown: false) {} }
+        floatingJump: { JumpToLatestPill(isShown: false) {} },
+        btw: { EmptyView() }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)
@@ -208,6 +210,60 @@ struct ComposerCallPillRowTests {
     #expect(abs(call.maxX - rows.maxX) < 0.5, "The call pill ends where the rows do: \(label)")
     #expect(abs(activity.minX - rows.minX) < 0.5, "Background work keeps the leading edge: \(label)")
     #expect((activity.maxY <= call.minY) == stacks, "Stacked: \(stacks): \(label)")
+  }
+}
+
+/// The /btw answer pill shares the leading edge and stacks above the row
+/// when the layout narrows, mirroring ComposerCallPillRowTests style.
+@MainActor
+@Suite(.serialized)
+struct ComposerBtwPillRowTests {
+  @Test(arguments: [
+    (320, DynamicTypeSize.accessibility3, true),
+    (402, DynamicTypeSize.large, false),
+  ] as [(CGFloat, DynamicTypeSize, Bool)])
+  func theBtwPillSharesLeadingEdgeAndStacks(screen: CGFloat, size: DynamicTypeSize, stacks: Bool) async throws {
+    let frames = LockIsolated<[String: CGRect]>([:])
+    func record(_ key: String) -> some ViewModifier { GeometryRecord(key: key, frames: frames) }
+    let root = VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      ComposerPillRows(
+        hasActivity: true,
+        hasBtw: true,
+        hasQueued: false,
+        activity: { BackgroundWorkCapsuleSpace(agents: 0, shells: 1).modifier(record("activity")) },
+        activityProbe: { BackgroundWorkCapsuleSpace(agents: 0, shells: 1) },
+        goal: { EmptyView() },
+        goalProbe: { EmptyView() },
+        call: { EmptyView() },
+        queued: { EmptyView() },
+        queuedProbe: { EmptyView() },
+        rowJump: { JumpToLatestPill(isShown: false, collapsesSlot: $0) {} },
+        floatingJump: { JumpToLatestPill(isShown: false) {} },
+        btw: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") }.modifier(record("btw")) }
+      )
+      .modifier(record("rows"))
+      .padding(.horizontal, ComposerTunables.horizontalMargin.value)
+    }
+    .environment(\.dynamicTypeSize, size)
+
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.frame = CGRect(x: 0, y: 0, width: screen, height: 500)
+    let host = UIHostingController(rootView: root)
+    window.rootViewController = host
+    window.makeKeyAndVisible()
+    defer { window.isHidden = true }
+    for _ in 0..<12 {
+      host.view.layoutIfNeeded()
+      try await Task.sleep(for: .milliseconds(60))
+    }
+    let shown = frames.value
+    let label = "\(screen) pt, \(size): \(shown)"
+    let rows = try #require(shown["rows"]), activity = try #require(shown["activity"]), btw = try #require(shown["btw"])
+    #expect(abs(btw.minX - rows.minX) < 0.5, "Btw pill shares the leading edge: \(label)")
+    #expect(abs(activity.maxX - rows.maxX) < 0.5, "Activity keeps the trailing edge: \(label)")
+    #expect((activity.maxY <= btw.minY) == stacks, "Stacked: \(stacks): \(label)")
   }
 }
 

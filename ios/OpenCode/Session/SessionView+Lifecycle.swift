@@ -63,6 +63,10 @@ extension SessionView {
     }
     .onChange(of: store.taskIdentity) { _, _ in
       cancelImageImport()
+      endTextFocus()
+      heldComposerPresentation = nil
+      sheetRestoresFocus = false
+      store.btw = nil
       scrollEdgeBridge.resetShowsJumpButton()
       attachmentMenuRestoresFocus = false
       attachmentMenuPress.cancelled()

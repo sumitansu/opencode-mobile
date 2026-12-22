@@ -240,10 +240,18 @@ extension SessionFeature.State {
     }
 
     nonisolated struct BtwState: Equatable, Sendable {
+      enum PillPhase: Hashable, Sendable { case working, answered, failed }
       var question: String
       var answer: String? = nil
       var error: String? = nil
       var isLoading = false
+
+      /// The composer pill's state: working until the answer lands.
+      var pillPhase: PillPhase {
+        if error != nil { return .failed }
+        if let answer, !answer.isEmpty { return .answered }
+        return .working
+      }
     }
 
     var contextLimit: Int? {

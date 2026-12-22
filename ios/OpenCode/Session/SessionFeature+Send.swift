@@ -346,7 +346,7 @@ extension SessionFeature {
         return .merge(stopDictating, .send(.sessionMenu(.compactTapped)))
       }
       if cmd.name.lowercased() == ComposerLocalCommands.btwName {
-        // `/btw` answers as a quick side question in a popup, not as a
+        // `/btw` answers as a quick side question in a pill, not as a
         // server command and not in the transcript.
         guard let existingSessionID else {
           state.draftState = savedDraft
@@ -361,7 +361,6 @@ extension SessionFeature {
         }
         state.sharedSessionID = nil
         state.btw = State.BtwState(question: question, isLoading: true)
-        state.activePicker = .btw
         let server = state.server
         let prompt = ComposerLocalCommands.btwInstructions + "\n\n" + question
         return .merge(

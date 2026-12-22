@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The pills above the composer (p551). One row whenever the pills
-/// themselves fit: background work on the left; a call's status, queued
-/// messages and Jump to latest on the right, each keeping its side as the others come and go.
+/// themselves fit: background work and the /btw answer pill on the left;
+/// a call's status, queued messages and Jump to latest on the right, each
+/// keeping its side as the others come and go.
 /// They stack only when the two pills overflow the row at their full width
 /// (large text). Jump to latest never decides that, and never decides where
 /// it stands: each layout is measured with its slot open, so its coming and
@@ -10,7 +11,7 @@ import SwiftUI
 /// when that row has room for it too, its slot open only while it shows;
 /// otherwise it floats above the rows' trailing end, clear of every pill,
 /// as it floats over the composer without pills.
-struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View>: View {
+struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View, Btw: View>: View {
   let hasActivity: Bool
   /// The goal capsule stands right of background work.
   var hasGoal = false
@@ -33,6 +34,9 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
   let rowJump: (_ collapses: Bool) -> RowJump
   /// Jump to latest floating over its rows' top trailing corner.
   @ViewBuilder let floatingJump: () -> FloatingJump
+  /// The /btw answer pill, leading side beside the goal capsule.
+  var hasBtw = false
+  @ViewBuilder let btw: () -> Btw
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -54,6 +58,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
     HStack(spacing: 8) {
       if hasActivity { activity() }
       if hasGoal { goal() }
+      if hasBtw { btw() }
       Spacer(minLength: 0)
       // One group, so a closed jump slot leaves no gap at the trailing edge.
       HStack(spacing: 0) {
@@ -73,6 +78,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
     HStack(spacing: 8) {
       if hasActivity { activityProbe() }
       if hasGoal { goalProbe() }
+      if hasBtw { btw() }
       Spacer(minLength: 0)
       HStack(spacing: 0) {
         if hasCall { call() }
@@ -92,6 +98,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
     return VStack(alignment: .trailing, spacing: ComposerTunables.pillGap.value) {
       if hasActivity { activity().frame(maxWidth: .infinity, alignment: .leading) }
       if hasGoal { goal().frame(maxWidth: .infinity, alignment: .leading) }
+      if hasBtw { btw().frame(maxWidth: .infinity, alignment: .leading) }
       if hasCall { call().frame(maxWidth: .infinity, alignment: .trailing) }
       if hasQueued {
         ZStack(alignment: .trailing) {

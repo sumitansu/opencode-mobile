@@ -215,9 +215,11 @@ struct ComposerImplicitAutocompleteTests {
     #expect(generated?.sessionID == session.id)
     #expect(generated?.prompt.hasPrefix(ComposerLocalCommands.btwInstructions) == true)
     #expect(generated?.prompt.hasSuffix("\n\nnote this is background context") == true)
-    #expect(store.state.activePicker == .btw)
+    // send no longer auto-opens activePicker; pill persists after answer lands
     #expect(store.state.btw?.question == "note this is background context")
     #expect(store.state.btw?.answer == "A quick **answer**.")
+    #expect(store.state.btw?.isLoading == false)
+    // pill persists with checkmark after answer arrives
     #expect(store.state.btw?.isLoading == false)
   }
 

@@ -101,6 +101,7 @@ private struct DirectoryPickerContent: View {
         selectButton(route: route, directory: directory)
       }
     }
+    .padding(.top, 12)
     .padding(.horizontal, 12)
     .frame(minHeight: 56)
   }
@@ -267,6 +268,7 @@ struct LevelPickerSheet: View {
           .buttonStyle(.plain)
       }
     }
+    .padding(.top, 12)
     .padding(.horizontal, 12)
     .frame(minHeight: 56)
   }
@@ -364,6 +366,7 @@ struct BtwAnswerSheet: View {
           .buttonStyle(.plain)
       }
     }
+    .padding(.top, 12)
     .padding(.horizontal, 12)
     .frame(minHeight: 56)
   }

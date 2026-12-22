@@ -264,6 +264,14 @@ extra attempts; the identity is observational only (network-resilience.md).
 
 ## Trailing control
 
+### Command Picker Integration
+
+- **/btw**: Sends the question asynchronously via the generate endpoint. A working pill appears above the composer (like goal/subagent pills). The pill displays a checkmark when the answer arrives. Tapping the pill opens a transient `BtwAnswerSheet` (failures open with an error). The pill remains after sheet dismissal and clears when switching sessions or starting a new `/btw`.
+- **Session Switch Reset**: Switching sessions resets the composer to its minimised state at the bottom, clearing focus and presentation states.
+- **Popup Headroom**: Command picker popups (e.g., `/cd`, `/thinking`, `/effort`) have increased top headroom to ensure titles clear the pull tab.
+- **/cd**: Opens a folder browser with back/forward navigation and Select action.
+- **/thinking** and **/effort**: Open a popup to select the model's thinking level.
+
 - The composer never offers a call, Voice set up or not: calling isn't a composer
   action, dictation is (Ryan, Simon and Sebastian, #mooey). Calls start from the
   drawer's Call button ([drawer-and-settings.md](drawer-and-settings.md)), Siri,

@@ -21,6 +21,8 @@ struct ComposerKeyboardMorph<Content: View>: View {
   let expanded: Bool
   let pinned: Bool
   let reducedMotion: Bool
+  /// Resets the row's layout state when the session switches.
+  let resetID: AnyHashable
   @ViewBuilder var content: Content
   @State private var keyboard = ComposerKeyboardProgress()
   /// `pinned` on the keyboard's curve: a draft or panel holding the row
@@ -73,6 +75,14 @@ struct ComposerKeyboardMorph<Content: View>: View {
         // Already open with the keyboard: nothing moves.
         let animation = pinned && keyboard.progress > 0.99 ? nil : DockedKeyboard.focusAnimation
         withAnimation(animation) { pinnedProgress = pinned ? 1 : 0 }
+      }
+      .onChange(of: resetID) { _, _ in
+        withTransaction(Transaction(animation: nil)) {
+          focusProgress = 0
+          pinnedProgress = nil
+          reducedExpanded = expanded
+          keyboard.snapToRest()
+        }
       }
       #if DEBUG
       .onChange(of: expanded) { _, expanded in
@@ -327,14 +337,17 @@ final class ComposerKeyboardProgress {
   /// leaving for another session): the composer rests as if it were down.
   private var excluded: Bool { DrawerKeyboardHold.excludesKeyboard }
 
+  /// Drops the row to rest in the same frame, like the card.
+  func snapToRest() {
+    animations += 1
+    animatedUntil = 0
+    isAnimating = false
+    if progress != 0 { withTransaction(Transaction(animation: nil)) { progress = 0 } }
+  }
+
   /// Excluded, the composer drops to rest in the same frame, like the card.
   func exclusionChanged() {
-    if excluded {
-      animations += 1
-      animatedUntil = 0
-      isAnimating = false
-      if progress != 0 { withTransaction(Transaction(animation: nil)) { progress = 0 } }
-    }
+    if excluded { snapToRest() }
     wake()
   }
 

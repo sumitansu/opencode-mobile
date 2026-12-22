@@ -731,8 +731,37 @@ struct ComposerSendLabel: View {
     .animation(Motion.swap.animation(enabled ? .enter : .exit, reduceMotion: reducedMotion), value: enabled)
   }
 }
-
 /// A glass pill above the composer: background work or pending messages.
+
+/// A /btw composer pill: working (running glyph), answered (goal check), or failed (exclamation).
+/// Tap sets `activePicker = .btw` so the answer sheet opens over the composer.
+struct BtwPill: View {
+  let btw: SessionFeature.State.BtwState
+  var action: () -> Void
+
+  var body: some View {
+    ComposerPillLabel(title: btw.question) {
+      switch btw.pillPhase {
+      case .working:
+        AgentActivityGlyph(source: .running, size: 18)
+          .accessibilityHidden(true)
+      case .answered:
+        GoalGlyph(status: .complete, size: 18)
+          .accessibilityHidden(true)
+      case .failed:
+        Image(systemName: "exclamationmark.triangle")
+          .font(.subheadline)
+          .foregroundStyle(.red)
+          .accessibilityHidden(true)
+      }
+    }
+    .foregroundStyle(.primary)
+    .accessibilityIdentifier("btw-pill")
+    .contentShape(.rect)
+    .onTapGesture(perform: action)
+  }
+
+
 struct ComposerPillLabel<Leading: View>: View {
   let title: String
   var rolls = false

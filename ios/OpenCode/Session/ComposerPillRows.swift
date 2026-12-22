@@ -11,7 +11,7 @@ import SwiftUI
 /// when that row has room for it too, its slot open only while it shows;
 /// otherwise it floats above the rows' trailing end, clear of every pill,
 /// as it floats over the composer without pills.
-struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View, Btw: View>: View {
+struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalProbe: View, Call: View, Queued: View, QueuedProbe: View, RowJump: View, FloatingJump: View, Btw: View, BtwProbe: View>: View {
   let hasActivity: Bool
   /// The goal capsule stands right of background work.
   var hasGoal = false
@@ -37,6 +37,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
   /// The /btw answer pill, leading side beside the goal capsule.
   var hasBtw = false
   @ViewBuilder let btw: () -> Btw
+  @ViewBuilder let btwProbe: () -> BtwProbe
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -78,7 +79,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
     HStack(spacing: 8) {
       if hasActivity { activityProbe() }
       if hasGoal { goalProbe() }
-      if hasBtw { btw() }
+      if hasBtw { btwProbe() }
       Spacer(minLength: 0)
       HStack(spacing: 0) {
         if hasCall { call() }
@@ -99,6 +100,7 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
       if hasActivity { activity().frame(maxWidth: .infinity, alignment: .leading) }
       if hasGoal { goal().frame(maxWidth: .infinity, alignment: .leading) }
       if hasBtw { btw().frame(maxWidth: .infinity, alignment: .leading) }
+      if hasBtw { btwProbe().frame(maxWidth: .infinity, alignment: .leading) }
       if hasCall { call().frame(maxWidth: .infinity, alignment: .trailing) }
       if hasQueued {
         ZStack(alignment: .trailing) {

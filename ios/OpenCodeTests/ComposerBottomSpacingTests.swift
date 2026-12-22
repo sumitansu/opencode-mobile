@@ -105,7 +105,8 @@ struct ComposerPillRowsFitTests {
             .modifier(record("floatingJump"))
             .offset(y: -(44 + ComposerTunables.pillGap.value))
         },
-        btw: { EmptyView() }
+        btw: { EmptyView() },
+        btwProbe: { EmptyView() }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)
@@ -186,7 +187,8 @@ struct ComposerCallPillRowTests {
         queuedProbe: { EmptyView() },
         rowJump: { JumpToLatestPill(isShown: false, collapsesSlot: $0) {} },
         floatingJump: { JumpToLatestPill(isShown: false) {} },
-        btw: { EmptyView() }
+        btw: { EmptyView() },
+        btwProbe: { EmptyView() }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)
@@ -240,7 +242,8 @@ struct ComposerBtwPillRowTests {
         queuedProbe: { EmptyView() },
         rowJump: { JumpToLatestPill(isShown: false, collapsesSlot: $0) {} },
         floatingJump: { JumpToLatestPill(isShown: false) {} },
-        btw: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") }.modifier(record("btw")) }
+        btw: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") }.modifier(record("btw")) },
+        btwProbe: { EmptyView() }
       )
       .modifier(record("rows"))
       .padding(.horizontal, ComposerTunables.horizontalMargin.value)

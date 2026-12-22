@@ -260,7 +260,8 @@ extension SessionView {
             .modifier(OrbClearanceLift(clearance: orbClearance, base: 44 + ComposerTunables.pillGap.value))
         },
         hasBtw: btw != nil && !showsGoal && !showsBackgroundWork,
-        btw: { if let btw { BtwPill(btw: btw) { store.activePicker = .btw } } }
+        btw: { if let btw { BtwPill(btw: btw, action: { store.activePicker = .btw }) } },
+        btwProbe: { if let btw { BtwPill(btw: btw) {} } }
       )
     }
   }

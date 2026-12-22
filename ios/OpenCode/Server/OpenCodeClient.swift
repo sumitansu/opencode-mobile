@@ -127,6 +127,8 @@ nonisolated struct OpenCodeClient: Sendable {
   var setAlwaysNotify: @Sendable (_ server: OpenCodeServer, _ sessionID: String, _ callbackURL: URL?) async throws(OpenCodeClientError) -> Void
   /// Queues a compaction; it runs after the session's current run.
   var compactSession: @Sendable (_ server: OpenCodeServer, _ sessionID: String) async throws(OpenCodeClientError) -> Void
+  /// A transient answer about the conversation, not added to its transcript.
+  var generate: @Sendable (_ server: OpenCodeServer, _ sessionID: String, _ prompt: String) async throws(OpenCodeClientError) -> String
   /// Undoes from a message on (V2's `revert/stage`, as the TUI's `/undo`):
   /// it and what followed are hidden, and their file changes rolled back,
   /// until the next prompt drops them or `clearRevert` brings them back.
@@ -250,6 +252,7 @@ nonisolated extension OpenCodeClient: DependencyKey, TestDependencyKey {
     unarchiveSession: requestUnarchiveSession,
     setAlwaysNotify: requestSetAlwaysNotify,
     compactSession: requestCompactSession,
+    generate: requestGenerate,
     stageRevert: requestStageRevert,
     clearRevert: requestClearRevert,
     forkSession: requestForkSession,
@@ -296,6 +299,7 @@ nonisolated extension OpenCodeClient: DependencyKey, TestDependencyKey {
     client.cancelJob = { _, _ in }
     client.defaultDirectory = { _ in nil }
     client.moveSession = { _, _, _ throws(OpenCodeClientError) in throw OpenCodeClientError(message: "Unstubbed") }
+    client.generate = { _, _, _ throws(OpenCodeClientError) in throw OpenCodeClientError(message: "Unstubbed") }
     client.serverCapabilities = { _ in OpenCodeServerCapabilities(location: nil, mcpServers: [], skills: [], accounts: []) }
     client.setMCPConnected = { _, _, _ in }
     client.startIntegrationOAuth = { _, _ throws(OpenCodeClientError) in throw OpenCodeClientError(message: "Unstubbed") }

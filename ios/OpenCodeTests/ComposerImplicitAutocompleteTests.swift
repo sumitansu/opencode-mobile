@@ -193,30 +193,116 @@ struct ComposerImplicitAutocompleteTests {
 
   @Test
   func sendingTypedLocalCommandBtwWithText() async {
-    let idleGate = AsyncStream<Void>.makeStream()
-    let captured = Mutex<(name: String, text: String)?>(nil)
+    let captured = Mutex<(sessionID: String, prompt: String)?>(nil)
     let store = makeStore(
       exhaustive: false,
       configureState: {
         $0.draft = "/btw note this is background context"
       },
       configureDependencies: {
-        $0.openCodeClient.sendCommand = { _, _, name, text, _, _ in
-          captured.withLock { $0 = (name: name, text: text) }
-        }
-        $0.openCodeClient.waitForIdle = { _, _ in
-          for await _ in idleGate.stream { break }
+        $0.openCodeClient.generate = { _, sessionID, prompt in
+          captured.withLock { $0 = (sessionID: sessionID, prompt: prompt) }
+          return "A quick **answer**."
         }
       }
     )
 
     await store.send(.sendTapped)
-    await store.receive(\.autocomplete.commandFinished)
+    await store.receive(\.btwAnswerLoaded)
     await store.skipInFlightEffects()
 
-    let sent = captured.withLock { $0 }
-    #expect(sent?.name == "btw")
-    #expect(sent?.text == "note this is background context")
+    let generated = captured.withLock { $0 }
+    #expect(generated?.sessionID == session.id)
+    #expect(generated?.prompt.hasPrefix(ComposerLocalCommands.btwInstructions) == true)
+    #expect(generated?.prompt.hasSuffix("\n\nnote this is background context") == true)
+    #expect(store.state.activePicker == .btw)
+    #expect(store.state.btw?.question == "note this is background context")
+    #expect(store.state.btw?.answer == "A quick **answer**.")
+    #expect(store.state.btw?.isLoading == false)
+  }
+
+  @Test
+  func spaceActivatingCdOpensDirectoryPicker() async {
+    let store = makeStore(
+      exhaustive: false,
+      configureState: {
+        $0.autocomplete.loadedCommandsDirectoryKey = session.directory
+        $0.autocomplete.loadedCatalogDirectoryKey = session.directory
+      }
+    )
+
+    await store.send(\.binding.draft, "/cd")
+    await store.send(\.binding.draft, "/cd ")
+    #expect(store.state.draft == "")
+    #expect(store.state.activePicker == .directory)
+    #expect(store.state.folderBrowser?.routes.map(\.path) == [nil])
+    #expect(store.state.autocomplete.chips.isEmpty)
+  }
+
+  @Test
+  func rowTapOnThinkingOpensLevelPicker() async {
+    let store = makeStore(
+      exhaustive: false,
+      configureState: {
+        $0.autocomplete.loadedCommandsDirectoryKey = session.directory
+        $0.autocomplete.loadedCatalogDirectoryKey = session.directory
+      }
+    )
+
+    await store.send(\.binding.draft, "/thi")
+    #expect(store.state.autocomplete.rows.contains { $0.id == "command:thinking" })
+    await store.send(.autocomplete(.rowChosen("command:thinking")))
+    #expect(store.state.draft == "")
+    #expect(store.state.activePicker == .effort)
+    #expect(store.state.autocomplete.chips.isEmpty)
+  }
+
+  @Test
+  func spaceActivatingEffortOpensLevelPicker() async {
+    let store = makeStore(
+      exhaustive: false,
+      configureState: {
+        $0.autocomplete.loadedCommandsDirectoryKey = session.directory
+        $0.autocomplete.loadedCatalogDirectoryKey = session.directory
+      }
+    )
+
+    await store.send(\.binding.draft, "/effort")
+    await store.send(\.binding.draft, "/effort ")
+    #expect(store.state.draft == "")
+    #expect(store.state.activePicker == .effort)
+    #expect(store.state.autocomplete.chips.isEmpty)
+  }
+
+  @Test
+  func choosingAFolderForTheCdPickerMovesTheSession() async {
+    let captured = Mutex<(sessionID: String, directory: String)?>(nil)
+    let store = makeStore(
+      exhaustive: false,
+      configureState: {
+        $0.activePicker = .directory
+        $0.folderBrowser = FolderBrowserFeature.State(server: server, routes: [.init(path: nil)])
+      },
+      configureDependencies: {
+        $0.openCodeClient.moveSession = { _, sessionID, directory in
+          captured.withLock { $0 = (sessionID: sessionID, directory: directory) }
+        }
+        $0.openCodeClient.modelCatalog = { _, _ in
+          OpenCodeModelCatalog(models: [], defaultModel: nil)
+        }
+      }
+    )
+
+    await store.send(.folderBrowser(.presented(.delegate(.selected("/srv/new")))))
+    await store.receive(\.directoryMoveFinished)
+    await store.skipInFlightEffects()
+
+    let moved = captured.withLock { $0 }
+    #expect(moved?.sessionID == session.id)
+    #expect(moved?.directory == "/srv/new")
+    #expect(store.state.session?.directory == "/srv/new")
+    #expect(store.state.activePicker == nil)
+    #expect(store.state.isMovingDirectory == false)
   }
 
   @Test

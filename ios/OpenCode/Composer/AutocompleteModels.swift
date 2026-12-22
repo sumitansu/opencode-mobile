@@ -57,13 +57,28 @@ nonisolated struct OpenCodeAutocompleteCommand: Equatable, Hashable, Codable, Se
 /// catalog doesn't list them.
 nonisolated enum ComposerLocalCommands {
   static let compactName = "compact"
+  static let btwName = "btw"
+  static let cdName = "cd"
+  static let thinkingName = "thinking"
+  static let effortName = "effort"
 
   static let defaults: [OpenCodeAutocompleteCommand] = [
-    OpenCodeAutocompleteCommand(name: "btw", description: "By the way — add background context"),
-    OpenCodeAutocompleteCommand(name: "cd", description: "List or change directory"),
-    OpenCodeAutocompleteCommand(name: "thinking", description: "Share a thought before responding"),
+    OpenCodeAutocompleteCommand(name: btwName, description: "Ask a quick side question"),
+    OpenCodeAutocompleteCommand(name: cdName, description: "Change directory"),
+    OpenCodeAutocompleteCommand(name: thinkingName, description: "Set reasoning effort"),
+    OpenCodeAutocompleteCommand(name: effortName, description: "Set reasoning effort"),
     OpenCodeAutocompleteCommand(name: compactName, description: "Summarize this session"),
   ]
+
+  static let btwInstructions = "The user is asking a quick side question about the conversation so far. Answer directly and concisely in markdown from what you already know. Do not call any tools and do not take any actions."
+
+  /// Commands that open a picker instead of becoming a sent command when chosen.
+  static func pickerCommand(_ name: String) -> String? {
+    switch name.lowercased() {
+    case cdName, thinkingName, effortName: name.lowercased()
+    default: nil
+    }
+  }
 
   /// The server's catalog first, then any local command it didn't list.
   static func merged(_ server: [OpenCodeAutocompleteCommand]) -> [OpenCodeAutocompleteCommand] {

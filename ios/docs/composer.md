@@ -1024,6 +1024,14 @@ extra attempts; the identity is observational only (network-resilience.md).
   detection is caret-aware (`AutocompleteTrigger.detect(in:chips:caretUTF16Offset:)`), and a
   single backspace at or inside a chip deletes the chip whole while multi-character
   selections delete normally and prune chips in `draftChanged`.
+- Built-in commands `/cd`, `/thinking`, and `/effort` open pickers instead of becoming
+  chips when chosen or space-committed: `/cd` (`DirectoryPickerSheet`) browses the
+  server's folders from its default location with back/forward history and Select
+  (moving the open session through `moveSession`, or choosing the draft's folder), and
+  `/thinking`/`/effort` (`LevelPickerSheet`) list the current model's `ModelLevelScale`
+  levels. `/btw <question>` answers through `POST /api/session/{id}/generate` in a
+  transient `BtwAnswerSheet` popup, never the transcript. Typed `/cd <path>` and
+  `/thinking <text>` still send as server commands.
 - Sending maps `@skill`, `@agent`, and `@file` chips onto `POST /api/session/{id}/prompt`
   (`PromptAutocompleteMentions`: `skills`, `agents`, and `files` with UTF-16 `Prompt.Mention`
   spans computed against the exact trimmed, location-prefixed sent string; `@file` chips

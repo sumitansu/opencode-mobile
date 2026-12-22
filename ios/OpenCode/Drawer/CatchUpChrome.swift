@@ -72,23 +72,32 @@ struct CatchUpChrome: View {
       HStack(spacing: 12) {
         Button { onDismiss(.keepUnread) } label: {
           Text("Keep Unread")
+            .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .openCodeGlass(in: .capsule, interactive: true)
+            .openCodeTapTarget()
         }
-        .openCodeSecondaryButton()
+        .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityShowsLargeContentViewer {
           Text("Keep Unread")
         }
         Button { onDismiss(.markRead) } label: {
           Text("Mark as Read")
+            .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity)
+            .foregroundStyle(ThemePalette.sendButtonForeground)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .openCodeGlass(in: .capsule, interactive: true, tint: ThemePalette.accent)
+            .openCodeTapTarget()
         }
-        .openCodePrimaryButton()
-        .tint(Color(uiColor: CatchUpMetrics.readControlColor))
+        .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityShowsLargeContentViewer {
           Text("Mark as Read")

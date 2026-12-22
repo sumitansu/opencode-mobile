@@ -509,11 +509,8 @@ struct ComposerAutocompleteTests {
     }
 
     // Rows should contain local command chips even before server catalog loads.
-    #expect(store.state.autocomplete.rows.count >= 4)
-    #expect(store.state.autocomplete.rows.contains { $0.id == "command:btw" })
-    #expect(store.state.autocomplete.rows.contains { $0.id == "command:cd" })
-    #expect(store.state.autocomplete.rows.contains { $0.id == "command:thinking" })
-    #expect(store.state.autocomplete.rows.contains { $0.id == "command:compact" })
+    let ids = Set(store.state.autocomplete.rows.map(\.id))
+    #expect(ids.isSuperset(of: ["command:btw", "command:cd", "command:thinking", "command:effort", "command:compact"]))
   }
 
   @Test

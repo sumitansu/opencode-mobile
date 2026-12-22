@@ -161,15 +161,66 @@ extension SessionFeature {
       return reduceAutocomplete(action, &state)
 
     case .projectPickerDismissed:
-      // Folders are browsed only while the Project sheet is open. Cleared
-      // once it has gone, so its stack never changes while it slides away.
-      if state.activePicker != .project { state.folderBrowser = nil }
+      // Folders are browsed only while the Project or `/cd` sheet is open.
+      // Cleared once it has gone, so its stack never changes while it slides away.
+      if state.activePicker != .project, state.activePicker != .directory { state.folderBrowser = nil }
+      if state.activePicker != .directory {
+        state.directoryMoveError = nil
+        state.isMovingDirectory = false
+      }
       // Session Media's history reads end with its sheet.
       if state.activePicker != .media { state.sessionMedia = nil }
+      // `/btw`'s answer lives only while its popup is open.
+      if state.activePicker != .btw { state.btw = nil }
       return .none
 
     case let .folderBrowser(.presented(.delegate(.selected(directory)))):
-      return .send(.projectPicked(.folder(directory, among: state.projects)))
+      guard state.activePicker == .directory else {
+        return .send(.projectPicked(.folder(directory, among: state.projects)))
+      }
+      state.directoryMoveError = nil
+      guard let session = state.session else {
+        return .send(.projectPicked(.folder(directory, among: state.projects)))
+      }
+      guard session.directory != directory else {
+        state.activePicker = nil
+        return .none
+      }
+      state.isMovingDirectory = true
+      let server = state.server
+      let sessionID = session.id
+      return .run { send in
+        do throws(OpenCodeClientError) {
+          try await openCodeClient.moveSession(server, sessionID, directory)
+          await send(.directoryMoveFinished(sessionID: sessionID, directory: directory, nil))
+        } catch {
+          await send(.directoryMoveFinished(sessionID: sessionID, directory: directory, error))
+        }
+      }
+      .cancellable(id: CancelID.directoryMove, cancelInFlight: true)
+
+    case let .directoryMoveFinished(sessionID, directory, error):
+      state.isMovingDirectory = false
+      guard let error else {
+        state.activePicker = nil
+        return sessionMoved(sessionID, to: directory, in: &state)
+      }
+      AppLog.send.error("\(sessionID) couldn’t move to \(directory): \(error.logSummary)")
+      state.directoryMoveError = error.message
+      haptics.play(.error)
+      return .none
+
+    case let .btwAnswerLoaded(result):
+      guard state.btw != nil else { return .none }
+      state.btw?.isLoading = false
+      switch result {
+      case let .success(text):
+        state.btw?.answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      case let .failure(error):
+        state.btw?.error = error.message
+        haptics.play(.error)
+      }
+      return .none
 
     case .folderBrowser:
       return .none

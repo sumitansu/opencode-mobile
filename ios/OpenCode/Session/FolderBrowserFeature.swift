@@ -22,9 +22,17 @@ struct FolderBrowserFeature {
   @ObservableState
   struct State: Equatable {
     var server: OpenCodeServer
-    /// The Project sheet's navigation path.
+    /// The Project sheet's navigation path, or the folder history stack in
+    /// the `/cd` picker.
     var routes: [Route] = []
+    /// Folders left by Back, in the order Forward returns to them (`/cd`).
+    var forwardRoutes: [Route] = []
     var listings: [Route: Listing] = [:]
+
+    /// The folder currently shown by the `/cd` history stack.
+    var currentRoute: Route? { routes.last }
+    var canGoBack: Bool { routes.count > 1 }
+    var canGoForward: Bool { !forwardRoutes.isEmpty }
 
     /// A route's absolute path, once known.
     func directory(_ route: Route) -> String? {
@@ -48,6 +56,10 @@ struct FolderBrowserFeature {
     case listed(Route, Result<OpenCodeDirectoryListing, OpenCodeClientError>)
     /// A folder above the current one, from the title menu.
     case ancestorTapped(String)
+    /// Opens a folder from the current one, clearing any Forward history.
+    case folderOpened(String)
+    case backTapped
+    case forwardTapped
     case selectTapped(Route)
     case delegate(Delegate)
 
@@ -88,6 +100,7 @@ struct FolderBrowserFeature {
         return .none
 
       case let .ancestorTapped(path):
+        state.forwardRoutes = []
         if let index = state.routes.lastIndex(where: { state.directory($0) == path }) {
           state.routes.removeSubrange((index + 1)...)
         } else {
@@ -97,6 +110,27 @@ struct FolderBrowserFeature {
           if state.listings[route] == nil { return load(route, &state) }
         }
         return .none
+
+      case let .folderOpened(folder):
+        let route = Route(path: folder)
+        state.forwardRoutes = []
+        state.routes.append(route)
+        guard state.listings[route] == nil else { return .none }
+        return load(route, &state)
+
+      case .backTapped:
+        guard state.routes.count > 1 else { return .none }
+        let leaving = state.routes.removeLast()
+        state.forwardRoutes.insert(leaving, at: 0)
+        guard let route = state.currentRoute, state.listings[route] == nil else { return .none }
+        return load(route, &state)
+
+      case .forwardTapped:
+        guard let next = state.forwardRoutes.first else { return .none }
+        state.forwardRoutes.removeFirst()
+        state.routes.append(next)
+        guard state.listings[next] == nil else { return .none }
+        return load(next, &state)
 
       case let .selectTapped(route):
         guard state.canSelect(route), let directory = state.directory(route) else { return .none }

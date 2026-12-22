@@ -17,6 +17,14 @@ struct ComposerKeyboardStepHold: ViewModifier {
       .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
         step.keyboardChanged(note)
       }
+      // A hidden keyboard or a foreground return has no glide to finish: a
+      // hold left mid-glide would park the composer above the bottom.
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+        step.stop()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+        step.stop()
+      }
       .onDisappear { step.stop() }
   }
 

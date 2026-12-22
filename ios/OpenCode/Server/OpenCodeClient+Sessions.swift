@@ -272,6 +272,27 @@ nonisolated extension OpenCodeClient {
   }
 
   @concurrent
+  static func requestGenerate(
+    _ server: OpenCodeServer,
+    sessionID: String,
+    prompt: String
+  ) async throws(OpenCodeClientError) -> String {
+    struct Body: Encodable { var prompt: String }
+    struct Response: Decodable, Sendable {
+      struct Content: Decodable, Sendable { var text: String }
+      var data: Content
+    }
+    let response: Response = try await request(
+      path: "/api/session/\(sessionID)/generate",
+      method: "POST",
+      body: encodedBody(Body(prompt: prompt)),
+      timeout: 60,
+      server: server
+    )
+    return response.data.text
+  }
+
+  @concurrent
   static func requestStageRevert(
     _ server: OpenCodeServer,
     sessionID: String,

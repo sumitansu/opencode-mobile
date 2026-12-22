@@ -273,6 +273,7 @@ extension PlaygroundFixtureEngine {
           self?.emit(.messageInvalidated(sessionID: sessionID))
         }
       },
+      generate: { _, _, _ in "" },
       stageRevert: { [weak self] _, sessionID, messageID in
         await MainActor.run {
           if let idx = self?.sessions.firstIndex(where: { $0.id == sessionID }) {

@@ -219,9 +219,9 @@ nonisolated struct CatchUpSpring: Equatable, Sendable {
 
 /// Layout shared by the catch-up chrome (SwiftUI) and the inset cards (UIKit).
 enum CatchUpMetrics {
-  static let readColor = UIColor(red: 0.08, green: 0.57, blue: 0.42, alpha: 1)
-  static let readControlColor = UIColor(red: 0.06, green: 0.46, blue: 0.34, alpha: 1)
-  static let keepColor = UIColor(red: 0.34, green: 0.38, blue: 0.52, alpha: 1)
+  static let readColor = ThemePalette.uiAccent
+  static let readControlColor = ThemePalette.uiAccent
+  static let keepColor = ThemePalette.uiSecondaryText
   static let headerHeight: CGFloat = 52
   static let footerHeight: CGFloat = 74
   static var sideInset: CGFloat { CatchUpTunables.sideInset.value }

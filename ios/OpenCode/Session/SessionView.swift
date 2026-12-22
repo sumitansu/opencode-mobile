@@ -413,6 +413,9 @@ struct SessionView: View {
       switch picker {
       case .model: modelPicker
       case .project: projectPicker
+      case .directory: DirectoryPickerSheet(store: store)
+      case .effort: LevelPickerSheet(store: store)
+      case .btw: BtwAnswerSheet(store: store)
       case .requests: RequestReviewView(store: store)
       case .session: SessionSheetView(store: store, context: listContext)
       case .media:

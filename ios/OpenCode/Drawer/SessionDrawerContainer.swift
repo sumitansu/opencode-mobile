@@ -207,6 +207,7 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
   var pendingExitSnapshot: UIView?
   var pendingTopPinnedScroll: UIScrollView?
   var modeAnimator: UIViewPropertyAnimator?
+  nonisolated(unsafe) private var staleInsetObservers: [NSObjectProtocol] = []
   lazy var drawerTouchRecovery = TouchRecovery(owner: .drawer, inspect: { [weak self] in
     self?.drawerTouchFault
   }, release: { [weak self] in
@@ -524,7 +525,31 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
     contentHost.view.isUserInteractionEnabled = !isPresented
     isContentSuspended = isPresented
     contentHost.safeAreaRegions = DrawerKeyboardHold.excludesKeyboard ? .container : .all
+    for name in [UIResponder.keyboardDidHideNotification, UIApplication.didBecomeActiveNotification] {
+      staleInsetObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.clearStaleKeyboardInset() }
+      })
+    }
     if sidebarShown != nil { layoutSidebar(animated: false) }
+  }
+
+  nonisolated deinit {
+    for observer in staleInsetObservers { NotificationCenter.default.removeObserver(observer) }
+  }
+
+  /// UIKit can leave the hosting controller's keyboard safe-area inset behind
+  /// after the keyboard goes: the composer then parks a keyboard's height
+  /// above the bottom, mid-screen. Reapplying the regions makes the hosting
+  /// controller read the keyboard guide again.
+  private func clearStaleKeyboardInset() {
+    guard isViewLoaded, catchUp == nil, contentHost.safeAreaRegions == .all,
+          let window = view.window,
+          DockedKeyboard.frameInScreen.map({ $0.height <= 1 || $0.minY >= window.screen.bounds.maxY - 1 }) ?? true,
+          contentHost.view.safeAreaInsets.bottom > window.safeAreaInsets.bottom + 1
+    else { return }
+    contentHost.safeAreaRegions = .container
+    contentHost.safeAreaRegions = .all
+    contentHost.view.setNeedsLayout()
   }
 
   func update(

@@ -300,6 +300,11 @@ struct SessionFeature {
     var catchUpFamilyDrafts: [String: DraftState] = [:]
     /// Mutually exclusive sheets: an optional enum can never present both.
     var activePicker: ActivePicker?
+    /// The `/cd` picker's last move error, shown in its sheet.
+    var directoryMoveError: String?
+    var isMovingDirectory = false
+    /// The `/btw` popup: the question, and its answer or failure.
+    var btw: BtwState?
     /// Edit's undo is on its way (`stageRevert`).
     var isUndoingLastMessage = false
     /// A voice call that starts on this session and can retarget across sessions.
@@ -711,6 +716,10 @@ struct SessionFeature {
     case projectButtonTapped
     /// The Project sheet finished sliding away.
     case projectPickerDismissed
+    /// The `/cd` picker's chosen folder: the session's move landed or failed.
+    case directoryMoveFinished(sessionID: String, directory: String, OpenCodeClientError?)
+    /// The `/btw` answer arrived or failed.
+    case btwAnswerLoaded(Result<String, OpenCodeClientError>)
     case projectPicked(OpenCodeProject)
     /// A recent project above a draft's composer was tapped.
     case draftProjectTapped(OpenCodeProject)

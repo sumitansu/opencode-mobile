@@ -345,6 +345,38 @@ extension SessionFeature {
         }
         return .merge(stopDictating, .send(.sessionMenu(.compactTapped)))
       }
+      if cmd.name.lowercased() == ComposerLocalCommands.btwName {
+        // `/btw` answers as a quick side question in a popup, not as a
+        // server command and not in the transcript.
+        guard let existingSessionID else {
+          state.draftState = savedDraft
+          haptics.play(.error)
+          return .none
+        }
+        let question = cmd.argumentsText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else {
+          state.draftState = savedDraft
+          haptics.play(.error)
+          return .none
+        }
+        state.sharedSessionID = nil
+        state.btw = State.BtwState(question: question, isLoading: true)
+        state.activePicker = .btw
+        let server = state.server
+        let prompt = ComposerLocalCommands.btwInstructions + "\n\n" + question
+        return .merge(
+          stopDictating,
+          .run { send in
+            do throws(OpenCodeClientError) {
+              let answer = try await openCodeClient.generate(server, existingSessionID, prompt)
+              await send(.btwAnswerLoaded(.success(answer)))
+            } catch {
+              await send(.btwAnswerLoaded(.failure(error)))
+            }
+          }
+          .cancellable(id: CancelID.btwGenerate, cancelInFlight: true)
+        )
+      }
       let clientSessionID: String? = if existingSessionID == nil {
         state.sharedSessionID ?? state.callSessionID ?? serverID.sessionID()
       } else {

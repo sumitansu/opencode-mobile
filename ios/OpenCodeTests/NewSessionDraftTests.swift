@@ -782,6 +782,58 @@ struct NewSessionDraftTests {
     #expect(OpenCodeProject.folder("/", among: projects).name == "/")
   }
 
+  @Test func folderHistoryGoesBackForwardAndClearsForwardOnOpen() async {
+    let code = FolderBrowserFeature.Route(path: "/srv/code")
+    let lantern = FolderBrowserFeature.Route(path: "/srv/code/lantern")
+    let root = FolderBrowserFeature.Route(path: "/")
+    var state = FolderBrowserFeature.State(server: server, routes: [start, code])
+    state.listings[start] = .loaded(listing("/srv", ["/srv/code"]))
+    state.listings[code] = .loaded(listing("/srv/code", ["/srv/code/lantern"]))
+    let store = TestStore(initialState: state) { FolderBrowserFeature() } withDependencies: {
+      $0.openCodeClient.listDirectory = { _, path in
+        OpenCodeDirectoryListing(directory: path ?? "/", folders: [])
+      }
+    }
+    #expect(store.state.canGoBack)
+    #expect(!store.state.canGoForward)
+    await store.send(.backTapped) {
+      $0.routes = [self.start]
+      $0.forwardRoutes = [code]
+    }
+    #expect(!store.state.canGoBack)
+    #expect(store.state.canGoForward)
+    await store.send(.forwardTapped) {
+      $0.routes = [self.start, code]
+      $0.forwardRoutes = []
+    }
+    await store.send(.backTapped) {
+      $0.routes = [self.start]
+      $0.forwardRoutes = [code]
+    }
+    // Opening a folder from here clears Forward and loads the new folder.
+    await store.send(.folderOpened("/srv/code/lantern")) {
+      $0.routes = [self.start, lantern]
+      $0.forwardRoutes = []
+      $0.listings[lantern] = .loading
+    }
+    await store.receive(\.listed) {
+      $0.listings[lantern] = .loaded(self.listing("/srv/code/lantern", []))
+    }
+    // Climbing clears Forward too.
+    await store.send(.backTapped) {
+      $0.routes = [self.start]
+      $0.forwardRoutes = [lantern]
+    }
+    await store.send(.ancestorTapped("/")) {
+      $0.routes = [root]
+      $0.forwardRoutes = []
+      $0.listings[root] = .loading
+    }
+    await store.receive(\.listed) {
+      $0.listings[root] = .loaded(self.listing("/", []))
+    }
+  }
+
   @Test func theTitleMenuClimbsToAnyFolderAbove() async {
     var state = FolderBrowserFeature.State(server: server)
     let code = FolderBrowserFeature.Route(path: "/srv/code")

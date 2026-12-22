@@ -849,10 +849,35 @@ enum ComposerAutocompleteReducer {
     else { return .none }
 
     let ns = state.draft as NSString
-    var range = trigger.nsRange
+    let triggerRange = trigger.nsRange
+    var range = triggerRange
     guard range.location != NSNotFound, NSMaxRange(range) <= ns.length else { return .none }
     if consumingSpace, NSMaxRange(range) < ns.length, ns.character(at: NSMaxRange(range)) == 0x20 {
       range.length += 1
+    }
+    // `/cd`, `/thinking` and `/effort` open a picker when chosen (or when a
+    // space ends the token), as long as nothing but whitespace follows them.
+    if let command = ComposerLocalCommands.pickerCommand(commandName(for: item)),
+       trigger.mode == .command, triggerRange.location == 0,
+       onlyWhitespace(from: NSMaxRange(triggerRange), in: ns) {
+      let wasSearching = state.autocomplete.isSearchingFiles
+      let wasSearchingSessions = state.autocomplete.sessionSearch != nil
+      state.draft = ""
+      state.autocomplete.setCaret(offset: 0, draftLength: 0)
+      state.autocomplete.closePopover(dismissed: false)
+      haptics.play(.tap)
+      switch command {
+      case ComposerLocalCommands.cdName:
+        state.openDirectoryPicker()
+      default:
+        state.openLevelPicker()
+      }
+      let cancelEffect: Effect<SessionFeature.Action> = .merge(
+        wasSearching ? .cancel(id: cancelFilesID) : .none,
+        wasSearchingSessions ? .cancel(id: cancelSessionsID) : .none,
+        .cancel(id: cancelAutoRunID)
+      )
+      return cancelEffect
     }
 
     let chip = ComposerAutocompleteChip(id: uuid(), item: item)
@@ -889,5 +914,20 @@ enum ComposerAutocompleteReducer {
       )
     }
     return cancelEffect
+  }
+
+  private static func commandName(for item: AutocompleteItem) -> String {
+    if case let .command(command) = item.payload { return command.name }
+    return ""
+  }
+
+  private static func onlyWhitespace(from start: Int, in ns: NSString) -> Bool {
+    guard start <= ns.length else { return false }
+    var index = start
+    while index < ns.length {
+      if !AutocompleteTrigger.isWhitespaceUTF16(ns.character(at: index)) { return false }
+      index += 1
+    }
+    return true
   }
 }

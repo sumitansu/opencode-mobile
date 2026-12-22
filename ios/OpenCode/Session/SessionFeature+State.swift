@@ -235,8 +235,15 @@ extension SessionFeature.State {
     }
 
     enum ActivePicker: String, Identifiable, Equatable {
-      case model, project, requests, session, media
+      case model, project, requests, session, media, directory, effort, btw
       var id: String { rawValue }
+    }
+
+    nonisolated struct BtwState: Equatable, Sendable {
+      var question: String
+      var answer: String? = nil
+      var error: String? = nil
+      var isLoading = false
     }
 
     var contextLimit: Int? {
@@ -314,6 +321,21 @@ extension SessionFeature.State {
       activePicker = .project
       projectFilter = ""
       folderBrowser = FolderBrowserFeature.State(server: server)
+    }
+
+    /// The `/cd` picker: the server's folders, starting at its default location.
+    mutating func openDirectoryPicker() {
+      activePicker = .directory
+      directoryMoveError = nil
+      isMovingDirectory = false
+      var browser = FolderBrowserFeature.State(server: server)
+      browser.routes = [FolderBrowserFeature.Route(path: nil)]
+      folderBrowser = browser
+    }
+
+    /// `/thinking` and `/effort` share the current model's level list.
+    mutating func openLevelPicker() {
+      activePicker = .effort
     }
 
     /// Typed admission and queued prompts bridge gaps in server execution;

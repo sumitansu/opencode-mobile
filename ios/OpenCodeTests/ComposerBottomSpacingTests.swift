@@ -231,7 +231,6 @@ struct ComposerBtwPillRowTests {
       Spacer(minLength: 0)
       ComposerPillRows(
         hasActivity: true,
-        hasBtw: true,
         hasQueued: false,
         activity: { BackgroundWorkCapsuleSpace(agents: 0, shells: 1).modifier(record("activity")) },
         activityProbe: { BackgroundWorkCapsuleSpace(agents: 0, shells: 1) },
@@ -242,6 +241,7 @@ struct ComposerBtwPillRowTests {
         queuedProbe: { EmptyView() },
         rowJump: { JumpToLatestPill(isShown: false, collapsesSlot: $0) {} },
         floatingJump: { JumpToLatestPill(isShown: false) {} },
+        hasBtw: true,
         btw: { ComposerPillLabel(title: "/btw answer", rolls: false) { Image(systemName: "answer.circle") }.modifier(record("btw")) },
         btwProbe: { EmptyView() }
       )

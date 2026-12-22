@@ -731,8 +731,6 @@ struct ComposerSendLabel: View {
     .animation(Motion.swap.animation(enabled ? .enter : .exit, reduceMotion: reducedMotion), value: enabled)
   }
 }
-/// A glass pill above the composer: background work or pending messages.
-
 /// A /btw composer pill: working (running glyph), answered (goal check), or failed (exclamation).
 /// Tap sets `activePicker = .btw` so the answer sheet opens over the composer.
 struct BtwPill: View {
@@ -760,8 +758,9 @@ struct BtwPill: View {
     .contentShape(.rect)
     .onTapGesture(perform: action)
   }
+}
 
-
+/// A glass pill above the composer: background work or pending messages.
 struct ComposerPillLabel<Leading: View>: View {
   let title: String
   var rolls = false

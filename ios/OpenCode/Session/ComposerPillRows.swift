@@ -100,7 +100,6 @@ struct ComposerPillRows<Activity: View, ActivityProbe: View, Goal: View, GoalPro
       if hasActivity { activity().frame(maxWidth: .infinity, alignment: .leading) }
       if hasGoal { goal().frame(maxWidth: .infinity, alignment: .leading) }
       if hasBtw { btw().frame(maxWidth: .infinity, alignment: .leading) }
-      if hasBtw { btwProbe().frame(maxWidth: .infinity, alignment: .leading) }
       if hasCall { call().frame(maxWidth: .infinity, alignment: .trailing) }
       if hasQueued {
         ZStack(alignment: .trailing) {

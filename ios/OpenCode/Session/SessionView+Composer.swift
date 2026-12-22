@@ -261,7 +261,7 @@ extension SessionView {
         },
         hasBtw: btw != nil && !showsGoal && !showsBackgroundWork,
         btw: { if let btw { BtwPill(btw: btw, action: { store.activePicker = .btw }) } },
-        btwProbe: { if let btw { BtwPill(btw: btw) {} } }
+        btwProbe: { if let btw { BtwPill(btw: btw, action: {}) } }
       )
     }
   }

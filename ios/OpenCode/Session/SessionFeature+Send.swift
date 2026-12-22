@@ -360,7 +360,8 @@ extension SessionFeature {
           return .none
         }
         state.sharedSessionID = nil
-        state.btw = State.BtwState(question: question, isLoading: true)
+        let btwID = uuid()
+        state.btw = State.BtwState(id: btwID, question: question, isLoading: true)
         let server = state.server
         let prompt = ComposerLocalCommands.btwInstructions + "\n\n" + question
         return .merge(
@@ -368,9 +369,9 @@ extension SessionFeature {
           .run { send in
             do throws(OpenCodeClientError) {
               let answer = try await openCodeClient.generate(server, existingSessionID, prompt)
-              await send(.btwAnswerLoaded(.success(answer)))
+              await send(.btwAnswerLoaded(id: btwID, .success(answer)))
             } catch {
-              await send(.btwAnswerLoaded(.failure(error)))
+              await send(.btwAnswerLoaded(id: btwID, .failure(error)))
             }
           }
           .cancellable(id: CancelID.btwGenerate, cancelInFlight: true)

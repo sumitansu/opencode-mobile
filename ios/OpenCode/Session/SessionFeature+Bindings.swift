@@ -208,17 +208,30 @@ extension SessionFeature {
       haptics.play(.error)
       return .none
 
-    case let .btwAnswerLoaded(result):
-      guard state.btw != nil else { return .none }
-      state.btw?.isLoading = false
+    case let .btwAnswerLoaded(id, result):
+      guard var btw = state.btw, btw.id == id else { return .none }
+      btw.isLoading = false
       switch result {
       case let .success(text):
-        state.btw?.answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if answer.isEmpty {
+          btw.error = State.BtwState.noAnswerMessage
+          haptics.play(.error)
+        } else {
+          btw.answer = answer
+        }
       case let .failure(error):
-        state.btw?.error = error.message
+        btw.error = error.message
         haptics.play(.error)
       }
+      state.btw = btw
       return .none
+
+    case .btwDismissed:
+      guard state.btw?.isFinished == true else { return .none }
+      state.btw = nil
+      state.activePicker = nil
+      return .cancel(id: CancelID.btwGenerate)
 
     case .folderBrowser:
       return .none

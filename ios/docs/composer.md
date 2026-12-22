@@ -266,7 +266,7 @@ extra attempts; the identity is observational only (network-resilience.md).
 
 ### Command Picker Integration
 
-- **/btw**: Sends the question asynchronously via the generate endpoint. A working pill appears above the composer (like goal/subagent pills). The pill displays a checkmark when the answer arrives. Tapping the pill opens a transient `BtwAnswerSheet` (failures open with an error). The pill remains after sheet dismissal and clears when switching sessions or starting a new `/btw`.
+- **/btw**: Sends the question asynchronously via the generate endpoint. A working pill appears above the composer (like goal/subagent pills). The pill displays a checkmark when the answer arrives, or a warning on failure. Tapping the pill opens the `BtwAnswerSheet` popup, which can't be swiped away. Close is disabled until the answer or failure lands and then clears both the popup and the pill. The pill and answer persist across sheet dismissal and session switches, and a new `/btw` replaces the old one.
 - **Session Switch Reset**: Switching sessions resets the composer to its minimised state at the bottom, clearing focus and presentation states.
 - **Popup Headroom**: Command picker popups (e.g., `/cd`, `/thinking`, `/effort`) have increased top headroom to ensure titles clear the pull tab.
 - **/cd**: Opens a folder browser with back/forward navigation and Select action.
@@ -1038,7 +1038,8 @@ extra attempts; the identity is observational only (network-resilience.md).
   (moving the open session through `moveSession`, or choosing the draft's folder), and
   `/thinking`/`/effort` (`LevelPickerSheet`) list the current model's `ModelLevelScale`
   levels. `/btw <question>` answers through `POST /api/session/{id}/generate` in a
-  transient `BtwAnswerSheet` popup, never the transcript. Typed `/cd <path>` and
+  `BtwAnswerSheet` popup that stays until Close once the answer or failure lands, never
+  the transcript; the pill and its answer also survive session switches. Typed `/cd <path>` and
   `/thinking <text>` still send as server commands.
 - Sending maps `@skill`, `@agent`, and `@file` chips onto `POST /api/session/{id}/prompt`
   (`PromptAutocompleteMentions`: `skills`, `agents`, and `files` with UTF-16 `Prompt.Mention`

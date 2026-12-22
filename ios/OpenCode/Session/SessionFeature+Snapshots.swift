@@ -37,6 +37,9 @@ extension SessionFeature {
     /// What was on screen as the reader left, for the New divider.
     var seenItemIDs: Set<String>
     var hasUnseenItems = false
+    /// The `/btw` pill and the family's other pills, back when the session reopens.
+    var btw: State.BtwState?
+    var familyBtw: [String: State.BtwState] = [:]
 
     init?(_ state: State) {
       guard let session = state.session else { return nil }
@@ -79,6 +82,8 @@ extension SessionFeature {
       } else {
         seenItemIDs = Self.seenTail(state.items[...])
       }
+      btw = state.btw
+      familyBtw = state.familyBtw
     }
 
     /// The New divider goes after the last row the reader saw, so only the
@@ -101,6 +106,14 @@ extension SessionFeature {
       }
       state.familySessions = family
       state.familyReadAt = familyReadAt
+      var restoredBtw = btw
+      restoredBtw?.markInterrupted()
+      state.btw = restoredBtw
+      state.familyBtw = familyBtw.mapValues { saved in
+        var saved = saved
+        saved.markInterrupted()
+        return saved
+      }
       state.permissionRequests = permissions
       state.formRequests = forms
       state.formAnswers = Dictionary(uniqueKeysWithValues: forms.map { ($0.id, formAnswers[$0.id] ?? $0.defaultAnswers) })

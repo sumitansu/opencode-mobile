@@ -241,6 +241,9 @@ extension SessionFeature.State {
 
     nonisolated struct BtwState: Equatable, Sendable {
       enum PillPhase: Hashable, Sendable { case working, answered, failed }
+      static let noAnswerMessage = "Couldn’t get an answer"
+      /// Names one generate request, so a stale answer can't land on a newer pill.
+      var id = UUID()
       var question: String
       var answer: String? = nil
       var error: String? = nil
@@ -251,6 +254,17 @@ extension SessionFeature.State {
         if error != nil { return .failed }
         if let answer, !answer.isEmpty { return .answered }
         return .working
+      }
+
+      /// Close works only once the request has settled.
+      var isFinished: Bool { !isLoading && pillPhase != .working }
+
+      /// The request died with its screen (or a snapshot), so it can't finish.
+      mutating func markInterrupted() {
+        guard isLoading else { return }
+        isLoading = false
+        error = Self.noAnswerMessage
+        id = UUID()
       }
     }
 

@@ -219,8 +219,8 @@ struct ComposerImplicitAutocompleteTests {
     #expect(store.state.btw?.question == "note this is background context")
     #expect(store.state.btw?.answer == "A quick **answer**.")
     #expect(store.state.btw?.isLoading == false)
-    // pill persists with checkmark after answer arrives
-    #expect(store.state.btw?.isLoading == false)
+    #expect(store.state.btw?.pillPhase == .answered)
+    #expect(store.state.btw?.isFinished == true)
   }
 
   @Test

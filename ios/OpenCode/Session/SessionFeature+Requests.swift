@@ -94,7 +94,7 @@ extension SessionFeature {
     case let .requestsConnectionChanged(isAvailable):
       // A catalogue failure can land after SSE connected. Even a repeated
       // healthy snapshot earns one retry; the loading guard coalesces it.
-      let models = isAvailable && state.modelsLoadError != nil ? loadModelsIfNeeded(&state) : .none
+      let models = isAvailable ? loadModelsIfNeeded(&state) : .none
       guard state.requestsConnectionIsAvailable != isAvailable else { return models }
       state.requestsConnectionIsAvailable = isAvailable
       state.streamIsHealthy = isAvailable && state.streamIsHealthy

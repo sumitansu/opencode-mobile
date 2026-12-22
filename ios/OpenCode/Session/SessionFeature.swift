@@ -305,6 +305,9 @@ struct SessionFeature {
     var isMovingDirectory = false
     /// The `/btw` popup: the question, and its answer or failure.
     var btw: BtwState?
+    /// Pills still waiting in this family's other sessions, kept while
+    /// another is on screen.
+    var familyBtw: [String: BtwState] = [:]
     /// Edit's undo is on its way (`stageRevert`).
     var isUndoingLastMessage = false
     /// A voice call that starts on this session and can retarget across sessions.
@@ -718,8 +721,10 @@ struct SessionFeature {
     case projectPickerDismissed
     /// The `/cd` picker's chosen folder: the session's move landed or failed.
     case directoryMoveFinished(sessionID: String, directory: String, OpenCodeClientError?)
-    /// The `/btw` answer arrived or failed.
-    case btwAnswerLoaded(Result<String, OpenCodeClientError>)
+    /// The `/btw` answer arrived or failed for `id`.
+    case btwAnswerLoaded(id: UUID, Result<String, OpenCodeClientError>)
+    /// The `/btw` popup's Close button; only acts once the answer or failure landed.
+    case btwDismissed
     case projectPicked(OpenCodeProject)
     /// A recent project above a draft's composer was tapped.
     case draftProjectTapped(OpenCodeProject)

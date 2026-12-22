@@ -210,6 +210,18 @@ extension SessionFeature {
       // was typed beside it stays in this session's composer.
       let carried = state.carriedDictation
       state.familyDrafts[current.id] = state.sessionComposer
+      // Each session keeps its own `/btw` pill; an in-flight answer can't
+      // follow the screen to another session.
+      if var leaving = state.btw {
+        leaving.markInterrupted()
+        state.familyBtw[current.id] = leaving
+      }
+      if var returning = state.familyBtw.removeValue(forKey: selected.id) {
+        returning.markInterrupted()
+        state.btw = returning
+      } else {
+        state.btw = nil
+      }
       state.sendAfterUploads = nil
       forgetSharedSend(&state)
       // The sheet acts on one session: its in-flight work must not land on
@@ -301,6 +313,7 @@ extension SessionFeature {
         .cancel(id: CancelID.autocompleteCommandWait),
         .cancel(id: CancelID.revert),
         .cancel(id: CancelID.windowReset),
+        .cancel(id: CancelID.btwGenerate),
         .cancel(id: SessionSheetFeature.CancelID.autoRenameFailure),
         endedCall,
         closesPage,

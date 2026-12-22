@@ -227,7 +227,7 @@ extension SessionFeature {
       // A failed first read used to leave the chip on its slug until the
       // picker was opened. Retry after contact returns, even if a transcript
       // refresh is already in flight. Keep any last-known display names.
-      let models = state.modelsLoadError != nil ? loadModelsIfNeeded(&state) : .none
+      let models = loadModelsIfNeeded(&state)
       // A new socket epoch invalidates delta accumulators, not rendered
       // parts: unfinished text/tools are still absent from REST. Keep their
       // row protection until reconciliation can echo them or the run ends.
@@ -564,7 +564,7 @@ extension SessionFeature {
         if state.hasRenderedFirstContentFrame, state.isSceneActive { state.noteLeaving() }
         return .merge(releaseDictationHold(.left), leaveScreen(&state))
       }
-      let models = state.modelsLoadError != nil ? loadModelsIfNeeded(&state) : .none
+      let models = loadModelsIfNeeded(&state)
       guard state.hasRenderedFirstContentFrame else {
         if state.initialTranscriptIsFresh, state.newMessagesBaseline != nil {
           state.updateNewMessagesMark(settles: true)

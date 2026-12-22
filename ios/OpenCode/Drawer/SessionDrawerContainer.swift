@@ -543,6 +543,7 @@ final class SessionDrawerViewController<Content: View, Drawer: View, Chrome: Vie
   /// above the bottom, mid-screen. Reapplying the regions makes the hosting
   /// controller read the keyboard guide again.
   private func clearStaleKeyboardInset() {
+    guard !DrawerKeyboardMonitor.shared.isKeyboardOnScreen else { return }
     guard isViewLoaded, catchUp == nil, contentHost.safeAreaRegions == .all,
           let window = view.window,
           contentHost.view.safeAreaInsets.bottom > window.safeAreaInsets.bottom + 1

@@ -66,7 +66,6 @@ extension SessionView {
       endTextFocus()
       heldComposerPresentation = nil
       sheetRestoresFocus = false
-      store.btw = nil
       scrollEdgeBridge.resetShowsJumpButton()
       attachmentMenuRestoresFocus = false
       attachmentMenuPress.cancelled()

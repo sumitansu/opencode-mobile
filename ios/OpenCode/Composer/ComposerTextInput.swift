@@ -103,13 +103,14 @@ struct ComposerTextInput: UIViewRepresentable {
     if view.accessibilityLabel != accessibilityLabel { view.accessibilityLabel = accessibilityLabel }
     syncMeasuredState(of: view, animatesHeight: animatesHeight)
     autocompleteBridge?.sync(in: view)
-    if isFocused != view.isFirstResponder {
+    let currentIsFocused = isFocused
+    if currentIsFocused != view.isFirstResponder {
       // Changing the responder inside a view update makes UIKit ask the
       // hosting view about focus, which re-enters this update: SwiftUI
       // reports a graph cycle and the main thread stalls. Settle it after.
       DispatchQueue.main.async { [weak view, coordinator] in
         guard let view, view.window != nil else { return }
-        let wantsFocus = coordinator.parent.isFocused
+        let wantsFocus = currentIsFocused
         // Never under something that takes its touches (the open drawer,
         // Settings over the session): the keyboard would rise over it.
         if wantsFocus, !view.isFirstResponder, view.isReachable { view.becomeFirstResponder() }

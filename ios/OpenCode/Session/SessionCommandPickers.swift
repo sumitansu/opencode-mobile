@@ -338,7 +338,7 @@ struct BtwAnswerSheet: View {
   var body: some View {
     ThemedPickerSheet { surface in
       VStack(spacing: 0) {
-        topBar(surface)
+        topBar(surface, canClose: store.btw?.isFinished == true)
         Rectangle()
           .fill(surface.border)
           .frame(height: 0.5)
@@ -346,9 +346,10 @@ struct BtwAnswerSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+    .interactiveDismissDisabled(true)
   }
 
-  private func topBar(_ surface: SettingsThemeSurface) -> some View {
+  private func topBar(_ surface: SettingsThemeSurface, canClose: Bool) -> some View {
     ZStack {
       Text("By the way")
         .font(.headline)
@@ -356,14 +357,15 @@ struct BtwAnswerSheet: View {
 
       HStack {
         Spacer()
-        Button("Close") { store.activePicker = nil }
+        Button("Close") { store.send(.btwDismissed) }
           .font(.subheadline.weight(.semibold))
-          .foregroundStyle(surface.accent)
+          .foregroundStyle(canClose ? surface.accent : surface.tertiaryText)
           .padding(.horizontal, 12)
           .frame(minHeight: 32)
-          .openCodeGlass(in: .capsule, interactive: true)
+          .openCodeGlass(in: .capsule, interactive: canClose)
           .openCodeTapTarget()
           .buttonStyle(.plain)
+          .disabled(!canClose)
       }
     }
     .padding(.top, 12)

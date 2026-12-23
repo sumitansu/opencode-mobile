@@ -141,7 +141,8 @@ final class DrawerPinDrag: NSObject, UIDropInteractionDelegate {
     }
     // Measure an actual visible row cell's height (Dynamic Type aware) to get the real
     // row pitch; fall back to shipped default when no collection view is open.
-    if let cell = visibleKeyedCells(in: collectionView).first(where: { case .row = $0.0 })?.1 {
+    if let cell = visibleKeyedCells(in: collectionView)
+      .first(where: { if case .row = $0.0 { return true } else { return false } })?.1 {
       cachedRowStride = cell.bounds.height + DrawerTunables.rowGap.value
     } else {
       cachedRowStride = DrawerMetrics.rowHeight + DrawerTunables.rowGap.value

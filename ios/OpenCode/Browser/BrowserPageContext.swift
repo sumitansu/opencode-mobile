@@ -79,7 +79,7 @@ nonisolated extension OpenCodePromptPresentation {
   }
 
   static func removingPageBlock(_ text: String) -> String {
-    guard let range = text.range(of: #"\s*<page url="[^"]*"[^>]*>(?:(?!</page>)[\s\S])*</page>\s*$", options: .regularExpression) else { return text }
+    guard let range = text.range(of: #"\s*<page url="[^"]*"[^>]*>(?:(?!</page>)[\s\S])*</page>\s*$"#, options: .regularExpression) else { return text }
     return String(text[..<range.lowerBound])
   }
 

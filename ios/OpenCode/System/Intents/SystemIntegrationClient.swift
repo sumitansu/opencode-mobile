@@ -246,9 +246,10 @@ nonisolated enum SystemIntegrationEffects {
         directory.write()
         await index(server, previous: previous)
         // Siri's phrases offer the sessions and projects, not their order.
-        if previous.map({ Set($0.sessions) }) != Set(server.sessions)
-          || (previous?.projects ?? []).sorted { $0.id < $1.id } != server.projects.sorted { $0.id < $1.id }
-          || currentChanged {
+        let sessionsChanged = previous.map { Set($0.sessions) } != Set(server.sessions)
+        let oldProjects = (previous?.projects ?? []).sorted { $0.id < $1.id }
+        let newProjects = server.projects.sorted { $0.id < $1.id }
+        if sessionsChanged || oldProjects != newProjects || currentChanged {
           OpenCodeShortcuts.updateAppShortcutParameters()
         }
       }

@@ -47,7 +47,7 @@ extension DrawerPinDrag {
     let keyed = visibleKeyedCells(in: collectionView)
     // Measure the real row pitch (Dynamic Type aware) so the geometry uses the
     // current trait environment, not the shipped default.
-    if let cell = keyed.first(where: { case .row = $0.0 })?.1 {
+    if let cell = keyed.first(where: { if case .row = $0.0 { return true } else { return false } })?.1 {
       cachedRowStride = cell.bounds.height + DrawerTunables.rowGap.value
     }
     let stride = rowStride

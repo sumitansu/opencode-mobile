@@ -227,7 +227,31 @@ from pathlib import Path
 lib, mb_path, ma_path, out_dir, want_strip = sys.argv[1], sys.argv[2], sys.argv[3], Path(sys.argv[4]), int(sys.argv[5])
 mb = json.loads(Path(mb_path).read_text())
 ma = json.loads(Path(ma_path).read_text())
-for b_item, a_item in zip(mb, ma):
+
+def keyed(items):
+    out = {}
+    for item in items:
+        key = (item.get("moment"), item.get("crop"))
+        if key in out:
+            raise SystemExit(f"record-moment: couldn’t match manifests: duplicate clip {key}")
+        out[key] = item
+    return out
+
+mb_by_key = keyed(mb)
+ma_by_key = keyed(ma)
+before_only = sorted(set(mb_by_key) - set(ma_by_key), key=str)
+after_only = sorted(set(ma_by_key) - set(mb_by_key), key=str)
+if before_only or after_only:
+    raise SystemExit(
+        f"record-moment: couldn’t match manifests: before-only={before_only}, after-only={after_only}"
+    )
+for key, a_item in ma_by_key.items():
+    b_item = mb_by_key[key]
+    if b_item.get("speed") != a_item.get("speed"):
+        raise SystemExit(
+            f"record-moment: couldn’t match manifests: speed differs for {key} "
+            f"(before {b_item.get('speed')}, after {a_item.get('speed')})"
+        )
     a_vid = Path(a_item["video"])
     stem = a_vid.stem
     cmp_mp4 = out_dir / f"{stem}-compare.mp4"
@@ -241,6 +265,7 @@ for b_item, a_item in zip(mb, ma):
         a_item["compareStrip"] = str(strip_png)
     a_item["compareMetrics"] = json.loads(out)
 Path(ma_path).write_text(json.dumps(ma, indent=2) + "\n")
+print(f"record-moment: matched {len(ma_by_key)} clips")
 PY
   fi
 done

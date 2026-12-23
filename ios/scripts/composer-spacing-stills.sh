@@ -18,7 +18,10 @@ mkdir -p "$out"
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 scripts/session-lab.py --port $port serve > "$out/session-lab.log" 2>&1 &
 lab=$!
-trap 'kill $lab 2>/dev/null' EXIT
+appearance_was=$(xcrun simctl ui "$SIM_UDID" appearance 2>/dev/null || print light)
+# However this ends (a failed build, ^C): stop the lab and restore the simulator's
+# appearance and status bar.
+trap 'kill $lab 2>/dev/null; xcrun simctl status_bar "$SIM_UDID" clear >/dev/null 2>&1 || true; xcrun simctl ui "$SIM_UDID" appearance $appearance_was >/dev/null 2>&1 || true' EXIT
 for _ in {1..80}; do
   [[ $(curl -s -o /dev/null -m 1 -w '%{http_code}' http://127.0.0.1:$port/lab/state) == 200 ]] && break
   sleep 0.1
@@ -34,6 +37,5 @@ xcodebuild test-without-building "${xcb[@]}" -parallel-testing-enabled NO -resul
   -only-testing:OpenCodeUITests/ComposerBottomSpacingStillsTests/testEachBottomSpacingOption 2>&1 \
   | grep --line-buffered -E "COMPOSER-SPACING|^[0-9]-|^option|Test Case .*(passed|failed|skipped)|error:|Executed|\*\* TEST"
 rc=${pipestatus[1]}
-xcrun simctl status_bar "$SIM_UDID" clear
 print "composer-spacing-stills: exit $rc (stills in $out)"
 exit $rc

@@ -27,15 +27,15 @@ fi
 # One git pass instead of a git log and a git diff per commit (about 1 s instead of
 # about 60 s). Each commit prints its message between markers that carry its own
 # hash (a message can't contain its own commit's hash, so it can't fake a marker),
-# then its numstat against the first parent, with the excluded files filtered by git
-# before rename detection, as the per-commit `git diff` did. --full-history --sparse
-# keeps commits whose whole diff is excluded; log.showRoot=false counts a parentless
-# commit as zero lines. Capturing the output first makes a git failure fail the
-# script instead of printing a baseline version.
+# then its numstat against the first parent. Excluded files are ignored by the awk
+# line counter rather than filtered by git, so a commit whose whole diff is
+# excluded still gets its version bump. --full-history --sparse keeps pathspec-only
+# commits; log.showRoot=false counts a parentless commit as zero lines. Capturing
+# the output first makes a git failure fail the script instead of printing a
+# baseline version.
 history=$(git -c log.showRoot=false log --reverse --first-parent --full-history \
     --diff-merges=first-parent --numstat --format='@@C@@ %H%n%B%n@@E@@ %H' \
-    "$BASE_COMMIT..$target" -- . \
-    ':(exclude)*.pbxproj' ':(exclude)*.resolved' ':(exclude)*.lock' ':(exclude)*.lockb' ':(exclude)**/bun.lock')
+    "$BASE_COMMIT..$target" -- .)
 
 printf '%s\n' "$history" | awk -v base="$BASE_VERSION" -v minor_lines="$MINOR_LINES" '
 BEGIN { split(base, v, "."); major = v[1]; minor = v[2]; patch = v[3] }
@@ -57,5 +57,8 @@ in_message {
   first = 0
   next
 }
-$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { lines += $1 + $2 }
+$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ {
+  if ($3 ~ /\.(pbxproj|resolved|lock|lockb)$/ || $3 ~ /(^|\/)bun\.lock$/) next
+  lines += $1 + $2
+}
 END { bump(); print major "." minor "." patch }'

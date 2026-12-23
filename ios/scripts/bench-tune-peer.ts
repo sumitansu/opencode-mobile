@@ -1,14 +1,17 @@
 // Runs inside mac-sim-lease; a local server is paired only to this leased simulator.
 import { writeFileSync } from 'node:fs'
-const { createTuneServer } = await import(process.env.BENCH_SERVER ?? './tune-server')
-const server=createTuneServer({port:4881,phonePort:4882,code:'PERF341',noTailnet:true,noLan:true,capturesDir:'.lab-output/tune-perf/captures',boardConfig:null})
 const sim=async(...args:string[])=>{const p=Bun.spawn(['xcrun','simctl',...args],{stdout:'ignore',stderr:'inherit'});if(await p.exited)throw Error(`simctl ${args[0]} failed`)}
 let finish!:()=>void
-const done=new Promise<void>(resolve=>finish=resolve)
-const control=Bun.serve({hostname:'127.0.0.1',port:4883,fetch(req){if(new URL(req.url).pathname==='/done')finish();return new Response('ready')}})
-const timer=setTimeout(finish,600000)
+let server: { stop(): void } | undefined
+let control: { stop(force?: boolean): void } | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
 let ready = false
 try {
+  const { createTuneServer } = await import(process.env.BENCH_SERVER ?? './tune-server')
+  server=createTuneServer({port:4881,phonePort:4882,code:'PERF341',noTailnet:true,noLan:true,capturesDir:'.lab-output/tune-perf/captures',boardConfig:null})
+  const done=new Promise<void>(resolve=>finish=resolve)
+  control=Bun.serve({hostname:'127.0.0.1',port:4883,fetch(req){if(new URL(req.url).pathname==='/done')finish();return new Response('ready')}})
+  timer=setTimeout(finish,600000)
   const began = Date.now()
   await sim('terminate',process.env.SIM_UDID!,'ai.opencode.mobilecode').catch(()=>{})
   await sim('install',process.env.SIM_UDID!,process.env.BENCH_APP??'.lab-output/Bench.app')
@@ -30,5 +33,5 @@ try {
   }).join('\n')); await log.exited
 } finally {
   if (!ready && process.env.BENCH_READY_FIFO) writeFileSync(process.env.BENCH_READY_FIFO, 'failed\n')
-  clearTimeout(timer);control.stop(true);server.stop();await sim('terminate',process.env.SIM_UDID!,'ai.opencode.mobilecode').catch(()=>{})
+  clearTimeout(timer);control?.stop(true);server?.stop();await sim('terminate',process.env.SIM_UDID!,'ai.opencode.mobilecode').catch(()=>{})
 }

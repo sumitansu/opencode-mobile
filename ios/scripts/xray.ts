@@ -467,12 +467,13 @@ function formatDiffMarkdown(diff: ReturnType<typeof buildCaptureDiff>): string {
 function parseArgs(argv: string[]) {
   const positional: string[] = []
   const flags: Record<string, string | boolean> = {}
+  const valueFlags = new Set(['scale', 'udid', 'tune', 'title', 'port', 'id', 'video'])
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a.startsWith('--')) {
       const key = a.slice(2)
       const next = argv[i + 1]
-      if (next && !next.startsWith('--')) {
+      if (valueFlags.has(key) && next !== undefined && !next.startsWith('--')) {
         flags[key] = next
         i++
       } else {
@@ -601,79 +602,83 @@ async function runCaptureCommand(positional: string[], flags: Record<string, str
   } else {
     await Bun.sleep(350)
   }
-  await sendPlaygroundCommand(tuneUrl, { action: 'timeScale', number: scale })
-  await Bun.sleep(350)
-
-  const skipVideo = Boolean(flags['no-video'])
-  const tempVideoPath = join(TMP_ROOT, `xray-sim-raw-${Date.now()}.mp4`)
   let recProc: ReturnType<typeof spawn> | null = null
-  if (!skipVideo) {
-    console.log(`[xray] Starting xcrun simctl io ${udid} recordVideo...`)
-    recProc = spawn('xcrun', ['simctl', 'io', udid, 'recordVideo', '--codec=h264', '--force', tempVideoPath], {
-      stdio: ['ignore', 'pipe', 'pipe'],
+  try {
+    await sendPlaygroundCommand(tuneUrl, { action: 'timeScale', number: scale })
+    await Bun.sleep(350)
+
+    const skipVideo = Boolean(flags['no-video'])
+    const tempVideoPath = join(TMP_ROOT, `xray-sim-raw-${Date.now()}.mp4`)
+    if (!skipVideo) {
+      console.log(`[xray] Starting xcrun simctl io ${udid} recordVideo...`)
+      recProc = spawn('xcrun', ['simctl', 'io', udid, 'recordVideo', '--codec=h264', '--force', tempVideoPath], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      await Bun.sleep(450)
+    }
+
+    console.log(`[xray] Triggering runXRay("${action}") on simulator...`)
+    await sendPlaygroundCommand(tuneUrl, {
+      action: 'runXRay',
+      value: action,
+      key: title,
+      number: scale,
     })
-    await Bun.sleep(450)
-  }
 
-  console.log(`[xray] Triggering runXRay("${action}") on simulator...`)
-  await sendPlaygroundCommand(tuneUrl, {
-    action: 'runXRay',
-    value: action,
-    key: title,
-    number: scale,
-  })
-
-  const deadline = Date.now() + 90_000
-  let capturedPath: string | null = null
-  while (Date.now() < deadline) {
-    await Bun.sleep(250)
-    if (existsSync(latestJsonlPath)) {
-      const st = statSync(latestJsonlPath)
-      if (st.mtimeMs > beforeMtime && st.size > 200) {
-        const text = readFileSync(latestJsonlPath, 'utf8')
-        if (text.includes('"type":"summary"') || text.includes('"type": "summary"')) {
-          capturedPath = latestJsonlPath
-          break
+    const deadline = Date.now() + 90_000
+    let capturedPath: string | null = null
+    while (Date.now() < deadline) {
+      await Bun.sleep(250)
+      if (existsSync(latestJsonlPath)) {
+        const st = statSync(latestJsonlPath)
+        if (st.mtimeMs > beforeMtime && st.size > 200) {
+          const text = readFileSync(latestJsonlPath, 'utf8')
+          if (text.includes('"type":"summary"') || text.includes('"type": "summary"')) {
+            capturedPath = latestJsonlPath
+            break
+          }
         }
       }
     }
-  }
 
-  if (recProc) {
-    await Bun.sleep(300)
-    recProc.kill('SIGINT')
-    await new Promise<void>((resolveWait) => {
-      const timer = setTimeout(() => resolveWait(), 4000)
-      recProc!.on('exit', () => {
-        clearTimeout(timer)
-        resolveWait()
-      })
+    if (!capturedPath) {
+      throw new Error(`Timed out waiting for ${latestJsonlPath} to finish writing summary line`)
+    }
+
+    const jsonlText = readFileSync(capturedPath, 'utf8')
+    const { meta, report, bundleDir } = saveCaptureBundle(jsonlText, {
+      action,
+      scale,
+      title,
+      udid,
+      videoPath: !skipVideo && existsSync(tempVideoPath) ? tempVideoPath : null,
+      detectsSyncFlash: !skipVideo,
     })
-  }
 
-  if (!capturedPath) {
-    throw new Error(`Timed out waiting for ${latestJsonlPath} to finish writing summary line`)
+    if (flags.json) {
+      console.log(JSON.stringify(report, null, 2))
+      return
+    }
+    printCaptureSummary(meta, report, bundleDir)
+  } finally {
+    if (recProc && recProc.exitCode === null) {
+      await Bun.sleep(300)
+      recProc.kill('SIGINT')
+      await new Promise<void>((resolveWait) => {
+        const timer = setTimeout(() => {
+          recProc!.kill('SIGKILL')
+          resolveWait()
+        }, 4000)
+        recProc!.on('exit', () => {
+          clearTimeout(timer)
+          resolveWait()
+        })
+      })
+    }
+    if (!flags['keep-scale']) {
+      await sendPlaygroundCommand(tuneUrl, { action: 'timeScale', number: 1.0 }).catch(() => {})
+    }
   }
-
-  const jsonlText = readFileSync(capturedPath, 'utf8')
-  const { meta, report, bundleDir } = saveCaptureBundle(jsonlText, {
-    action,
-    scale,
-    title,
-    udid,
-    videoPath: !skipVideo && existsSync(tempVideoPath) ? tempVideoPath : null,
-    detectsSyncFlash: !skipVideo,
-  })
-
-  if (!flags['keep-scale']) {
-    await sendPlaygroundCommand(tuneUrl, { action: 'timeScale', number: 1.0 })
-  }
-
-  if (flags.json) {
-    console.log(JSON.stringify(report, null, 2))
-    return
-  }
-  printCaptureSummary(meta, report, bundleDir)
 }
 
 function saveCaptureBundle(
@@ -682,6 +687,9 @@ function saveCaptureBundle(
 ) {
   const parsed = parseJsonlText(jsonlText)
   const capId = opts.id || parsed.id || `xray_${Date.now()}`
+  if (!isValidCaptureId(capId)) {
+    throw new Error(`Invalid capture id: ${capId}`)
+  }
   parsed.id = capId
   const bundleDir = join(CAPTURES_DIR, capId)
   mkdirSync(bundleDir, { recursive: true })
@@ -774,18 +782,23 @@ function listCaptures(): any[] {
   return items
 }
 
+function isValidCaptureId(id: string): boolean {
+  return /^[A-Za-z0-9._-]+$/.test(id) && !id.includes('..')
+}
+
 function resolveCaptureId(requestedId: string): string | null {
   if (requestedId === 'latest') {
     const latestMetaPath = join(CAPTURES_DIR, 'latest.json')
     if (existsSync(latestMetaPath)) {
       try {
         const m = JSON.parse(readFileSync(latestMetaPath, 'utf8'))
-        if (m.id && existsSync(join(CAPTURES_DIR, m.id, 'capture.jsonl'))) return m.id
+        if (m.id && isValidCaptureId(m.id) && existsSync(join(CAPTURES_DIR, m.id, 'capture.jsonl'))) return m.id
       } catch {}
     }
     const all = listCaptures()
     return all[0]?.id ?? null
   }
+  if (!isValidCaptureId(requestedId)) return null
   if (existsSync(join(CAPTURES_DIR, requestedId, 'capture.jsonl'))) return requestedId
   return null
 }
@@ -1315,6 +1328,16 @@ const state = {
   trailFrames: 16,
   hitPolys: [],
 };
+function escapeHtml(str) {
+  if (str == null) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, '&#039;')
+}
+
 
 const isoCanvas = document.getElementById('isoCanvas');
 const isoCtx = isoCanvas.getContext('2d');
@@ -1363,10 +1386,10 @@ async function initViewerFromUrl() {
     const capSel = document.getElementById('captureSelect');
     const cmpSel = document.getElementById('compareSelect');
     capSel.innerHTML = state.capturesList.map(c =>
-      \`<option value="\${c.id}">\${c.action} (\${c.scale}×) · \${c.totalFrames}f · \${c.id.slice(-6)}</option>\`
+      \`<option value="\${escapeHtml(c.id)}">\${escapeHtml(c.action)} (\${c.scale}×) · \${escapeHtml(c.totalFrames)}f · \${escapeHtml(c.id.slice(-6))}</option>\`
     ).join('');
     cmpSel.innerHTML = '<option value="">Diff: Off (Single Capture)</option>' + state.capturesList.map(c =>
-      \`<option value="\${c.id}">Before: \${c.action} (\${c.scale}×) · \${c.id.slice(-6)}</option>\`
+      \`<option value="\${escapeHtml(c.id)}">Before: \${escapeHtml(c.action)} (\${c.scale}×) · \${escapeHtml(c.id.slice(-6))}</option>\`
     ).join('');
   }
 
@@ -2093,23 +2116,23 @@ function renderInspector() {
       const sel = layer.id === state.selectedLayerId ? 'selected' : '';
       const badges = [];
       if (delta.changeKinds.includes('pos')) badges.push(\`<span class="badge pos">Δpos \${Math.hypot(delta.dx, delta.dy).toFixed(1)}pt</span>\`);
-      if (delta.changeKinds.includes('size')) badges.push(\`<span class="badge size">Δsize \${Math.hypot(delta.dw, delta.dh).toFixed(1)}pt · \${layer.scaleX.toFixed(2)}×</span>\`);
-      if (delta.changeKinds.includes('op')) badges.push(\`<span class="badge op">α \${layer.effectiveOpacity.toFixed(2)} (\${delta.dOp >= 0 ? '+' : ''}\${delta.dOp.toFixed(2)})</span>\`);
-      if (layer.blurRadius > 0.05 || delta.changeKinds.includes('blur')) badges.push(\`<span class="badge blur">blur \${layer.blurRadius.toFixed(1)}pt</span>\`);
-      if (!badges.length) badges.push(\`<span class="badge">\${layer.group}</span>\`);
+      if (delta.changeKinds.includes('size')) badges.push(\`<span class="badge size">Δsize \${Math.hypot(delta.dw, delta.dh).toFixed(1)}pt · \${escapeHtml(layer.scaleX.toFixed(2))}×</span>\`);
+      if (delta.changeKinds.includes('op')) badges.push(\`<span class="badge op">α \${escapeHtml(layer.effectiveOpacity.toFixed(2))} (\${delta.dOp >= 0 ? '+' : ''}\${escapeHtml(delta.dOp.toFixed(2))})</span>\`);
+      if (layer.blurRadius > 0.05 || delta.changeKinds.includes('blur')) badges.push(\`<span class="badge blur">blur \${escapeHtml(layer.blurRadius.toFixed(1))}pt</span>\`);
+      if (!badges.length) badges.push(\`<span class="badge">\${escapeHtml(layer.group)}</span>\`);
 
-      const tunables = (layer.tunableAttribution ?? []).slice(0, 3).map(k => \`<span class="tunable-chip">\${k}</span>\`).join('');
+      const tunables = (layer.tunableAttribution ?? []).slice(0, 3).map(k => \`<span class="tunable-chip">\${escapeHtml(k)}</span>\`).join('');
       return \`
-        <div class="card \${sel}" data-select-layer="\${layer.id}">
+        <div class="card \${sel}" data-select-layer="\${escapeHtml(layer.id)}">
           <div class="card-head">
-            <span>\${layer.label}</span>
+            <span>\${escapeHtml(layer.label)}</span>
             <div>\${badges.join(' ')}</div>
           </div>
           <div style="color:var(--muted);font-size:11px;margin-bottom:3px">
-            <code>\${layer.viewClass}</code> · Frame: <code>[\${layer.frame.map(n => Math.round(n)).join(', ')}]</code> · α: <code>\${layer.effectiveOpacity.toFixed(2)}</code>
+            <code>\${escapeHtml(layer.viewClass)}</code> · Frame: <code>[\${layer.frame.map(n => Math.round(n)).join(', ')}]</code> · α: <code>\${escapeHtml(layer.effectiveOpacity.toFixed(2))}</code>
           </div>
-          \${layer.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-bottom:3px">📄 \${layer.sourceLocation}</div>\` : ''}
-          \${layer.solverAttribution ? \`<div style="font-size:10.5px;color:#cbd5e1;margin-bottom:3px">Solver: <code>\${layer.solverAttribution}</code></div>\` : ''}
+          \${layer.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-bottom:3px">📄 \${escapeHtml(layer.sourceLocation)}</div>\` : ''}
+          \${layer.solverAttribution ? \`<div style="font-size:10.5px;color:#cbd5e1;margin-bottom:3px">Solver: <code>\${escapeHtml(layer.solverAttribution)}</code></div>\` : ''}
           <div>\${tunables}</div>
         </div>
       \`;
@@ -2117,13 +2140,13 @@ function renderInspector() {
   } else if (state.activeTab === 'findings') {
     const findings = state.capture.summary?.findings ?? [];
     container.innerHTML = findings.map(f => \`
-      <div class="card finding-card" data-jump-frame="\${f.frameIndex}" data-highlight-layer="\${(f.layerIDs ?? [])[0] || ''}">
+      <div class="card finding-card" data-jump-frame="\${escapeHtml(f.frameIndex)}" data-highlight-layer="\${escapeHtml((f.layerIDs ?? [])[0] || '')}">
         <div class="card-head">
-          <span style="color:#fda4af">\${f.title}</span>
-          <span class="badge err">\${f.kind || 'issue'} · f\${f.frameIndex}\${f.endFrameIndex ? '–' + f.endFrameIndex : ''}</span>
+          <span style="color:#fda4af">\${escapeHtml(f.title)}</span>
+          <span class="badge err">\${escapeHtml(f.kind || 'issue')} · f\${escapeHtml(f.frameIndex)}\${f.endFrameIndex ? '–' + escapeHtml(f.endFrameIndex) : ''}</span>
         </div>
-        <div style="color:#e2e8f0;font-size:11.2px;line-height:1.42;margin-bottom:6px">\${f.detail}</div>
-        \${f.codeLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan)">📄 \${f.codeLocation}</div>\` : ''}
+        <div style="color:#e2e8f0;font-size:11.2px;line-height:1.42;margin-bottom:6px">\${escapeHtml(f.detail)}</div>
+        \${f.codeLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan)">📄 \${escapeHtml(f.codeLocation)}</div>\` : ''}
       </div>
     \`).join('');
   } else if (state.activeTab === 'diff') {
@@ -2134,31 +2157,31 @@ function renderInspector() {
     const d = state.diffReport;
     const resolvedHtml = (d.resolved ?? []).map(p => \`
       <div class="card" style="border-left:3px solid var(--emerald)">
-        <div class="card-head"><span style="color:var(--emerald)">✅ Resolved: \${p.title}</span><span class="badge">before f\${p.frameIndex}</span></div>
-        <div style="color:var(--muted);font-size:11px">\${p.detail}</div>
-        \${p.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-top:4px">📄 \${p.sourceLocation}</div>\` : ''}
+        <div class="card-head"><span style="color:var(--emerald)">✅ Resolved: \${escapeHtml(p.title)}</span><span class="badge">before f\${escapeHtml(p.frameIndex)}</span></div>
+        <div style="color:var(--muted);font-size:11px">\${escapeHtml(p.detail)}</div>
+        \${p.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-top:4px">📄 \${escapeHtml(p.sourceLocation)}</div>\` : ''}
       </div>
     \`).join('');
     const regressedHtml = (d.regressed ?? []).map(p => \`
-      <div class="card finding-card" data-jump-frame="\${p.frameIndex}" data-highlight-layer="\${p.layers?.[0]?.id || ''}">
-        <div class="card-head"><span style="color:var(--coral)">❌ New/Regressed: \${p.title}</span><span class="badge err">after f\${p.frameIndex}</span></div>
-        <div style="color:#e2e8f0;font-size:11px">\${p.detail}</div>
-        \${p.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-top:4px">📄 \${p.sourceLocation}</div>\` : ''}
+      <div class="card finding-card" data-jump-frame="\${escapeHtml(p.frameIndex)}" data-highlight-layer="\${escapeHtml(p.layers?.[0]?.id || '')}">
+        <div class="card-head"><span style="color:var(--coral)">❌ New/Regressed: \${escapeHtml(p.title)}</span><span class="badge err">after f\${escapeHtml(p.frameIndex)}</span></div>
+        <div style="color:#e2e8f0;font-size:11px">\${escapeHtml(p.detail)}</div>
+        \${p.sourceLocation ? \`<div style="font-family:'SF Mono',monospace;font-size:10px;color:var(--cyan);margin-top:4px">📄 \${escapeHtml(p.sourceLocation)}</div>\` : ''}
       </div>
     \`).join('');
     const trajRows = Object.entries(d.layerTrajectoryDiffs || {}).map(([lid, td]) => \`
-      <div class="card" data-select-layer="\${lid}">
-        <div class="card-head"><span><code>\${lid}</code></span><span class="badge pos">Δpos \${td.maxPosDiffPt}pt</span></div>
-        <div style="color:var(--muted);font-size:10.5px">max Δsize: <code>\${td.maxSizeDiffPt}pt</code> · max Δα: <code>\${td.maxOpacityDiff}</code> · max Δblur: <code>\${td.maxBlurDiffPt}pt</code></div>
+      <div class="card" data-select-layer="\${escapeHtml(lid)}">
+        <div class="card-head"><span><code>\${escapeHtml(lid)}</code></span><span class="badge pos">Δpos \${escapeHtml(td.maxPosDiffPt)}pt</span></div>
+        <div style="color:var(--muted);font-size:10.5px">max Δsize: <code>\${escapeHtml(td.maxSizeDiffPt)}pt</code> · max Δα: <code>\${escapeHtml(td.maxOpacityDiff)}</code> · max Δblur: <code>\${escapeHtml(td.maxBlurDiffPt)}pt</code></div>
       </div>
     \`).join('');
     container.innerHTML = \`
       <div class="card">
-        <div class="card-head"><span>Before vs After Summary</span><span class="badge">\${d.deltaSummary.problemsDelta >= 0 ? '+' : ''}\${d.deltaSummary.problemsDelta} issues</span></div>
+        <div class="card-head"><span>Before vs After Summary</span><span class="badge">\${d.deltaSummary.problemsDelta >= 0 ? '+' : ''}\${escapeHtml(d.deltaSummary.problemsDelta)} issues</span></div>
         <div style="color:var(--muted);font-size:11px">
-          Before: <code>\${d.before.captureID}</code> (\${d.before.problemsCount} issues)<br/>
-          After: <code>\${d.after.captureID}</code> (\${d.after.problemsCount} issues)<br/>
-          Resolved: <b style="color:var(--emerald)">\${d.deltaSummary.resolvedCount}</b> · Regressed: <b style="color:var(--coral)">\${d.deltaSummary.regressedCount}</b> · Persistent: <b>\${d.deltaSummary.persistentCount}</b>
+          Before: <code>\${escapeHtml(d.before.captureID)}</code> (\${escapeHtml(d.before.problemsCount)} issues)<br/>
+          After: <code>\${escapeHtml(d.after.captureID)}</code> (\${escapeHtml(d.after.problemsCount)} issues)<br/>
+          Resolved: <b style="color:var(--emerald)">\${escapeHtml(d.deltaSummary.resolvedCount)}</b> · Regressed: <b style="color:var(--coral)">\${escapeHtml(d.deltaSummary.regressedCount)}</b> · Persistent: <b>\${escapeHtml(d.deltaSummary.persistentCount)}</b>
         </div>
       </div>
       \${resolvedHtml}
@@ -2173,29 +2196,29 @@ function renderInspector() {
       return;
     }
     const delta = getFrameDelta(state.frameIdx, sel);
-    const crumbs = (sel.lineage ?? []).map(c => \`<span class="crumb">\${c}</span>\`).join(' › ');
-    const tunables = (sel.tunableAttribution ?? []).map(k => \`<span class="tunable-chip">\${k}</span>\`).join('');
-    const anims = (sel.animations ?? []).map(a => \`<div><code>\${a.key}</code> (\${a.kind}, \${a.duration}s\${a.stiffness ? \`, k=\${a.stiffness}, d=\${a.damping}\` : ''})</div>\`).join('') || 'Driven by SwiftUI Animatable / DisplayLink solver';
+    const crumbs = (sel.lineage ?? []).map(c => \`<span class="crumb">\${escapeHtml(c)}</span>\`).join(' › ');
+    const tunables = (sel.tunableAttribution ?? []).map(k => \`<span class="tunable-chip">\${escapeHtml(k)}</span>\`).join('');
+    const anims = (sel.animations ?? []).map(a => \`<div><code>\${escapeHtml(a.key)}</code> (\${escapeHtml(a.kind)}, \${escapeHtml(a.duration)}s\${a.stiffness ? \`, k=\${escapeHtml(a.stiffness)}, d=\${escapeHtml(a.damping)}\` : ''})</div>\`).join('') || 'Driven by SwiftUI Animatable / DisplayLink solver';
 
     container.innerHTML = \`
       <div class="card selected">
         <div class="card-head">
-          <span>\${sel.label}</span>
-          <span class="badge pos">\${sel.id}</span>
+          <span>\${escapeHtml(sel.label)}</span>
+          <span class="badge pos">\${escapeHtml(sel.id)}</span>
         </div>
         <div class="kv-grid">
-          <div class="kv-k">Source File</div><div class="kv-v" style="color:var(--cyan);font-weight:600">\${sel.sourceLocation || '—'}</div>
-          <div class="kv-k">Group</div><div class="kv-v">\${sel.group}</div>
-          <div class="kv-k">View / Layer</div><div class="kv-v">\${sel.viewClass} / \${sel.layerClass}</div>
-          <div class="kv-k">SwiftUI Host</div><div class="kv-v">\${sel.swiftUIName || '—'}</div>
-          <div class="kv-k">Access. ID</div><div class="kv-v">\${sel.accessibilityID || '—'}</div>
-          <div class="kv-k">Window Frame</div><div class="kv-v">x=\${sel.frame[0]}, y=\${sel.frame[1]}, w=\${sel.frame[2]}, h=\${sel.frame[3]}</div>
-          <div class="kv-k">Frame Delta</div><div class="kv-v">Δx=\${delta.dx.toFixed(1)}, Δy=\${delta.dy.toFixed(1)}, Δw=\${delta.dw.toFixed(1)}, Δh=\${delta.dh.toFixed(1)}</div>
-          <div class="kv-k">Opacity</div><div class="kv-v">local=\${sel.opacity.toFixed(3)} · effective=\${sel.effectiveOpacity.toFixed(3)}</div>
-          <div class="kv-k">Transform</div><div class="kv-v">scale=(\${sel.scaleX.toFixed(3)}, \${sel.scaleY.toFixed(3)}) · tx=\${sel.tx} ty=\${sel.ty}</div>
-          <div class="kv-k">Corner / Mask</div><div class="kv-v">r=\${sel.cornerRadius}pt · clips=\${sel.clipsToBounds} · mask=\${sel.maskFrame ? JSON.stringify(sel.maskFrame) : 'none'}</div>
-          <div class="kv-k">Glass / Blur</div><div class="kv-v">blur=\${sel.blurRadius}pt · glass=\${sel.glassMaterial || (sel.isGlass ? 'yes' : 'no')}</div>
-          <div class="kv-k">Solver</div><div class="kv-v">\${sel.solverAttribution || '—'}</div>
+          <div class="kv-k">Source File</div><div class="kv-v" style="color:var(--cyan);font-weight:600">\${escapeHtml(sel.sourceLocation || '—')}</div>
+          <div class="kv-k">Group</div><div class="kv-v">\${escapeHtml(sel.group)}</div>
+          <div class="kv-k">View / Layer</div><div class="kv-v">\${escapeHtml(sel.viewClass)} / \${escapeHtml(sel.layerClass)}</div>
+          <div class="kv-k">SwiftUI Host</div><div class="kv-v">\${escapeHtml(sel.swiftUIName || '—')}</div>
+          <div class="kv-k">Access. ID</div><div class="kv-v">\${escapeHtml(sel.accessibilityID || '—')}</div>
+          <div class="kv-k">Window Frame</div><div class="kv-v">x=\${escapeHtml(sel.frame[0])}, y=\${escapeHtml(sel.frame[1])}, w=\${escapeHtml(sel.frame[2])}, h=\${escapeHtml(sel.frame[3])}</div>
+          <div class="kv-k">Frame Delta</div><div class="kv-v">Δx=\${escapeHtml(delta.dx.toFixed(1))}, Δy=\${escapeHtml(delta.dy.toFixed(1))}, Δw=\${escapeHtml(delta.dw.toFixed(1))}, Δh=\${escapeHtml(delta.dh.toFixed(1))}</div>
+          <div class="kv-k">Opacity</div><div class="kv-v">local=\${escapeHtml(sel.opacity.toFixed(3))} · effective=\${escapeHtml(sel.effectiveOpacity.toFixed(3))}</div>
+          <div class="kv-k">Transform</div><div class="kv-v">scale=(\${escapeHtml(sel.scaleX.toFixed(3))}, \${escapeHtml(sel.scaleY.toFixed(3))}) · tx=\${escapeHtml(sel.tx)} ty=\${escapeHtml(sel.ty)}</div>
+          <div class="kv-k">Corner / Mask</div><div class="kv-v">r=\${escapeHtml(sel.cornerRadius)}pt · clips=\${escapeHtml(sel.clipsToBounds)} · mask=\${sel.maskFrame ? escapeHtml(JSON.stringify(sel.maskFrame)) : 'none'}</div>
+          <div class="kv-k">Glass / Blur</div><div class="kv-v">blur=\${escapeHtml(sel.blurRadius)}pt · glass=\${escapeHtml(sel.glassMaterial || (sel.isGlass ? 'yes' : 'no'))}</div>
+          <div class="kv-k">Solver</div><div class="kv-v">\${escapeHtml(sel.solverAttribution || '—')}</div>
           <div class="kv-k">CAAnimations</div><div class="kv-v">\${anims}</div>
         </div>
         <div style="margin-top:8px;font-weight:600;color:var(--muted);font-size:10.5px">TUNABLE SPRINGS & KEYS</div>

@@ -887,6 +887,11 @@ def verify_disk_tree(base_dir, files, expected_tree_sha256):
                     continue
                 fp = os.path.join(r, fn)
                 rel_f = os.path.relpath(fp, base_dir)
+                if "__pycache__" in rel_f.split(os.sep):
+                    continue
+                # Gitignored registries the build's Register items phase writes.
+                if fn.endswith(".generated.swift"):
+                    continue
                 if rel_f not in files:
                     fail(f"unexpected untracked file {rel_f} in {base_dir}", 1)
 
@@ -1595,8 +1600,18 @@ if (( ! inner )); then
     exit 64
   fi
   [[ -z $display_out_arg && -z ${LAB_COMPARE_DISPLAY_OUT:-} ]] && display_out=$out
-  if (( ! record )) && [[ -d $src_work ]]; then
-    cp -cR "$src_work" "$out/$name.work" 2>/dev/null || cp -R "$src_work" "$out/$name.work"
+  if (( ! record )); then
+    if [[ ! -d $src_work ]]; then
+      for d in $out_base/runs/${name}-*(N/om); do
+        if [[ -d $d/$name.work ]]; then
+          src_work=$d/$name.work
+          break
+        fi
+      done
+    fi
+    if [[ -d $src_work ]]; then
+      cp -cR "$src_work" "$out/$name.work" 2>/dev/null || cp -R "$src_work" "$out/$name.work"
+    fi
   fi
 fi
 work=$out/$name.work
@@ -2243,10 +2258,14 @@ ffmpeg -hide_banner -loglevel error -y -i $work/before-aligned.mp4 -i $work/afte
 echo "lab-compare: $display_out/$name-sync.png"
 if (( sheet )); then
   png=$out/$name-sheet.png
-  frames=$(( int(length / 2) ))
+  # fps=1/2 emits a frame every 2 s from t=0; count them from the frame-rounded
+  # length so the grid always covers the last frame (and at least one row).
+  frames=$(( (int(length * FPS + 0.5) + 2 * FPS - 1) / (2 * FPS) ))
+  (( frames )) || frames=1
   columns=5
+  rows=$(( (frames + columns - 1) / columns ))
   ffmpeg -hide_banner -loglevel error -y -i $mp4 \
-    -vf "fps=1/2:round=down,scale=440:-2,tile=${columns}x$(( (frames + columns - 1) / columns )):padding=8:color=white" \
+    -vf "fps=1/2:round=down,scale=440:-2,tile=${columns}x${rows}:padding=8:color=white" \
     -frames:v 1 $png
   echo "lab-compare: $display_out/$name-sheet.png"
 fi

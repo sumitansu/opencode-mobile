@@ -408,6 +408,7 @@ export function createTuneUI(options: Options) {
       if (values !== valuesKey) {
         valuesKey = values
         remote!.sync(phone.values, { replace: true })
+        updatePlayground(phone.playgroundStatus ?? {})
       }
       const playground = JSON.stringify(phone.playgroundStatus ?? {})
       if (playground !== playgroundKey) {

@@ -281,7 +281,7 @@ export function openBranchFiles(days: number): Map<string, Set<string>> {
     if (!(Number(git(["log", "-1", "--format=%ct", ref], true).trim()) >= cutoff)) continue
     if (run(["merge-base", "--is-ancestor", ref, "HEAD"]).status === 0) continue
     const files = git(
-      ["log", "--cherry-pick", "--right-only", "--no-merges", "--no-renames", "--name-only", "--format=", `${mainRef()}...${ref}`],
+      ["log", "--cherry-pick", "--right-only", "--no-merges", "--no-renames", "--name-only", "--format=", `HEAD...${ref}`],
       true,
     )
     for (const file of files.split("\n")) if (isSwift(file)) add(file, label)

@@ -23,7 +23,7 @@ BETA_GROUPS=d4aa6b96-dc47-4a95-8e76-e045c4052928,74ea1e7d-f0e3-48a2-b4ed-39ab297
 KEY_ID=5AU9UZ3558
 ISSUER=69a6de7a-2dc8-47e3-e053-5b8c7c11a4d1
 KEY_REF="op://ipw5r4bo3gxynv6fd6wmkfdxym/nry73trlnovglsc4ee5tcqo6qe/credential"
-XCODE=${DEVELOPER_DIR:-$(ls -d /Applications/Xcode-27*.app/Contents/Developer 2>/dev/null | tail -1)}
+XCODE=${DEVELOPER_DIR:-$(ls -d /Applications/Xcode-27*.app/Contents/Developer 2>/dev/null | tail -1 || true)}
 [[ -d $XCODE ]] || XCODE=$(xcode-select -p)
 
 say() { print -u2 "testflight: $*" }

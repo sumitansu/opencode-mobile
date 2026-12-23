@@ -21,7 +21,7 @@ import zlib
 import long_titles_fixture
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 # Reuse the approval fixture's wire contract, request validation, and SSE transport.
@@ -869,35 +869,38 @@ def lab_pdf():
 
 
 _media_cache = {}
+# Serialize media generation for concurrent lab requests (shared ffmpeg output).
+lab_lock = threading.Lock()
 
 
 def lab_media(kind):
     """A few seconds of test-pattern video or a tone, made once with ffmpeg."""
-    if kind in _media_cache:
+    with lab_lock:
+        if kind in _media_cache:
+            return _media_cache[kind]
+        names = {"video": "drawer-demo.mp4", "audio": "memo.m4a", "video-bars": "bars.mp4", "video-mandel": "mandel.mp4", "audio-low": "low.m4a"}
+        target = Path(UPLOAD_TMP) / "lab-media" / names[kind]
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            video = {"video": ("testsrc2=size=1280x720:rate=30", 8), "video-bars": ("smptehdbars=size=1280x720:rate=30", 5),
+                     "video-mandel": ("mandelbrot=size=720x720:rate=30", 12)}
+            if kind in video:
+                source, seconds = video[kind]
+                args = ["-f", "lavfi", "-i", source, "-f", "lavfi", "-i", "sine=frequency=440",
+                        "-t", str(seconds), "-c:v", "libx264", "-b:v", "3M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"]
+            else:
+                args = ["-f", "lavfi", "-i", "sine=frequency=%d:duration=%d" % ((330, 6) if kind == "audio" else (196, 14)), "-c:a", "aac"]
+            # Workers run the lab over ssh, whose PATH leaves out Homebrew.
+            ffmpeg = shutil.which("ffmpeg") or next(
+                (path for path in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg") if os.path.exists(path)), "ffmpeg"
+            )
+            try:
+                subprocess.run([ffmpeg, "-v", "error", "-y", *args, str(target)], check=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                _media_cache[kind] = None
+                return None
+        _media_cache[kind] = target.read_bytes()
         return _media_cache[kind]
-    names = {"video": "drawer-demo.mp4", "audio": "memo.m4a", "video-bars": "bars.mp4", "video-mandel": "mandel.mp4", "audio-low": "low.m4a"}
-    target = Path(UPLOAD_TMP) / "lab-media" / names[kind]
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        video = {"video": ("testsrc2=size=1280x720:rate=30", 8), "video-bars": ("smptehdbars=size=1280x720:rate=30", 5),
-                 "video-mandel": ("mandelbrot=size=720x720:rate=30", 12)}
-        if kind in video:
-            source, seconds = video[kind]
-            args = ["-f", "lavfi", "-i", source, "-f", "lavfi", "-i", "sine=frequency=440",
-                    "-t", str(seconds), "-c:v", "libx264", "-b:v", "3M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"]
-        else:
-            args = ["-f", "lavfi", "-i", "sine=frequency=%d:duration=%d" % ((330, 6) if kind == "audio" else (196, 14)), "-c:a", "aac"]
-        # Workers run the lab over ssh, whose PATH leaves out Homebrew.
-        ffmpeg = shutil.which("ffmpeg") or next(
-            (path for path in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg") if os.path.exists(path)), "ffmpeg"
-        )
-        try:
-            subprocess.run([ffmpeg, "-v", "error", "-y", *args, str(target)], check=True, timeout=60)
-        except (OSError, subprocess.SubprocessError):
-            _media_cache[kind] = None
-            return None
-    _media_cache[kind] = target.read_bytes()
-    return _media_cache[kind]
 
 
 LAB_NOTES = """# Voice Mode: Routing
@@ -1898,7 +1901,7 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                 {"id": "msg_lab_compaction_running", "type": "compaction", "status": "running", "reason": "auto",
                  "summary": "", "recent": ""},
             ]
-            return messages
+            return messages + self.sent_messages
         if self.checkpoint == "synthetic":
             messages += [tool("completed"), {
                 "id": "msg_lab_completed_notice", "type": "synthetic",
@@ -1909,16 +1912,16 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                 "text": "<shell>private model-facing output</shell>", "description": "Finish verification",
                 "metadata": {"source": "shell", "state": "completed"},
             }]
-            return messages
+            return messages + self.sent_messages
         if self.checkpoint == "subagent-notice":
             messages.append(assistant("msg_lab_notice_reply", "I started a subagent on the small fixes and will pick up its result."))
-            return messages + self.delivered_notices
+            return messages + self.delivered_notices + self.sent_messages
         if self.checkpoint == "browser":
             base = f"http://127.0.0.1:{self.port}"
             messages.append(assistant("msg_lab_links", f"Two pages to read:\n\n- [Links that keep the conversation open]({base}/lab/page/article)\n- [Page reader notes]({base}/lab/page/docs)\n\nOpen one and ask me about it."))
             return messages + self.sent_messages
         if self.checkpoint == "large-json-file":
-            return messages + [assistant("msg_lab_trace", "The trace payload is in `/tmp/opencode-lab/uploads/trace.json`.")]
+            return messages + [assistant("msg_lab_trace", "The trace payload is in `/tmp/opencode-lab/uploads/trace.json`.")] + self.sent_messages
         if self.checkpoint == "mixed-media":
             # Keep all three references in one paragraph and in reading order.
             reply = ("Review the still at `concept/lab-iso.png`, the motion in `recordings/drawer-demo.mp4`, "
@@ -1935,7 +1938,7 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
         if self.checkpoint == "compaction":
             messages.append({"id": "msg_lab_compaction", "type": "compaction"})
             messages.append(assistant("msg_lab_after_compaction", "The conversation continues with a fresh context window."))
-            return messages
+            return messages + self.sent_messages
         if self.checkpoint == "background-work":
             if self.background_history:
                 for i in range(1, 7):
@@ -2191,7 +2194,8 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
 
     def finish_background_work(self):
         """Exits the shells and the subagent the way the server announces them. Holds the lock."""
-        shells, children = self.background_shells(), self.background_children() or [CHILD]
+        shells = self.background_shells()
+        children = self.background_children() if self.background_counts is not None else (self.background_children() or [CHILD])
         self.background_ended = True
         self.background_end_mark = None
         self.background_counts = None
@@ -2431,15 +2435,17 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
         the history) and filtered by `search`, as V2's cursor pages are."""
         limit = int(query.get("limit", ["50"])[0])
         if "cursor" in query:
-            search, offset = query["cursor"][0].split("|", 1)
-            roots, offset = [], int(offset)
+            encoded, offset = query["cursor"][0].rsplit(":", 1)
+            search, offset = unquote(encoded), int(offset)
+            roots = []
         else:
             search, offset = query.get("search", [""])[0], 0
         matches = lambda r: search.lower() in r.get("title", "").lower()
         roots = [r for r in roots if matches(r)][:limit]
         history = [h for h in map(self.history_session, range(self.history_sessions)) if matches(h)]
         end = offset + limit - len(roots)
-        return {"data": roots + history[offset:end], "cursor": {"next": f"{search}|{end}"} if end < len(history) else {}}
+        cursor = {"next": f"{quote(search, safe='')}:{end}"} if end < len(history) else {}
+        return {"data": roots + history[offset:end], "cursor": cursor}
 
     def other_session(self, identifier):
         record = self.other_sessions[identifier]
@@ -2531,12 +2537,18 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                 record.update(running=True, updated=now)
                 self.push("session.execution.started", {"sessionID": OTHER_LOGIN})
 
+                generation = self.generation
+
                 def finish():
                     with self.condition:
+                        if self.generation != generation:
+                            return
                         ended = int(time.time() * 1000)
                         record.update(running=False, updated=ended, idle=ended)
                         self.push("session.execution.succeeded", {"sessionID": OTHER_LOGIN})
-                threading.Timer(ms / 1000, finish).start()
+                timer = threading.Timer(ms / 1000, finish)
+                timer.daemon = True
+                timer.start()
             return {"otherSessions": copy.deepcopy(self.other_sessions), "otherPermissions": copy.deepcopy(self.other_permissions)}
 
     def seed_archived(self, count):
@@ -2556,18 +2568,18 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
 
     def archived_page(self, query):
         """V2's archived list: archived other sessions, newest first, filtered
-        by `search` and paged by `limit` and `cursor` (`archived|search|offset`)."""
+        by `search` and paged by `limit` and `cursor` (`archived:search:offset`)."""
         limit = int(query.get("limit", ["50"])[0])
         if "cursor" in query:
-            _, search, offset = query["cursor"][0].split("|", 2)
-            offset = int(offset)
+            encoded, offset = query["cursor"][0].removeprefix("archived:").rsplit(":", 1)
+            search, offset = unquote(encoded), int(offset)
         else:
             search, offset = query.get("search", [""])[0], 0
         rows = [self.other_session(i) for i, r in self.other_sessions.items() if r.get("archived")]
         rows = [r for r in rows if search.lower() in r["title"].lower()]
         rows.sort(key=lambda r: r["time"]["updated"], reverse=True)
         page = rows[offset:offset + limit]
-        return {"data": page, "cursor": {"next": f"archived|{search}|{offset + len(page)}"} if page else {}}
+        return {"data": page, "cursor": {"next": f"archived:{quote(search, safe='')}:{offset + len(page)}"} if page else {}}
 
     def update_other_session(self, method, identifier, body):
         """PATCH `{archived}` archives or restores another session (bumping
@@ -2685,7 +2697,7 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                     return 404, {"error": "No header style chosen"}
                 return 200, copy.deepcopy(self.header_style)
             if path == "/api/session" and (query.get("archived", [None])[0] == "true"
-                                           or query.get("cursor", [""])[0].startswith("archived|")):
+                                           or query.get("cursor", [""])[0].startswith("archived:")):
                 return 200, self.archived_page(query)
             report = re.fullmatch(r"/api/session/(ses_lab_report_\d+)(/message)?", path)
             if report:
@@ -2752,7 +2764,7 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                 return status, payload
             if path == "/api/session/active":
                 if self.checkpoint == "background-jobs":
-                    return 200, {"data": {CHILD: {"type": "busy"}} if self.lab_job_child_running else {}}
+                    return 200, {"data": {CHILD: {"type": "busy"}} if self.lab_job_child_running else {}, ROOT: {"type": "busy"} if self.running else {}}
                 if self.checkpoint == "background-work":
                     active = {identifier: {"type": "busy"} for identifier in self.background_children()}
                     if self.running:
@@ -2839,7 +2851,7 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
                 if path == "/api/session" and "cursor" in query and self.history_sessions:
                     return 200, self.history_page([], query)
                 if path == "/api/session" and query.get("parentID", [None])[0] == ROOT:
-                    for identifier, title in BACKGROUND_CHILDREN if self.background_counts is not None else self.background_extra_children:
+                    for identifier, title in (BACKGROUND_CHILDREN[:max(0, self.background_counts[0] - 1)] if self.background_counts is not None else self.background_extra_children):
                         info = approvals.session(CHILD)
                         info.update(id=identifier, title=title)
                         payload["data"].append(info)
@@ -3430,7 +3442,8 @@ Check `OpenCode/SessionView.swift` alongside `ConfigPermissionV1` — **bold lea
             else:
                 self.replay_epoch += 1
                 self.replay_status["active"] = False
-                self._prepare_replay_from_bundle()
+                if action == "reset":
+                    self._prepare_replay_from_bundle()
 
             if action == "stop":
                 self.window_stream_active = False

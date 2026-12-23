@@ -696,22 +696,6 @@ class SessionLabTests(unittest.TestCase):
         self.assertEqual((fast["id"], fast["modelID"]), ("quill-coder-fast", "quill-coder"))
         self.assertEqual(self.request(f"/api/session/{lab.ROOT}")[1]["data"]["model"], lab.PICKER_DEFAULT)
         switch = {"id": "basalt-pro", "providerID": "meridian", "variant": "low"}
-        self.assertEqual(self.request(f"/api/session/{lab.ROOT}/model", {"model": switch})[0], 200)
-        self.assertEqual(self.request(f"/api/session/{lab.ROOT}")[1]["data"]["model"], switch)
-        self.assertEqual(self.request("/lab/state")[1]["modelSwitches"], [switch])
-        self.assertEqual(self.request(f"/api/session/{lab.ROOT}/model", {"model": {"id": 1}})[0], 422)
-        self.select("markdown")
-        self.assertEqual(self.request("/api/model")[1]["data"][0]["id"], "fixture-model")
-
-    def test_picker_catalog_lists_fictional_models_and_records_switches(self):
-        self.select("markdown")
-        self.assertEqual(self.request("/lab/models", {"catalog": "picker"})[0], 200)
-        models = self.request("/api/model")[1]["data"]
-        self.assertEqual(len([m for m in models if m["name"] == "Cirrus 4"]), 3)
-        fast = next(m for m in models if m["name"] == "Quill Coder Fast")
-        self.assertEqual((fast["id"], fast["modelID"]), ("quill-coder-fast", "quill-coder"))
-        self.assertEqual(self.request(f"/api/session/{lab.ROOT}")[1]["data"]["model"], lab.PICKER_DEFAULT)
-        switch = {"id": "basalt-pro", "providerID": "meridian", "variant": "low"}
         self.assertEqual(self.request(f"/api/session/{lab.ROOT}/model", {"model": switch})[0], 204)
         self.assertEqual(self.request(f"/api/session/{lab.ROOT}")[1]["data"]["model"], switch)
         self.assertEqual([s["model"] for s in self.request("/lab/state")[1]["modelSwitches"]], [switch])

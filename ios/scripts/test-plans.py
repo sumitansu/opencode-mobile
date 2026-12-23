@@ -62,7 +62,8 @@ UNIT = "OpenCodeTests"
 
 TIER_HEADER = re.compile(r"^//\s*test-tier:\s*(\S+)\s*$")
 LAB_SUFFIXES = ("CompareTests", "TourTests", "DemoTests", "StillsTests")
-FILE_TIERS = {}  # class: tier from its file's `// test-tier:` line
+# Per-test header tiers (file, test-method) -> tier; falls back to class suffix default.
+TEST_TIERS = {}  # (class, method) -> tier
 
 
 def ui_tests():
@@ -77,8 +78,6 @@ def ui_tests():
             if m:
                 current = m.group(1)
                 classes.setdefault(current, [])
-                if tier:
-                    FILE_TIERS[current] = tier
                 continue
             # A class's tests split across files (`SessionLabTests+Steering.swift`).
             m = re.match(r"^extension (\w+)\s*\{", line)
@@ -89,6 +88,7 @@ def ui_tests():
             m = re.match(r"^\s*(?:@MainActor )?func (test\w+)\(", line)
             if m and current:
                 classes[current].append(m.group(1))
+                TEST_TIERS[(current, m.group(1))] = tier
     return {c: t for c, t in classes.items() if t}
 
 
@@ -123,15 +123,24 @@ def file_unlisted(classes):
             listed.update(expand(ident, classes) or [])
     problems = []
     for cls, tests in classes.items():
-        tier = FILE_TIERS.get(cls) or ("lab" if cls.endswith(LAB_SUFFIXES) else None)
-        unlisted = [f"{cls}/{t}" for t in tests if f"{cls}/{t}" not in listed]
-        if not tier or not unlisted:
+        unlisted = [t for t in tests if f"{cls}/{t}" not in listed]
+        if not unlisted:
             continue
-        group = tier_group(tier)
-        if group is None:
-            problems.append(f"{cls}: unknown test-tier `{tier}` (an area, perf, motion or lab)")
-            continue
-        group.extend([cls] if len(unlisted) == len(tests) else unlisted)
+        by_tier = {}
+        for t in unlisted:
+            tier = TEST_TIERS.get((cls, t)) or ("lab" if cls.endswith(LAB_SUFFIXES) else None)
+            if not tier:
+                continue
+            by_tier.setdefault(tier, []).append(t)
+        for tier, tier_tests in by_tier.items():
+            group = tier_group(tier)
+            if group is None:
+                problems.append(f"{cls}: unknown test-tier `{tier}` (an area, perf, motion or lab)")
+                continue
+            if len(tier_tests) == len(tests):
+                group.extend([cls])
+            else:
+                group.extend(f"{cls}/{t}" for t in tier_tests)
     return problems
 
 

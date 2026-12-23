@@ -36,7 +36,7 @@ def main():
     # A reused simulator can launch the previous runner after an incremental
     # build. Reinstall that bundle explicitly; retain the app's measured state.
     target = plan["OpenCodeUITests"]
-    subprocess.run(["xcrun", "simctl", "uninstall", args.device, target["TestHostBundleIdentifier"]], check=True)
+    subprocess.run(["xcrun", "simctl", "uninstall", args.device, target["TestHostBundleIdentifier"]], check=False)
     runner = target["TestHostPath"].replace("__TESTROOT__", str(products))
     subprocess.run(["xcrun", "simctl", "install", args.device, runner], check=True)
     app = target["UITargetAppPath"].replace("__TESTROOT__", str(products))

@@ -48,7 +48,10 @@ export default defineScript({
         body: JSON.stringify({ title: "Streaming table", location: { directory: `${artifacts}/files` } }),
       })
       if (!response.ok) throw new Error(`session create failed: ${response.status} ${await response.text()}`)
-      return (await response.json()) as { id: string }
+      const created = (await response.json()) as { data?: { id: string }; id?: string }
+      const id = (created.data ?? created).id
+      if (!id) throw new Error(`session create failed: no session ID in response`)
+      return { id }
     })
     yield* fs.writeFile("home-demo.json", JSON.stringify({ chats: { "Streaming table": session.id } }))
     console.log("Streaming table demo is ready.")

@@ -179,7 +179,7 @@ switch (command) {
     const [key, from, to] = positional
     const steps = Number(flag('steps') ?? 5)
     const every = Number(flag('every') ?? 1.5)
-    if (!key || !Number.isFinite(Number(from)) || !Number.isFinite(Number(to)) || steps < 2) fail('Usage: tune.ts sweep <key> <from> <to> [--steps 5] [--every 1.5]')
+    if (!key || !Number.isFinite(Number(from)) || !Number.isFinite(Number(to)) || !Number.isInteger(steps) || steps < 2) fail('Usage: tune.ts sweep <key> <from> <to> [--steps 5] [--every 1.5]')
     for (let i = 0; i < steps; i++) {
       const value = Number(from) + ((Number(to) - Number(from)) * i) / (steps - 1)
       printResults((await api<{ results: any[] }>('/api/set', { key, value })).results)

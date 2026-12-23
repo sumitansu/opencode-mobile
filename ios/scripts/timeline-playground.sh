@@ -88,6 +88,7 @@ else
 fi
 lab=$!
 echo $lab >"$PIDFILE"
+trap 'kill $lab 2>/dev/null; rm -f "$PIDFILE"' EXIT
 for _ in {1..50}; do
   curl -sf "$url/lab/state" >/dev/null && break
   sleep 0.1
@@ -111,9 +112,11 @@ open "$url/lab/panel"
 echo "Simulator: $NAME ($udid)"
 echo "Open:      $url/lab/panel"
 if (( detach )); then
+  trap - EXIT
   echo "Lab running in the background (pid $lab). Stop it with: scripts/timeline-playground.sh --stop"
   exit 0
 fi
 echo "Ctrl-C stops the lab; the simulator stays."
+trap - EXIT
 trap 'kill $lab 2>/dev/null; rm -f "$PIDFILE"; echo; echo "Lab stopped"; exit 0' INT TERM
 wait $lab

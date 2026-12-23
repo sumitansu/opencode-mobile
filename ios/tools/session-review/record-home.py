@@ -69,7 +69,11 @@ def main():
             run("xcodebuild", "test-without-building", "-xctestrun", str(selected), "-destination", f"platform=iOS Simulator,id={DEVICE}", "-parallel-testing-enabled", "NO", "-only-testing:" + TEST, "-resultBundlePath", str(output / "native.xcresult"), stdout=log, stderr=subprocess.STDOUT)
     finally:
         recorder.send_signal(signal.SIGINT)
-        recorder.wait(timeout=30)
+        try:
+            recorder.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            recorder.kill()
+            recorder.wait()
     log = (output / "test.log").read_text()
     if "Executed 1 test, with 0 failures" not in log:
         raise RuntimeError("Expected one executed native demo test")

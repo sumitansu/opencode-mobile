@@ -193,8 +193,8 @@ def resolve_moment_windows(
 
         lead = max(0.0, min(m_pre, anchor - 0.02))
         if m_post is not None:
-            # Explicit `--post` is given in virtual animation seconds and scales with 1/speed.
-            raw_keep = m_post / speed
+            # Explicit `--post` is given in wall-clock seconds (callers apply speed scaling).
+            raw_keep = m_post
         else:
             raw_keep = max(0.25, next_bound - anchor)
         keep = min(max(0.25, duration_sec - anchor), raw_keep)
@@ -393,8 +393,8 @@ def measure_frame_differences(
     return rows
 
 
-def verify_clip_quality(mp4_path: str | Path) -> dict[str, Any]:
-    """Audits an output MP4 for exact 60 fps CFR, zero backward DTS, resolution,
+def verify_clip_quality(mp4_path: str | Path, fps: int = 60) -> dict[str, Any]:
+    """Audits an output MP4 for exact `fps` fps CFR, zero backward DTS, resolution,
     bitrate, active motion ratio, and mid-motion freeze frames."""
     out = subprocess.check_output(
         [
@@ -428,8 +428,8 @@ def verify_clip_quality(mp4_path: str | Path) -> dict[str, Any]:
     if moving_indices:
         first_mov = moving_indices[0]
         last_mov = moving_indices[-1]
-        lead_idle_s = round(first_mov / 60.0, 3)
-        tail_idle_s = round(max(0, len(yavgs) - 1 - last_mov) / 60.0, 3)
+        lead_idle_s = round(first_mov / float(fps), 3)
+        tail_idle_s = round(max(0, len(yavgs) - 1 - last_mov) / float(fps), 3)
     else:
         lead_idle_s = 0.0
         tail_idle_s = 0.0
@@ -440,7 +440,13 @@ def verify_clip_quality(mp4_path: str | Path) -> dict[str, Any]:
         for i in range(1, len(yavgs) - 1)
         if yavgs[i] < 0.002 and ymaxes[i] == 0.0 and yavgs[i - 1] > 0.04 and yavgs[i + 1] > 0.04
     ]
-    cfr_exact = bool(deltas_ms) and all(15.5 <= d <= 17.8 for d in deltas_ms) and dts_backwards == 0
+    expected_delta_ms = 1000.0 / fps
+    delta_tolerance_ms = expected_delta_ms * 0.07
+    cfr_exact = (
+        bool(deltas_ms)
+        and all(abs(d - expected_delta_ms) <= delta_tolerance_ms for d in deltas_ms)
+        and dts_backwards == 0
+    )
 
     return {
         "file": str(mp4_path),
@@ -729,7 +735,7 @@ def render_trimmed_clip(
         )
 
     tmp_clean.unlink(missing_ok=True)
-    metrics = verify_clip_quality(out_mp4)
+    metrics = verify_clip_quality(out_mp4, fps=fps)
     metrics["virtualDurationSec"] = round(final_dur * speed, 3)
     metrics["speed"] = speed
     return metrics
@@ -873,7 +879,7 @@ def render_side_by_side(
         ],
         check=True,
     )
-    return verify_clip_quality(out_mp4)
+    return verify_clip_quality(out_mp4, fps=fps)
 
 
 def process_recording_cmd(args: argparse.Namespace) -> int:
@@ -894,7 +900,10 @@ def process_recording_cmd(args: argparse.Namespace) -> int:
     lab_moments: list[dict[str, Any]] = []
     scenario_moments: dict[str, dict[str, float]] = {}
     if args.lab_state and Path(args.lab_state).is_file():
-        state = json.loads(Path(args.lab_state).read_text())
+        try:
+            state = json.loads(Path(args.lab_state).read_text())
+        except (OSError, json.JSONDecodeError):
+            state = {}
         for mark in state.get("windowMarks", []):
             if isinstance(mark, dict) and mark.get("name") == "lab_moment":
                 lab_moments.append(mark)

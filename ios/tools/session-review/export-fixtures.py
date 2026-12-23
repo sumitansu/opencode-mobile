@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Export the native lab's exact fixture payloads without changing the live lab."""
-import importlib.util
 import json
+import sys
 from pathlib import Path
+import importlib.util
 
 root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / "scripts"))
 spec = importlib.util.spec_from_file_location("session_lab", root / "scripts/session-lab.py")
 lab = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lab)

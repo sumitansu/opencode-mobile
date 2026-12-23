@@ -65,8 +65,16 @@ class Relay:
         self.impairment = impairment
         self.target = None
         self.clients = {}
+        self.locks = {}
         self.stats = {"up": 0, "down": 0, "up_dropped": 0, "down_dropped": 0}
         self.listener = None
+
+    def _lock_for(self, client):
+        lock = self.locks.get(client)
+        if lock is None:
+            lock = asyncio.Lock()
+            self.locks[client] = lock
+        return lock
 
     def send_later(self, transport, data, addr, direction):
         if self.impairment.drops(direction):
@@ -80,17 +88,20 @@ class Relay:
             transport.sendto(data, addr)
 
     async def upstream_for(self, client):
-        if client not in self.clients:
-            relay = self
-            target = self.target
+        # Guard creation with a per-client lock so only one endpoint is created
+        # even when multiple forward tasks race for the same client during a burst.
+        async with self._lock_for(client):
+            if client not in self.clients:
+                relay = self
+                target = self.target
 
-            class Upstream(asyncio.DatagramProtocol):
-                def datagram_received(self, data, _addr):
-                    relay.send_later(relay.listener, data, client, "down")
+                class Upstream(asyncio.DatagramProtocol):
+                    def datagram_received(self, data, _addr):
+                        relay.send_later(relay.listener, data, client, "down")
 
-            transport, _ = await self.loop.create_datagram_endpoint(Upstream, remote_addr=target)
-            self.clients[client] = transport
-            print(f"client {client} -> {target}", flush=True)
+                transport, _ = await self.loop.create_datagram_endpoint(Upstream, remote_addr=target)
+                self.clients[client] = transport
+                print(f"client {client} -> {target}", flush=True)
         return self.clients[client]
 
 

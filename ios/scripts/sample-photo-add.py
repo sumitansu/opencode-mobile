@@ -11,6 +11,7 @@ selector = selectors.DefaultSelector()
 selector.register(tail.stdout, selectors.EVENT_READ)
 deadline = time.monotonic() + 90
 pending = b""
+sampled = False
 try:
     while time.monotonic() < deadline:
         if not selector.select(max(0, deadline - time.monotonic())):
@@ -23,7 +24,10 @@ try:
         if not pid.isdigit():
             raise ValueError("Invalid photo profile PID")
         subprocess.run(["sample", pid, "4", "1", "-file", output], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        sampled = True
         break
+    if not sampled:
+        raise SystemExit(f"PHOTO_PROFILE_READY did not appear in {log} before the deadline; no photo profile written")
 finally:
     selector.close()
     tail.terminate()

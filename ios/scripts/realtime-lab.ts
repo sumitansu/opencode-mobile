@@ -112,7 +112,7 @@ function startScript() {
         const c = activeConn()
         // Realtime cancels an agent turn if the user is mid-utterance; GPT-Live overlaps.
         if (c?.engine === "realtime" && turn.at === 1.6) {
-          setTimeout(() => agentTurn(turn), 1900)
+          scriptTimers.push(setTimeout(() => agentTurn(turn), 1900))
         } else {
           agentTurn(turn)
         }
@@ -137,40 +137,43 @@ function userTurn(turn: Turn) {
     // jitter must not make a word start before the previous one ended.
     const turnStart = ms()
     words.forEach((word, idx) => {
-      setTimeout(() => {
-        const current = activeConn() ?? c
-        const start = turnStart + idx * stepMs
-        send(current, {
-          type: "session.input_transcript.delta",
-          event_id: `evt_u_${id}_${idx}`,
-          delta: (idx === 0 ? "" : " ") + word,
-          start_ms: start,
-          end_ms: start + stepMs,
-        })
-      }, idx * stepMs)
+      c.timers.push(
+        setTimeout(() => {
+          const start = turnStart + idx * stepMs
+          send(c, {
+            type: "session.input_transcript.delta",
+            event_id: `evt_u_${id}_${idx}`,
+            delta: (idx === 0 ? "" : " ") + word,
+            start_ms: start,
+            end_ms: start + stepMs,
+          })
+        }, idx * stepMs)
+      )
     })
     if (turn.delegate) {
-      setTimeout(() => {
-        const current = activeConn() ?? c
-        const delID = `item_del_${Math.round(turn.at * 10)}`
-        note("delegation.created", current.id, delID)
-        send(current, {
-          type: "session.delegation.created",
-          event_id: `evt_del_${delID}`,
-          offset_ms: ms(),
-          delegation: { id: delID, type: "delegation", target: "client" },
-        })
-      }, durationMs + 60)
+      c.timers.push(
+        setTimeout(() => {
+          const delID = `item_del_${Math.round(turn.at * 10)}`
+          note("delegation.created", c.id, delID)
+          send(c, {
+            type: "session.delegation.created",
+            event_id: `evt_del_${delID}`,
+            offset_ms: ms(),
+            delegation: { id: delID, type: "delegation", target: "client" },
+          })
+        }, durationMs + 60)
+      )
     }
     return
   }
 
   send(c, { type: "input_audio_buffer.speech_started", item_id: id })
-  setTimeout(() => {
-    const c2 = activeConn() ?? c
-    send(c2, { type: "input_audio_buffer.speech_stopped", item_id: id })
-    send(c2, { type: "conversation.item.input_audio_transcription.completed", item_id: id, transcript: turn.text })
-  }, (turn.duration ?? 2) * 1000)
+  c.timers.push(
+    setTimeout(() => {
+      send(c, { type: "input_audio_buffer.speech_stopped", item_id: id })
+      send(c, { type: "conversation.item.input_audio_transcription.completed", item_id: id, transcript: turn.text })
+    }, (turn.duration ?? 2) * 1000)
+  )
 }
 
 function agentTurn(turn: Turn) {
@@ -313,6 +316,7 @@ Bun.serve({
     if (url.pathname === "/reset") {
       conns.forEach((c) => {
         c.closed = true
+        c.timers.forEach(clearTimeout)
         c.ws.close(1000)
       })
       conns.length = 0

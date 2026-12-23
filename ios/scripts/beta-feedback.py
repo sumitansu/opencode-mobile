@@ -117,11 +117,13 @@ def dsym_dir(build: str | None) -> Path | None:
     )
     if result.returncode != 0 or not folder.is_dir():
         message = (result.stderr or result.stdout).strip()
+        lines = message.splitlines()
+        last = lines[-1][:160] if lines else "no output"
         if "no dSYM" in message or "dSYMUrl: null" in message or "no ARCHIVE artifact" in message:
             (STORE / "dsyms").mkdir(parents=True, exist_ok=True)
             (STORE / "dsyms" / f"{build}.missing").write_text(message + "\n")
         else:
-            print(f"warning: dSYM fetch for build {build} failed transiently: {message.splitlines()[-1][:160]}", file=sys.stderr)
+            print(f"warning: dSYM fetch for build {build} failed transiently (exit {result.returncode}): {last}", file=sys.stderr)
         return None
     for zipped in (STORE / "dsyms").glob(f"{build}-*.zip"):
         zipped.unlink()
@@ -253,7 +255,7 @@ def main() -> None:
                 "files": sorted(p.name for p in folder.iterdir() if p.name != "meta.json"),
             }
             if kind == "crashes":
-                crash = next(folder.glob("*.crash"), None)
+                crash = next((f for f in folder.glob("*.crash") if not f.name.endswith(".symbolicated.crash")), None)
                 if crash and not crash.name.endswith(".symbolicated.crash"):
                     dsym = dsym_dir(entry["build"])
                     sym = crash.with_suffix(".symbolicated.crash")

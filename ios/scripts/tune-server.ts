@@ -584,7 +584,7 @@ export function createTuneServer(options?: {
 
   const phones = new Map<ServerWebSocket<SocketData>, Phone>()
   const uis = new Set<ServerWebSocket<SocketData>>()
-  const echoes: { key: string; expected: Value | null; resolve: (value: Value | null) => void }[] = []
+  const echoes: { key: string; expected: Value | null; phoneId: string; resolve: (value: Value | null) => void }[] = []
   const captureWaiters: { scenarioID?: string; resolve: (cap: MotionCapture) => void }[] = []
   let cachedScenarios: { stamp: number; items: PlaygroundScenario[] } | undefined
   let cachedCaptures: { stamp: number; items: any[] } | undefined
@@ -688,9 +688,10 @@ export function createTuneServer(options?: {
     const loaded = loadCapture(captureId)
     if (!loaded) throw new Error(`No capture ${captureId}`)
     const frameNum = Number(input.frame ?? 1)
+    const frames = Array.isArray(loaded.capture.frames) ? loaded.capture.frames : []
     const frameObj =
-      loaded.capture.frames.find((f: any) => Number(f.index ?? f.f) === frameNum) ??
-      loaded.capture.frames[Math.max(0, Math.min(loaded.capture.frames.length - 1, frameNum - 1))]
+      frames.find((f: any) => Number(f.index ?? f.f) === frameNum) ??
+      frames[Math.max(0, Math.min(frames.length - 1, frameNum - 1))]
     const rect = input.rect ?? { x: 0, y: 0, w: 440, h: 956 }
     const elements =
       Array.isArray(input.elements) && input.elements.length > 0
@@ -808,7 +809,7 @@ export function createTuneServer(options?: {
   function receiveValue(phone: Phone, key: string, value: Value | null) {
     if (value == null) delete phone.values[key]
     else phone.values[key] = value
-    const index = echoes.findIndex(e => e.key === key && same(e.expected, value ?? null))
+    const index = echoes.findIndex(e => e.key === key && e.phoneId === phone.id && same(e.expected, value ?? null))
     if (index >= 0) echoes.splice(index, 1)[0]!.resolve(value ?? null)
   }
 
@@ -862,7 +863,7 @@ export function createTuneServer(options?: {
       ([, phone]) =>
         new Promise<Value | null>((resolve) => {
           if (same(phone.values[key] ?? null, expected)) return resolve(expected)
-          const entry = { key, expected, resolve }
+          const entry = { key, expected, phoneId: phone.id, resolve }
           echoes.push(entry)
           setTimeout(() => {
             const i = echoes.indexOf(entry)
@@ -915,7 +916,9 @@ export function createTuneServer(options?: {
     }
     const phone = [...phones.values()][0]
     const loadedCap = body.captureId ? loadCapture(body.captureId) : undefined
-    const allJumps = loadedCap ? loadedCap.capture.jumps : (phone?.jumps ?? [])
+    const allJumps = loadedCap
+      ? (Array.isArray(loadedCap.capture.jumps) ? loadedCap.capture.jumps : [])
+      : (phone?.jumps ?? [])
     const selectedJumps = Array.isArray(body.jumpIds)
       ? allJumps.filter((j) => body.jumpIds!.includes(j.id))
       : allJumps

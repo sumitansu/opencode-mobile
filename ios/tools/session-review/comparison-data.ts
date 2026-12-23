@@ -91,7 +91,7 @@ export const features: Feature[] = [
     id: "composer",
     title: "Composer, keyboard & voice",
     checkpoint: "intro",
-    ours: "Keyboard capture available. On-device dictation exists; conversational voice is planned, not implemented.",
+    ours: "Keyboard capture and dictation available. Full two-way voice calls supported (GPT-Live, Realtime, Grok Voice); device and APNs verification required.",
     inspect:
       "Compare attachment access, send/stop states, keyboard clearance, transcript editing, and dictation versus a two-way voice call.",
     cells: {

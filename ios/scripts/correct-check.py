@@ -146,6 +146,17 @@ def swift_files() -> list[Path]:
     return out
 
 
+def build_global_view_types(swift_sources: dict[str, list[str]]) -> set[str]:
+    """Build a repo-wide set of View/ViewModifier type names from all Swift sources."""
+    view_types: set[str] = set()
+    for lines in swift_sources.values():
+        for raw in lines:
+            clean = strip_strings(code_part(raw))
+            for vm in VIEW_OR_MODIFIER_DECL_RE.finditer(clean):
+                view_types.add(vm.group("name"))
+    return view_types
+
+
 def code_part(line: str) -> str:
     """Return the line with trailing // comments stripped (outside simple quotes)."""
     in_str = False
@@ -211,9 +222,11 @@ def strip_strings(code: str) -> str:
     return "".join(out)
 
 
-def view_scope_lines(lines: list[str]) -> set[int]:
+def view_scope_lines(lines: list[str], global_view_types: set[str] | None = None) -> set[int]:
     """Return 1-based line numbers that lie inside a SwiftUI `View` declaration or `some View` helper."""
     view_types: set[str] = set()
+    if global_view_types is not None:
+        view_types.update(global_view_types)
     non_view_types: set[str] = set()
     cleaned_lines: list[str] = []
 
@@ -270,8 +283,8 @@ def view_scope_lines(lines: list[str]) -> set[int]:
     return in_view
 
 
-def check_view_side_effects(rel: str, lines: list[str], errors: list[str]) -> None:
-    in_view_lines = view_scope_lines(lines)
+def check_view_side_effects(rel: str, lines: list[str], errors: list[str], global_view_types: set[str] | None = None) -> None:
+    in_view_lines = view_scope_lines(lines, global_view_types=global_view_types)
     for idx, raw in enumerate(lines, 1):
         code = code_part(raw)
         if not code.strip():
@@ -600,7 +613,8 @@ def check_tap_targets(rel: str, lines: list[str], errors: list[str]) -> None:
             window = stripped[max(0, idx - 8) : idx + 10]
             needs = ["accessibilityHidden("] if hidden else ["allowsHitTesting(", "accessibilityHidden("]
             # Always hidden from VoiceOver is decoration: its control owns the touch.
-            decoration = any("accessibilityHidden(true)" in c for c in window)
+            # Only `.hidden()` views get this exemption; faded views still need allowsHitTesting.
+            decoration = bool(hidden) and any("accessibilityHidden(true)" in c for c in window)
             missing = [] if decoration and not hidden else [
                 n for n in needs
                 if not any(n in c or (n == "allowsHitTesting(" and "disabled(" in c) for c in window)
@@ -1312,8 +1326,8 @@ def check_empty_catch(rel: str, lines: list[str], allow: dict[str, int], errors:
                     "Handle or log the error through `AppLog` instead of `catch {}`.", errors, line_hint(hits))
 
 
-def view_singleton_hits(lines: list[str]) -> list[int]:
-    scope = view_scope_lines(lines)
+def view_singleton_hits(lines: list[str], global_view_types: set[str] | None = None) -> list[int]:
+    scope = view_scope_lines(lines, global_view_types=global_view_types)
     hits = []
     for idx, raw in enumerate(lines, 1):
         if idx not in scope:
@@ -1324,8 +1338,8 @@ def view_singleton_hits(lines: list[str]) -> list[int]:
     return hits
 
 
-def check_view_singletons(rel: str, lines: list[str], allow: dict[str, int], errors: list[str]) -> None:
-    hits = view_singleton_hits(lines)
+def check_view_singletons(rel: str, lines: list[str], allow: dict[str, int], errors: list[str], global_view_types: set[str] | None = None) -> None:
+    hits = view_singleton_hits(lines, global_view_types=global_view_types)
     ratchet_compare("view-singleton", rel, len(hits), allow,
                     "Views get values from stores or the environment: no business `.shared` reads or `@Dependency` "
                     "(except haptics) in a View.", errors, line_hint(hits))
@@ -1340,11 +1354,13 @@ PROPERTY_WRAPPER_RE = re.compile(r"@(?:Environment|ScaledMetric|State|FocusState
 PRIVATE_VAR_RE = re.compile(r"\bprivate\s+(?:static\s+)?var\s+(?P<name>[A-Za-z_]\w*)\b")
 
 
-def view_or_modifier_lines(lines: list[str]) -> set[int]:
+def view_or_modifier_lines(lines: list[str], global_view_types: set[str] | None = None) -> set[int]:
     """1-based lines inside a `View` or `ViewModifier` struct (or an extension that declares the conformance,
     or extends a type this file declares as one)."""
     cleaned = [strip_strings(code_part(raw)) for raw in lines]
     names = {m.group("name") for clean in cleaned for m in VIEW_OR_MODIFIER_DECL_RE.finditer(clean)}
+    if global_view_types is not None:
+        names |= global_view_types
     inside: set[int] = set()
     depth = 0
     stack: list[int] = []
@@ -1372,8 +1388,8 @@ def view_or_modifier_lines(lines: list[str]) -> set[int]:
     return inside
 
 
-def view_dependency_hits(rel: str, lines: list[str], errors: list[str]) -> list[int]:
-    scope = view_or_modifier_lines(lines)
+def view_dependency_hits(rel: str, lines: list[str], errors: list[str], global_view_types: set[str] | None = None) -> list[int]:
+    scope = view_or_modifier_lines(lines, global_view_types=global_view_types)
     return [
         idx for idx, raw in enumerate(lines, 1)
         if idx in scope and DEPENDENCY_ATTR_RE.search(strip_strings(code_part(raw)))
@@ -1381,8 +1397,8 @@ def view_dependency_hits(rel: str, lines: list[str], errors: list[str]) -> list[
     ]
 
 
-def check_view_dependencies(rel: str, lines: list[str], allow: dict[str, int], errors: list[str]) -> None:
-    hits = view_dependency_hits(rel, lines, errors)
+def check_view_dependencies(rel: str, lines: list[str], allow: dict[str, int], errors: list[str], global_view_types: set[str] | None = None) -> None:
+    hits = view_dependency_hits(rel, lines, errors, global_view_types=global_view_types)
     ratchet_compare("view-dependency", rel, len(hits), allow,
                     "No `@Dependency` in a View or ViewModifier: send an action to the reducer, or play haptics "
                     "with `.haptic(_:trigger:condition:)`.", errors, line_hint(hits))
@@ -1862,7 +1878,11 @@ def main() -> int:
         rel = path.relative_to(ROOT).as_posix()
         lines = path.read_text(encoding="utf-8").splitlines()
         swift_sources[rel] = lines
-        check_view_side_effects(rel, lines, errors)
+    global_view_types = build_global_view_types(swift_sources)
+    for path in files:
+        rel = path.relative_to(ROOT).as_posix()
+        lines = swift_sources[rel]
+        check_view_side_effects(rel, lines, errors, global_view_types=global_view_types)
         check_error_copy(rel, lines, errors)
         check_shared_singletons(rel, lines, errors)
         check_haptics(rel, lines, errors)
@@ -1875,8 +1895,8 @@ def main() -> int:
         check_try_optional_writes(rel, lines, ratchets["try-optional-write"], errors)
         check_empty_catch(rel, lines, ratchets["empty-catch"], errors)
         if rel.startswith("OpenCode/"):
-            check_view_singletons(rel, lines, ratchets["view-singleton"], errors)
-            check_view_dependencies(rel, lines, ratchets["view-dependency"], errors)
+            check_view_singletons(rel, lines, ratchets["view-singleton"], errors, global_view_types=global_view_types)
+            check_view_dependencies(rel, lines, ratchets["view-dependency"], errors, global_view_types=global_view_types)
             check_unused_property_wrappers(rel, lines, ratchets["unused-property-wrapper"], errors)
             check_write_only_private_vars(rel, lines, ratchets["write-only-private-var"], errors)
     line_counts = {rel: len(lines) for rel, lines in swift_sources.items()}

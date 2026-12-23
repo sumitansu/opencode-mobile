@@ -8,9 +8,11 @@ RUNE_DIR="${RUNE_DIR:-$HOME/code/open-source/rune}"
 REMOTE="${BUILD_HOST:-mini}"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rune-kit-stage.XXXXXX")"
 REMOTE_DIR=""
+TMP_XCFRAMEWORK=""
 cleanup() {
   rm -rf "$STAGE"
   [[ -z "$REMOTE_DIR" ]] || ssh "$REMOTE" "rm -rf '$REMOTE_DIR'"
+  [[ -z "$TMP_XCFRAMEWORK" ]] || rm -rf "$TMP_XCFRAMEWORK"
 }
 trap cleanup EXIT
 cp -R "$BRIDGE/." "$STAGE/"
@@ -55,6 +57,10 @@ BUILD
 if [[ "${1:-}" == "--update-lock" ]]; then
   scp "$REMOTE:$REMOTE_DIR/Cargo.lock" "$BRIDGE/Cargo.lock"
 fi
+TMP_XCFRAMEWORK="$(mktemp -d "$ROOT/Vendor/RuneKit/.RuneKit.xcframework.XXXXXX")"
+ssh "$REMOTE" "tar -C '$REMOTE_DIR' -cf - RuneKit.xcframework" | tar -C "$TMP_XCFRAMEWORK" -xf -
 rm -rf "$ROOT/Vendor/RuneKit/RuneKit.xcframework"
-ssh "$REMOTE" "tar -C '$REMOTE_DIR' -cf - RuneKit.xcframework" | tar -C "$ROOT/Vendor/RuneKit" -xf -
+mv "$TMP_XCFRAMEWORK/RuneKit.xcframework" "$ROOT/Vendor/RuneKit/RuneKit.xcframework"
+rm -rf "$TMP_XCFRAMEWORK"
+TMP_XCFRAMEWORK=""
 cp "$BRIDGE/VENDORED_FROM" "$ROOT/Vendor/RuneKit/VENDORED_FROM"

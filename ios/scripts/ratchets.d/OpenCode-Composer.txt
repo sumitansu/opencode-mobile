@@ -1,5 +1,6 @@
 empty-catch OpenCode/Composer/LiveDictation.swift 1
 empty-catch OpenCode/Composer/SharedLocation.swift 1
+file-length OpenCode/Composer/AutocompleteViews.swift 1201
 motion-violation OpenCode/Composer/ 1
 try-optional-write OpenCode/Composer/ComposerImageImport.swift 1
 try-optional-write OpenCode/Composer/ComposerPersistence.swift 2

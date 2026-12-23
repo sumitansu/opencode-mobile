@@ -10,7 +10,7 @@
 //   bun scripts/board.ts scrawl-link [--project opencode-ios] --person <id> [--no-forward] [--label "…"] | list | --revoke <ct_…>
 // Never prints the token.
 import { existsSync, writeFileSync } from 'node:fs'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, relative } from 'node:path'
 
 const DEFAULT_URL = 'https://opencode-team-board.anomalyco.workers.dev'
 const FILE = '.board.local.json'
@@ -20,8 +20,11 @@ const root = join(dirname(new URL(import.meta.url).pathname), '..')
 // Worktrees share the main checkout's file, so each new worktree doesn't need its own setup.
 const common = Bun.spawnSync(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }).stdout.toString().trim()
 const main = common ? dirname(common) : root
+// Preserve the script-relative path (ios/) so the token lands in the main checkout's gitignored file, even from a worktree.
+const top = Bun.spawnSync(['git', 'rev-parse', '--show-toplevel'], { cwd: root }).stdout.toString().trim()
+const project = top ? join(main, relative(top, root)) : root
 // BOARD_LOCAL points somewhere else, e.g. for a throwaway test identity.
-const paths = process.env.BOARD_LOCAL ? [process.env.BOARD_LOCAL] : [...new Set([join(root, FILE), join(main, FILE)])]
+const paths = process.env.BOARD_LOCAL ? [process.env.BOARD_LOCAL] : [join(project, FILE)]
 
 const [command, ...rest] = Bun.argv.slice(2)
 const flag = (name: string) => {
@@ -68,7 +71,7 @@ if (command === 'setup') {
   const json = (await res.json().catch(() => ({}))) as { person?: { id: string; name: string }; created?: boolean; token?: string; error?: string }
   if (!res.ok || !json.token || !json.person) fail(`Couldn’t join the board: ${json.error ?? res.status}`)
   const local = { url, name: json.person!.name, token: json.token! }
-  const path = process.env.BOARD_LOCAL ?? join(main, FILE)
+  const path = process.env.BOARD_LOCAL ?? join(project, FILE)
   writeFileSync(path, JSON.stringify(local, null, 2) + '\n', { mode: 0o600 })
   console.log(`${json.created ? 'Added' : 'Found'} ${local.name} on the board. Saved ${path}.`)
   console.log(`Sign in to the board (this link is for ${local.name} only): ${await signInLink(local)}`)

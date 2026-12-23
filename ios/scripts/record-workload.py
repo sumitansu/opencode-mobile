@@ -121,7 +121,7 @@ SAFE_FILE_EXTENSIONS = {
 ID_PREFIX_RE = re.compile(r"^(ses|msg|prt|call|toolu|sh|frm|per|prj|req|run)_([0-9a-fA-F]{12})([A-Za-z0-9_-]+)$")
 GENERIC_ID_RE = re.compile(r"^(ses|msg|prt|call|toolu|sh|frm|per|prj|req|run)_([A-Za-z0-9_-]+)$")
 URL_RE = re.compile(r"https?://[^\s)\]>\"'`]+")
-TOKEN_OR_URL_RE = re.compile(r"(https?://[^\s)\]>\"'`]+)|(\[[xX]\](?=\s))|([A-Za-z0-9]+)")
+TOKEN_OR_URL_RE = re.compile(r"(https?://[^\s)\]>\"'`]+)|(\[[xX]\](?=\s))|([^\W_]+)")
 
 
 def synthetic_png_data_uri(seed=0):
@@ -440,14 +440,15 @@ class WorkloadSanitizer:
             elif k == "questions" and isinstance(v, list):
                 out[k] = [self._sanitize_question_prompt(q) for q in v if isinstance(q, dict)]
             elif isinstance(v, str):
-                out[k] = self.sanitize_text(v)
+                out[self.sanitize_text(k)] = self.sanitize_text(v)
             elif isinstance(v, list):
-                out[k] = [self.map_path(x) if k in ("paths", "files", "images") and isinstance(x, str)
+                out[self.sanitize_text(k)] = [self.map_path(x) if k in ("paths", "files", "images") and isinstance(x, str)
                           else self.sanitize_tool_input(tool_name, x) for x in v]
             elif isinstance(v, dict):
-                out[k] = self.sanitize_tool_input(tool_name, v)
-            else:
-                out[k] = v
+                out[self.sanitize_text(k)] = self.sanitize_tool_input(tool_name, v)
+            # Drop keys not in the whitelisted schema (P2138): dynamic keys such as
+            # file-path-derived metadata or extra question-context fields must not
+            # leak into the recording JSON.
         return out
 
     def _sanitize_question_prompt(self, prompt):
@@ -459,14 +460,16 @@ class WorkloadSanitizer:
                 opts = []
                 for opt in v:
                     if isinstance(opt, dict):
-                        o = dict(opt)
+                        o = {}
                         for ok in ("label", "value", "description"):
-                            if isinstance(o.get(ok), str):
-                                o[ok] = self.sanitize_text(o[ok])
+                            if isinstance(opt.get(ok), str):
+                                o[ok] = self.sanitize_text(opt[ok])
                         opts.append(o)
                 out[k] = opts
             else:
-                out[k] = v
+                # Drop keys not in the whitelisted schema (P2138): dynamic keys must not
+                # leak into the recording JSON.
+                pass
         return out
 
     def sanitize_metadata(self, metadata):
@@ -527,7 +530,7 @@ class WorkloadSanitizer:
             elif k in ("exit", "timeout", "background", "truncated"):
                 out[k] = v
             elif isinstance(v, str):
-                out[k] = self.sanitize_text(v)
+                out[self.sanitize_text(k)] = self.sanitize_text(v)
             elif isinstance(v, (int, float, bool)) or v is None:
                 out[k] = v
             elif isinstance(v, dict):
@@ -1032,7 +1035,9 @@ class LiveWorkloadRecorder:
         self.initial_messages_by_session = {}  # sanitized_sid -> [sanitized_msg (newest first) at t=0]
         self.messages_by_session = {}  # sanitized_sid -> [sanitized_msg (newest first) latest]
         self.inboxes_by_session = {}  # sanitized_sid -> [sanitized_inbox_item]
+        self.initial_inboxes_by_session = {}  # sanitized_sid -> [sanitized_inbox_item] at t=0
         self.shells_by_id = {}  # sanitized_sh_id -> sanitized_shell
+        self.initial_shells_by_id = {}  # sanitized_sh_id -> sanitized_shell at t=0
         self.shell_outputs = {}  # sanitized_sh_id -> sanitized_str
         self.permissions_by_dir = {}  # sanitized_dir -> [sanitized_perm]
         self.forms_by_dir = {}  # sanitized_dir -> [sanitized_form]
@@ -1050,6 +1055,8 @@ class LiveWorkloadRecorder:
         self.active_counts_timeline = []
         self.unique_active_raw_ids = set()
         self.last_message_fetch_by_raw_sid = {}
+        self.unknown_session_in_flight = set()  # raw_sid currently being fetched
+        self.worker_threads = []
         # Private words (a tailnet name, internal model names) never live in
         # this file: they come from RECORD_WORKLOAD_FORBIDDEN (comma-separated)
         # or ~/.config/opencode-ios/forbidden-tokens (one per line).
@@ -1169,6 +1176,8 @@ class LiveWorkloadRecorder:
             san_items = [self.sanitizer.sanitize_inbox_item(item) for item in inbox_payload["data"]]
             with self.lock:
                 self.inboxes_by_session[san_sid] = san_items
+                if initial:
+                    self.initial_inboxes_by_session[san_sid] = copy.deepcopy(san_items)
 
         st_m, msg_payload = self.get_json(
             base_url, headers, f"/api/session/{raw_sid}/message?order=desc&limit=40", "session.messages", session_id=raw_sid
@@ -1286,6 +1295,7 @@ class LiveWorkloadRecorder:
                             san_sh = self.sanitizer.sanitize_shell(sh)
                             with self.lock:
                                 self.shells_by_id[san_sh["id"]] = san_sh
+                                self.initial_shells_by_id[san_sh["id"]] = copy.deepcopy(san_sh)
                             if sh.get("status") == "running":
                                 raw_sh_id = sh["id"]
                                 st_out, out_payload = self.get_json(
@@ -1299,10 +1309,9 @@ class LiveWorkloadRecorder:
                                         self.shell_outputs[san_sh["id"]] = self.sanitizer.sanitize_text(raw_out, preserve_syntax=True)
 
         # Discover families and load initial messages for busy roots + top recent roots.
-        hot_session_ids = []
-        for r in raw_root_ids:
-            if r in busy_roots or len(hot_session_ids) < HOT_ROOT_LIMIT:
-                hot_session_ids.append(r)
+        hot_session_ids = [r for r in raw_root_ids if r in busy_roots] + [
+            r for r in raw_root_ids if r not in busy_roots
+        ]
         for r in hot_session_ids[:HOT_ROOT_LIMIT]:
             self._discover_family(base_url, headers, r)
             self._capture_session_messages_and_inbox(base_url, headers, r, initial=True)
@@ -1312,6 +1321,10 @@ class LiveWorkloadRecorder:
                 self._capture_session_messages_and_inbox(base_url, headers, aid, initial=True)
 
     def _stream_events(self, base_url, headers):
+        # Use a long read timeout; reconnection is handled by the server.
+        # The server maintains an internal sequence cursor; we track the last
+        # event seen so we can catch up after a reconnect.
+        last_seq = 0
         while not self.stopping.is_set() and self.elapsed_ms() < self.duration_seconds * 1000:
             req = urllib.request.Request(
                 base_url + "/api/event",
@@ -1319,7 +1332,11 @@ class LiveWorkloadRecorder:
                 method="GET",
             )
             try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
+                # Use a long read timeout so idle periods don't trigger
+                # unexpected reconnects every 30 seconds (P2137). The 300s timeout
+                # gives ample time for typical agent runs while still respecting
+                # the stop check below.
+                with urllib.request.urlopen(req, timeout=300) as resp:
                     while not self.stopping.is_set() and self.elapsed_ms() < self.duration_seconds * 1000:
                         raw_line = resp.readline()
                         if not raw_line:
@@ -1368,36 +1385,47 @@ class LiveWorkloadRecorder:
                         # Trigger bounded read-only follow-up fetches for newly active/settled sessions
                         if isinstance(raw_sid, str) and raw_sid:
                             san_sid = self.sanitizer.map_id(raw_sid, "ses")
-                            if san_sid not in self.sessions:
-                                threading.Thread(
-                                    target=self._fetch_unknown_session,
-                                    args=(base_url, headers, raw_sid),
-                                    daemon=True,
-                                ).start()
-                            elif etype in (
+                            with self.lock:
+                                missing = san_sid not in self.sessions
+                                start_unknown = missing and raw_sid not in self.unknown_session_in_flight
+                                if start_unknown:
+                                    self.unknown_session_in_flight.add(raw_sid)
+                            if start_unknown:
+                                self._spawn_worker(self._fetch_unknown_session, base_url, headers, raw_sid)
+                            elif not missing and etype in (
                                 "session.step.ended",
                                 "session.execution.succeeded",
                                 "session.execution.failed",
                                 "session.message.content.updated",
                             ):
-                                threading.Thread(
-                                    target=self._capture_session_messages_and_inbox,
-                                    args=(base_url, headers, raw_sid, False),
-                                    daemon=True,
-                                ).start()
+                                self._spawn_worker(
+                                    self._capture_session_messages_and_inbox,
+                                    base_url, headers, raw_sid, False,
+                                )
             except Exception:
                 if not self.stopping.is_set():
                     time.sleep(0.5)
 
+    def _spawn_worker(self, target, *args):
+        t = threading.Thread(target=target, args=args, daemon=True)
+        t.start()
+        with self.lock:
+            self.worker_threads = [w for w in self.worker_threads if w.is_alive()]
+            self.worker_threads.append(t)
+
     def _fetch_unknown_session(self, base_url, headers, raw_sid):
-        st, payload = self.get_json(base_url, headers, f"/api/session/{raw_sid}", "session.get", session_id=raw_sid)
-        if st == 200 and isinstance(payload, dict) and isinstance(payload.get("data"), dict):
-            sdata = payload["data"]
-            self.known_parents[raw_sid] = sdata.get("parentID")
-            san_s = self.sanitizer.sanitize_session(sdata)
+        try:
+            st, payload = self.get_json(base_url, headers, f"/api/session/{raw_sid}", "session.get", session_id=raw_sid)
+            if st == 200 and isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+                sdata = payload["data"]
+                self.known_parents[raw_sid] = sdata.get("parentID")
+                san_s = self.sanitizer.sanitize_session(sdata)
+                with self.lock:
+                    self.sessions[san_s["id"]] = san_s
+                self._capture_session_messages_and_inbox(base_url, headers, raw_sid, initial=False)
+        finally:
             with self.lock:
-                self.sessions[san_s["id"]] = san_s
-            self._capture_session_messages_and_inbox(base_url, headers, raw_sid, initial=True)
+                self.unknown_session_in_flight.discard(raw_sid)
 
     def build_stats(self):
         with self.lock:
@@ -1538,8 +1566,8 @@ class LiveWorkloadRecorder:
                     "sessions": list(self.initial_sessions.values()),
                     "activeSessionIDs": list(self.initial_active_ids),
                     "messagesBySession": copy.deepcopy(self.initial_messages_by_session),
-                    "inboxesBySession": copy.deepcopy(self.inboxes_by_session),
-                    "shells": list(self.shells_by_id.values()),
+                    "inboxesBySession": copy.deepcopy(self.initial_inboxes_by_session),
+                    "shells": list(self.initial_shells_by_id.values()),
                     "shellOutputs": copy.deepcopy(self.shell_outputs),
                     "permissionsByDirectory": copy.deepcopy(self.permissions_by_dir),
                     "formsByDirectory": copy.deepcopy(self.forms_by_dir),
@@ -1591,6 +1619,10 @@ class LiveWorkloadRecorder:
 
         self.stopping.set()
         stream_thread.join(timeout=2.0)
+        with self.lock:
+            workers = list(self.worker_threads)
+        for w in workers:
+            w.join(timeout=5.0)
         return self.write_checkpoint()
 
 
@@ -1908,6 +1940,18 @@ def main():
 
     stats = recorder.run()
     print(json.dumps({"written": str(recorder.output_path), "stats": stats}, indent=2))
+
+
+def test_non_ascii_removed():
+    """CJK and Cyrillic text must be absent from sanitized output; emojis preserved."""
+    w = WorkloadSanitizer()
+    # CJK characters should not survive.
+    assert "こんにちは" not in w.sanitize_text("こんにちは世界")
+    assert "Привет" not in w.sanitize_text("Привет мир")
+    # Emoji (non-letter run) must remain verbatim.
+    assert "👋" in w.sanitize_text("Hello 👋 World! 😊")
+    assert "😊" in w.sanitize_text("Hello 😊 World!")
+    print("test_non_ascii_removed passed")
 
 
 if __name__ == "__main__":

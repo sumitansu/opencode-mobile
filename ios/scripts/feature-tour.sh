@@ -137,17 +137,22 @@ start_recording() {
   recorder_pid=$!
   for _ in {1..80}; do
     grep -q "Recording started" "$record_log" && return 0
-    if ! kill -0 "$recorder_pid" 2>/dev/null; then return 1; fi
+    if ! kill -0 "$recorder_pid" 2>/dev/null; then
+      rm -f "$raw"
+      return 1
+    fi
     sleep 0.1
   done
+  kill -INT "$recorder_pid" 2>/dev/null || true
+  wait "$recorder_pid" 2>/dev/null || true
+  rm -f "$raw"
   return 1
 }
 
 if ! start_recording; then
   if grep -q "Host recording is already in progress" "$record_log"; then
-    pkill -f recordVideo || true
-    sleep 1
-    start_recording
+    pkill -INT -f "simctl.*$udid.*recordVideo" 2>/dev/null && sleep 0.3 || true
+    start_recording || { cat "$record_log" >&2; exit 1; }
   else
     cat "$record_log" >&2
     exit 1

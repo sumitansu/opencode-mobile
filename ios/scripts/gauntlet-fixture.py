@@ -265,6 +265,7 @@ class Fixture:
         self.condition = threading.Condition(threading.RLock())
         self.events = []
         self.sequence = 0
+        self.created = 0
         self.archive = {"timeline": [], "marks": [], "reads": []}
         self.reset()
         threading.Thread(target=self._tick_shells, daemon=True).start()
@@ -284,6 +285,8 @@ class Fixture:
     def reset(self):
         with self.condition:
             self.gzip_enabled = getattr(self, "gzip_enabled", DEFAULT_GZIP)
+            self.run_epoch = getattr(self, "run_epoch", 0) + 1
+            self.scenario_epoch = getattr(self, "scenario_epoch", 0) + 1
             base = 1789600000000
             self.sessions = {}
             for index, title in enumerate(TITLES, start=1):
@@ -376,7 +379,7 @@ class Fixture:
             self.condition.notify_all()
 
     def record(self, action, session=None, **extra):
-        entry = {"action": action, "sessionID": session, "t": now_ms(), **extra}
+        entry = {"action": action, "sessionID": session, "t": now_ms(), "epoch": self.scenario_epoch, **extra}
         with self.condition:
             self.timeline.append(entry)
         return entry
@@ -391,6 +394,7 @@ class Fixture:
                 self.reset()
                 return self.snapshot()
             if kind == "clear-evidence":
+                self.scenario_epoch += 1
                 self.archive = {"timeline": [], "marks": [], "reads": []}
                 self.timeline = []
                 self.marks = []
@@ -562,7 +566,8 @@ class Fixture:
                 if not 5 <= pace <= 1000:
                     raise ValueError("Stream needs 5 <= paceMs <= 1000")
                 self._start(session)
-                worker = threading.Thread(target=self._stream_reply, args=(sid, self.stream_generation, pace), daemon=True)
+                epoch = self.run_epoch
+                worker = threading.Thread(target=self._stream_reply, args=(sid, self.stream_generation, pace, epoch), daemon=True)
                 worker.start()
                 self.record("stream", sid, paceMs=pace)
             elif kind == "rewrite":
@@ -625,7 +630,7 @@ class Fixture:
         session["updated"] = now_ms()
         return edited, appended
 
-    def _stream_reply(self, sid, generation, pace_ms):
+    def _stream_reply(self, sid, generation, pace_ms, epoch):
         """Three steps, each its own assistant message as on a V2 server:
         reasoning with a read and a grep, a short answer with a shell call,
         then the long session's longest Markdown answer with code. Two words
@@ -641,7 +646,8 @@ class Fixture:
 
         def live():
             session = self.sessions.get(sid)
-            return session is not None and session["running"] and self.stream_generation == generation
+            return (session is not None and session["running"] and self.stream_generation == generation
+                    and self.run_epoch == epoch)
 
         for index, step in enumerate(steps):
             message_id = f"msg_stream_{now_ms()}_{index}"
@@ -804,15 +810,17 @@ class Fixture:
         if moved and session["running"]:
             # The agent gets its tool result and carries on, streaming a reply.
             timer = threading.Timer(0.4, self._streamed_finish, (session["id"],
-                                    "The build keeps watching in the background. I’ll pick up its output when you need it."))
+                                    "The build keeps watching in the background. I’ll pick up its output when you need it.",
+                                    self.run_epoch))
             timer.daemon = True
+            timer.session_id = session["id"]
             timer.start()
             self.timers.append(timer)
 
-    def _streamed_finish(self, sid, text):
+    def _streamed_finish(self, sid, text, epoch):
         with self.condition:
             session = self.sessions.get(sid)
-            if not session or not session["running"]:
+            if not session or not session["running"] or self.run_epoch != epoch:
                 return
             reply_id = f"msg_{sid}_reply_{now_ms()}"
             session["messages"].append({"id": reply_id, "type": "assistant", "content": [{"type": "text", "text": text}]})
@@ -831,6 +839,7 @@ class Fixture:
         entry = {**body, "name": body["name"], "sessionID": body.get("sessionID"),
                  "t": int(body.get("t") or now_ms()), "received": now_ms()}
         with self.condition:
+            entry["epoch"] = self.scenario_epoch
             self.marks.append(entry)
             # The smoothness suite posts two frame windows a second.
             self.marks = self.marks[-20000:]
@@ -882,8 +891,8 @@ class Fixture:
         ]
 
     def _create(self, directory, title):
-        index = len(self.sessions) + 1
-        sid = f"ses_gauntlet_new_{index:02d}"
+        self.created += 1
+        sid = f"ses_gauntlet_new_{self.created:02d}"
         project = next(p for p in PROJECTS if p["canonical"] == directory)
         t = now_ms()
         self.sessions[sid] = {
@@ -894,11 +903,13 @@ class Fixture:
         return self.sessions[sid]
 
     def _start(self, session):
+        self.run_epoch += 1
         session["running"] = True
         session["updated"] = now_ms()
         self.emit("session.execution.started", {"sessionID": session["id"]})
 
     def _finish(self, session, text):
+        self.run_epoch += 1
         count = sum(1 for m in session["messages"] if m["type"] == "assistant") + 1
         session["messages"].append({"id": f"{session['id']}_reply_{count}_{now_ms()}", "type": "assistant",
                                     "content": [{"type": "text", "text": text}]})
@@ -958,40 +969,42 @@ class Fixture:
             })
         self.emit("session.inbox.enqueued", {"sessionID": session["id"], "inboxID": message_id,
                   "item": {"type": "user", "delivery": "interrupt", "payload": {"text": text}}})
+        epoch = self.run_epoch
         if session["id"] == TOUR_SESSION:
             self.emit("session.step.started", {"sessionID": session["id"], "assistantMessageID": tour_reply_id,
                       "agent": "build", "model": {"providerID": "fixture", "id": "fixture-model"}, "started": now_ms()})
             self.emit("session.text.started", {"sessionID": session["id"], "assistantMessageID": tour_reply_id, "ordinal": 0})
             timer = threading.Timer(self.reply_delay_ms / 1000, self._timed_tour_finish,
-                                    (session["id"], tour_reply_id))
+                                    (session["id"], tour_reply_id, epoch))
         else:
             reply = f"Reply to: {text[:60]}"
-            timer = threading.Timer(self.reply_delay_ms / 1000, self._timed_finish, (session["id"], reply))
+            timer = threading.Timer(self.reply_delay_ms / 1000, self._timed_finish, (session["id"], reply, epoch))
         timer.daemon = True
+        timer.session_id = session["id"]
         timer.start()
         self.timers.append(timer)
         return 200, {"data": {"id": message_id}}
 
-    def _timed_finish(self, sid, reply):
+    def _timed_finish(self, sid, reply, epoch):
         with self.condition:
             session = self.sessions.get(sid)
-            if session and session["running"]:
+            if session and session["running"] and self.run_epoch == epoch:
                 self._finish(session, reply)
                 self.record("end", sid, auto=True)
 
-    def _timed_tour_finish(self, sid, reply_id):
+    def _timed_tour_finish(self, sid, reply_id, epoch):
         final = "The reply streams in beneath the anchored bubble, one native update at a time."
         for chunk in ("The reply streams in ", "beneath the anchored bubble, ", "one native update at a time."):
             with self.condition:
                 session = self.sessions.get(sid)
-                if not session or not session["running"]:
+                if not session or not session["running"] or self.run_epoch != epoch:
                     return
             self.emit("session.text.delta", {"sessionID": sid, "assistantMessageID": reply_id,
                       "ordinal": 0, "delta": chunk})
             time.sleep(0.09)
         with self.condition:
             session = self.sessions.get(sid)
-            if not session or not session["running"]:
+            if not session or not session["running"] or self.run_epoch != epoch:
                 return
             reply = next((message for message in session["messages"] if message["id"] == reply_id), None)
             if reply:
@@ -1200,6 +1213,9 @@ class Fixture:
             if suffix == "model":
                 return 200, {"data": {}}
             if suffix == "interrupt":
+                for timer in self.timers:
+                    if getattr(timer, "session_id", None) == sid:
+                        timer.cancel()
                 if session["running"]:
                     self._finish(session, "Interrupted.")
                 return 204, None
@@ -1445,28 +1461,37 @@ def latencies(state):
         if not expected:
             continue
         rtt = rtt_at(action["t"])
-        match = next((m for m in marks if m["sessionID"] == action["sessionID"] and m["name"] in expected and m["t"] >= action["t"]), None)
+        epoch = action.get("epoch")
+        match = next((m for m in marks if m.get("epoch") == epoch and m["sessionID"] == action["sessionID"]
+                      and m["name"] in expected and m["t"] >= action["t"]), None)
         rows.append({"action": action["action"], "sessionID": action["sessionID"], "rtt": rtt,
                      "ms": (match["t"] - action["t"]) if match else None})
     taps = [m for m in marks if m["name"] == "session_tap"]
     for tap in taps:
-        frame = next((m for m in marks if m["sessionID"] == tap["sessionID"] and m["name"] == "session_first_frame" and m["t"] >= tap["t"]), None)
+        frame = next((m for m in marks if m.get("epoch") == tap.get("epoch") and m["sessionID"] == tap["sessionID"]
+                      and m["name"] == "session_first_frame" and m["t"] >= tap["t"]), None)
         rows.append({"action": "open", "sessionID": tap["sessionID"], "rtt": rtt_at(tap["t"]), "ms": (frame["t"] - tap["t"]) if frame else None})
     for launch in (m for m in marks if m["name"] == "app_launch"):
-        frame = next((m for m in marks if m["name"] in ("session_first_frame", "draft_first_frame") and m["t"] >= launch["t"]), None)
+        frame = next((m for m in marks if m.get("epoch") == launch.get("epoch")
+                      and m["name"] in ("session_first_frame", "draft_first_frame") and m["t"] >= launch["t"]), None)
         action = "cold_draft" if frame and frame["name"] == "draft_first_frame" else "cold_session"
         rows.append({"action": action, "sessionID": frame.get("sessionID") if frame else None,
                       "rtt": rtt_at(launch["t"]), "ms": (frame["t"] - launch["t"]) if frame else None})
     for tap in (m for m in marks if m["name"] == "send_tap"):
-        admitted = next((m for m in marks if m["sessionID"] == tap["sessionID"] and m["name"] == "prompt_admitted" and m["t"] >= tap["t"]), None)
+        admitted = next((m for m in marks if m.get("epoch") == tap.get("epoch") and m["sessionID"] == tap["sessionID"]
+                         and m["name"] == "prompt_admitted" and m["t"] >= tap["t"]), None)
         rows.append({"action": "send", "sessionID": tap["sessionID"], "rtt": rtt_at(tap["t"]), "ms": (admitted["t"] - tap["t"]) if admitted else None})
     for started in (a for a in timeline if a["action"] == "start"):
         session_id = started["sessionID"]
-        resume = next((m for m in marks if m["sessionID"] == session_id and m["name"] == "session_resume" and m["t"] >= started["t"]), None)
+        epoch = started.get("epoch")
+        resume = next((m for m in marks if m.get("epoch") == epoch and m["sessionID"] == session_id
+                       and m["name"] == "session_resume" and m["t"] >= started["t"]), None)
         if not resume:
             continue
-        working = next((m for m in marks if m["sessionID"] == session_id and m["name"] in ("session_working_visible", "indicator:running") and m["t"] >= started["t"]), None)
-        data = next((m for m in marks if m["sessionID"] == session_id and m["name"] == "session_data" and m["t"] >= resume["t"]), None)
+        working = next((m for m in marks if m.get("epoch") == epoch and m["sessionID"] == session_id
+                        and m["name"] in ("session_working_visible", "indicator:running") and m["t"] >= started["t"]), None)
+        data = next((m for m in marks if m.get("epoch") == epoch and m["sessionID"] == session_id
+                     and m["name"] == "session_data" and m["t"] >= resume["t"]), None)
         visible_ms = max(0, working["t"] - resume["t"]) if working else None
         rows.append({"action": "resume_visible", "sessionID": session_id, "rtt": rtt_at(resume["t"]), "ms": visible_ms})
         rows.append({"action": "resume_data", "sessionID": session_id, "rtt": rtt_at(resume["t"]), "ms": (data["t"] - resume["t"]) if data else None})

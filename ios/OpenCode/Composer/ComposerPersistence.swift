@@ -570,9 +570,10 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
     state.withLock { state in
       let current = ensureLoaded(&state) ?? PersistedComposerState()
       return current.undelivered.compactMap { record in
-        guard record.serverID == serverID, record.sessionID == sessionID else { return nil }
+        guard record.serverID == serverID, record.sessionID == sessionID,
+              let pending = restorePendingPrompt(record.pending, state: &state) else { return nil }
         return UndeliveredPrompts.Entry(
-          pending: restorePendingPrompt(record.pending, state: &state),
+          pending: pending,
           reason: record.reason
         )
       }
@@ -736,7 +737,15 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
     let key = DraftKey(serverID: serverID, sessionID: sessionID)
     let inMemoryFiles = state.inMemoryFiles[key]
     if let record = current.drafts.first(where: { $0.serverID == serverID && $0.sessionID == sessionID }) {
-      let attachments = record.attachments.compactMap { restoreAttachment($0, state: &state) }
+      let attachments: [OpenCodeOutgoingAttachment]
+      do {
+        attachments = try record.attachments.compactMap { try restoreAttachment($0, state: &state) }
+      } catch {
+        // A blob couldn't be read (not merely missing): keep the persisted
+        // draft and its blob rather than restoring a partial draft.
+        AppLog.app.error("Couldn’t read composer attachment: \((error as NSError).code)")
+        return nil
+      }
       let files = inMemoryFiles ?? record.files.map(restoreUploadedFile)
       let draft = SessionFeature.State.DraftState(
         text: record.text,
@@ -978,15 +987,16 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
   private func makeRestoredOutboxEntry(
     _ record: PersistedComposerState.OutboxRecord,
     state: inout WriterState
-  ) -> RestoredOutboxEntry {
-    RestoredOutboxEntry(
+  ) -> RestoredOutboxEntry? {
+    guard let pending = restorePendingPrompt(record.pending, state: &state) else { return nil }
+    return RestoredOutboxEntry(
       serverID: record.serverID,
       sessionID: record.sessionID,
       draftID: record.draftID,
       directory: record.directory,
       newSessionID: record.newSessionID,
       createdSession: record.createdSession,
-      pending: restorePendingPrompt(record.pending, state: &state),
+      pending: pending,
       isHeld: record.isHeld,
       backgroundKey: record.backgroundKey,
       updatedAt: record.updatedAt
@@ -996,8 +1006,10 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
   private func restorePendingPrompt(
     _ record: PersistedComposerState.PendingPromptRecord,
     state: inout WriterState
-  ) -> SessionFeature.PendingPrompt {
-    let attachments = record.attachments.compactMap { restoreAttachment($0, state: &state) }
+  ) -> SessionFeature.PendingPrompt? {
+    guard let attachments = try? record.attachments.compactMap({ try restoreAttachment($0, state: &state) }) else {
+      return nil
+    }
     let files = record.files.map(restoreUploadedFile)
     return SessionFeature.PendingPrompt(
       messageID: record.messageID,
@@ -1017,11 +1029,11 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
   private func restoreAttachment(
     _ record: PersistedComposerState.AttachmentRecord,
     state: inout WriterState
-  ) -> OpenCodeOutgoingAttachment? {
+  ) throws -> OpenCodeOutgoingAttachment? {
     let data: Data
     if let cached = state.attachmentCache[record.id] {
       data = cached
-    } else if let onDisk = try? storage.readAttachment(record.id) {
+    } else if let onDisk = try storage.readAttachment(record.id) {
       state.attachmentCache[record.id] = onDisk
       state.storedAttachmentIDs.insert(record.id)
       data = onDisk

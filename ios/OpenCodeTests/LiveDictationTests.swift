@@ -72,7 +72,7 @@ struct LiveDictationTests {
           return self.owner.withValue { $0 += 1; return $0 }
         },
         sessionOwner: { self.owner.value },
-        startCapture: { _, reconfiguring, onEvent in
+        startCapture: { _, reconfiguring, owner, onEvent in
           self.captures.withValue { $0 += 1 }
           self.captureReconfigured.withValue { $0.append(reconfiguring) }
           self.stoppedBeforeCapture.withValue { $0.append(self.micsStopped.value) }

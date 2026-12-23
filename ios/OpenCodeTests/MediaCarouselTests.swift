@@ -149,13 +149,16 @@ struct MediaCarouselTests {
     #expect(smallLeft.index == 2)
     #expect(abs(smallLeft.residualOffset - (-step * 0.3)) < 0.01)
 
-    // Crossing midpoint advances to next page
-    let nextPage = MediaFilmstripMath.scrubPosition(startIndex: 2, translationX: -step * 1.0, count: 6)
+    // Crossing midpoint advances to next page (the neighbor's real center is
+    // farther than `scrubStep` because of the active thumbnail's width and gap)
+    let nextNeighbor = MediaFilmstripMath.centerOffset(for: 3, selectedIndex: 2)
+    let nextPage = MediaFilmstripMath.scrubPosition(startIndex: 2, translationX: -nextNeighbor, count: 6)
     #expect(nextPage.index == 3)
     #expect(abs(nextPage.residualOffset) < 0.01)
 
     // Dragging right moves backward
-    let prevPage = MediaFilmstripMath.scrubPosition(startIndex: 2, translationX: step * 2.0, count: 6)
+    let prevNeighbor = -MediaFilmstripMath.centerOffset(for: 0, selectedIndex: 2)
+    let prevPage = MediaFilmstripMath.scrubPosition(startIndex: 2, translationX: prevNeighbor, count: 6)
     #expect(prevPage.index == 0)
     #expect(abs(prevPage.residualOffset) < 0.01)
 
@@ -202,7 +205,10 @@ struct MediaCarouselTests {
     #expect(move3.didCrossBoundary == false)
 
     // Crossing into index 3 emits once
-    let move4 = tracker.update(translationX: -step * 1.8, count: 5)
+    let move4 = tracker.update(
+      translationX: -MediaFilmstripMath.centerOffset(for: 3, selectedIndex: 1),
+      count: 5
+    )
     #expect(move4.index == 3)
     #expect(move4.didCrossBoundary == true)
 

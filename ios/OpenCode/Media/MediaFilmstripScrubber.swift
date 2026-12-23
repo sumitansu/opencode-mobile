@@ -53,21 +53,34 @@ nonisolated enum MediaFilmstripMath {
     guard count > 1, step.isFinite, step > 0, translationX.isFinite else {
       return (clampedStart, 0)
     }
-    let rawContinuous = CGFloat(clampedStart) - translationX / step
-    let lower: CGFloat = 0
-    let upper = CGFloat(lastIndex)
-    if rawContinuous < lower {
-      let excessPoints = (lower - rawContinuous) * step
+
+    // The drag moves the strip; the finger stays under the item that ends up under it.
+    // Use the *real* per-index centers (active thumbnail is wider and has
+    // `activeSideGap` beside it) rather than a single uniform `scrubStep`.
+    let target = -translationX // positive drag moves toward higher indices
+    // Walk the real per-index centers (the active thumbnail is wider and has
+    // `activeSideGap` beside it) instead of assuming a uniform step.
+    let leading = centerOffset(for: 0, selectedIndex: clampedStart)
+    let trailing = centerOffset(for: lastIndex, selectedIndex: clampedStart)
+    if target < leading {
+      let excessPoints = leading - target
       return (0, MotionRubberBand(dimension: 28).stretch(excessPoints))
     }
-    if rawContinuous > upper {
-      let excessPoints = (rawContinuous - upper) * step
+    if target > trailing {
+      let excessPoints = target - trailing
       return (lastIndex, -MotionRubberBand(dimension: 28).stretch(excessPoints))
     }
-    let rounded = Int(rawContinuous.rounded())
-    let targetIndex = min(max(rounded, 0), lastIndex)
-    let residual = (CGFloat(targetIndex) - rawContinuous) * step
-    return (targetIndex, residual)
+    var best = clampedStart
+    var bestDistance = abs(centerOffset(for: clampedStart, selectedIndex: clampedStart) - target)
+    for candidate in 0...lastIndex where candidate != clampedStart {
+      let distance = abs(centerOffset(for: candidate, selectedIndex: clampedStart) - target)
+      if distance < bestDistance {
+        best = candidate
+        bestDistance = distance
+      }
+    }
+    let residual = centerOffset(for: best, selectedIndex: clampedStart) - target
+    return (best, residual)
   }
 
   /// Maps a tap's horizontal offset from the viewport center to the thumbnail

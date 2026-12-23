@@ -18,6 +18,7 @@ struct ServerDetailsTray: View {
     }
     .presentationDetents(detents)
     .presentationDragIndicator(.visible)
+    .codeSignInAlert(store: store, isPresented: store.awaitingCode)
   }
 
   private var detents: Set<PresentationDetent> {

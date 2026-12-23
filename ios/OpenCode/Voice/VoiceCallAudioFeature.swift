@@ -129,6 +129,11 @@ struct VoiceCallAudioFeature {
           return .cancel(id: CancelID.events)
         case let .failure(failure):
           AppLog.voice.notice("Call audio failed: \(String(describing: failure))")
+          if failure == .engine {
+            // The failed engine start already stopped the old track in the player.
+            clear(&state)
+            return .cancel(id: CancelID.events)
+          }
           // What was already playing carries on.
           return state.track == nil ? .cancel(id: CancelID.events) : .none
         }

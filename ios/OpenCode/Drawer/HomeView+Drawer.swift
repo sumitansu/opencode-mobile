@@ -210,22 +210,30 @@ extension HomeView {
   /// The bar must keep the real buttons: the system draws the soft edge only
   /// for controls the bar holds.
   private func drawerControlsRaisedTargets(insets: EdgeInsets, footerBottom: CGFloat) -> some View {
-    HStack(spacing: 0) {
-      Color.clear
-        .frame(width: drawerNewSessionWidth)
-        .contentShape(.rect)
-        .onTapGesture { if store.connectionStatus != .disconnected { startNewSessionFromDrawer() } }
-      Spacer(minLength: 0)
-      if store.drawerShowsCallButton {
-        Color.clear
-          .frame(width: DrawerTunables.footerHeight.value)
-          .contentShape(.rect)
-          .onTapGesture { triggerDrawerCallFromFooter() }
+    let selecting = ExperimentalFeature.inboxSidebar.isActive(inboxSidebarSwitch)
+      && store.inboxSidebarStatus.selection != nil
+    return Group {
+      if selecting {
+        InboxSelectionRaisedTargets(store: store)
+      } else {
+        HStack(spacing: 0) {
+          Color.clear
+            .frame(width: drawerNewSessionWidth)
+            .contentShape(.rect)
+            .onTapGesture { if store.connectionStatus != .disconnected { startNewSessionFromDrawer() } }
+          Spacer(minLength: 0)
+          if store.drawerShowsCallButton {
+            Color.clear
+              .frame(width: DrawerTunables.footerHeight.value)
+              .contentShape(.rect)
+              .onTapGesture { triggerDrawerCallFromFooter() }
+          }
+          Color.clear
+            .frame(width: DrawerTunables.footerHeight.value)
+            .contentShape(.rect)
+            .onTapGesture { openSettings() }
+        }
       }
-      Color.clear
-        .frame(width: DrawerTunables.footerHeight.value)
-        .contentShape(.rect)
-        .onTapGesture { openSettings() }
     }
     .frame(height: drawerControlsReach)
     .padding(.horizontal, DrawerMetrics.rowEdge)
@@ -234,7 +242,6 @@ extension HomeView {
     .padding(.bottom, drawerControlsHeight - drawerControlsReach + insets.bottom + footerBottom)
     .ignoresSafeArea()
     .modifier(DrawerSearchFocusHitTesting(state: search))
-    .modifier(InboxSelectionHitGate(store: store, isOn: ExperimentalFeature.inboxSidebar.isActive(inboxSidebarSwitch)))
     .accessibilityHidden(true)
   }
 

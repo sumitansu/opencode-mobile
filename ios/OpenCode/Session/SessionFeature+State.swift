@@ -580,10 +580,9 @@ extension SessionFeature.State {
       isSubmittingPrompt || queuedInputs.contains { promptStates[$0.id]?.ownsRun == true }
     }
     /// A send from here that will still reach the agent without the reader
-    /// acting: admitted, or still on its way in the outbox.
+    /// acting: one currently submitting or externally active.
     var hasMovingLocalPrompt: Bool {
-      isSubmittingPrompt
-        || queuedInputs.contains { promptStates[$0.id]?.ownsRun == true && promptStates[$0.id]?.admission == .admitted }
+      isSubmittingPrompt || isExternallyActive
     }
 
     /// A send from here the agent takes without waiting for a run to end

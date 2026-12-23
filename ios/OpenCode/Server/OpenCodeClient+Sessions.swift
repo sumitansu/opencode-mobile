@@ -51,7 +51,15 @@ nonisolated extension OpenCodeClient {
         guard fast else { continue }
         if callerOwnsRetries { throw waitError }
         let delay = RetryPolicy.sessionWait.delay(beforeRetry: passes, unit: NetworkRetry.environment.random())
-        do { try await clock.sleep(for: delay) }
+        let wait: Duration
+        if let retryAfter = waitError.retryAfter {
+          let requested = Duration.seconds(retryAfter)
+          guard requested <= RetryPolicy.sessionWait.longestRetryAfter else { throw waitError }
+          wait = max(delay, requested)
+        } else {
+          wait = delay
+        }
+        do { try await clock.sleep(for: wait) }
         catch { throw waitError }
       }
     }

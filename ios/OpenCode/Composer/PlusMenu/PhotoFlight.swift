@@ -132,7 +132,7 @@ final class PhotoFlights {
 
   func slot(_ id: UUID, _ frame: CGRect) {
     guard slots[id] != frame else { return }
-    if slots[id] != nil { rowChangedAt = CACurrentMediaTime() }
+    if slots[id] != nil { rowChangedAt = AnimationTimeScale.shared.now() }
     slots[id] = frame
   }
 
@@ -143,7 +143,7 @@ final class PhotoFlights {
     guard !added.isEmpty else { return }
     reservedAttachments.append(contentsOf: added)
     if holdingRow { holdsReservedRow = true }
-    rowChangedAt = CACurrentMediaTime()
+    rowChangedAt = AnimationTimeScale.shared.now()
   }
 
   /// Opens a held row on `animation` at the next display frame, once the

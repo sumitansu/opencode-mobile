@@ -73,7 +73,7 @@ struct ShellGlyph: View {
         scale: displayScale,
         buffer: orbBuffer
       )
-      .onChange(of: model.isResting(at: now, shellIDs: shellIDs)) { _, resting in
+      .onChange(of: model.isResting(at: now, shellIDs: shellIDs), initial: true) { _, resting in
         if resting { restChecks += 1 }
       }
     }

@@ -21,7 +21,7 @@ enum VoiceLiveActivity {
       isMuted = voice.isMuted
       // Already delayed: a reconnect shorter than a second never sets it.
       isReconnecting = voice.isReconnecting
-      serverID = voice.target.server.id
+      serverID = SessionDirectory.serverKey(for: voice.target.server.persistenceID)
       sessionID = voice.target.sessionID ?? ""
     }
   }

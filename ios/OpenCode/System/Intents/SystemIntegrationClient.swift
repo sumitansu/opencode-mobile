@@ -205,6 +205,9 @@ nonisolated final class SystemIntegrationPublisher: Sendable {
         self?.enqueue(.publish(entry(), voiceAvailable: voiceAvailable), key: key, id: id)
       }
       state.pending[key] = Pending(id: id, task: task)
+      for (otherKey, pending) in state.pending where otherKey != key {
+        pending.task.cancel()
+      }
     }
   }
 
@@ -237,12 +240,15 @@ nonisolated enum SystemIntegrationEffects {
     case let .publish(server, voiceAvailable):
       var directory = SessionDirectory.loadOrEmpty()
       let previous = directory.servers[server.key]
-      if previous != server || directory.currentServerKey != server.key {
+      let currentChanged = directory.currentServerKey != server.key
+      if previous != server || currentChanged {
         directory.publish(server)
         directory.write()
         await index(server, previous: previous)
         // Siri's phrases offer the sessions and projects, not their order.
-        if previous.map({ Set($0.sessions) }) != Set(server.sessions) || previous?.projects != server.projects {
+        if previous.map({ Set($0.sessions) }) != Set(server.sessions)
+          || (previous?.projects ?? []).sorted { $0.id < $1.id } != server.projects.sorted { $0.id < $1.id }
+          || currentChanged {
           OpenCodeShortcuts.updateAppShortcutParameters()
         }
       }

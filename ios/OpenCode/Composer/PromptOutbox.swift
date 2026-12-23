@@ -587,7 +587,9 @@ nonisolated final class PromptOutbox: Sendable {
         storage.lanes[key]?.draftID = nil
         return .created(session)
       }
-      return .cancelled(state.items.filter { $0.phase != .held && !$0.cancelled }.map(\.pending))
+      let allPendings = state.items.filter { $0.phase != .held && !$0.cancelled }.map(\.pending)
+      let heldPendings = state.items.filter { $0.phase == .held && !$0.cancelled }.map(\.pending)
+      return .cancelled(allPendings + heldPendings)
     }
     if case let .cancelled(pendings) = decision {
       for pending in pendings { withdraw(pending.messageID) }
@@ -648,14 +650,19 @@ nonisolated final class PromptOutbox: Sendable {
       let created: OpenCodeSession? = switch outcome {
       case let .sent(_, created, _, _), let .failed(_, created, _), let .withdrawn(_, created): created
       }
-      if lane.isDraft, let created, lane.createdSession == nil {
+      let isWithdrawn: Bool = switch outcome {
+      case .sent: false
+      case .failed: item.cancelled
+      case .withdrawn: true
+      }
+      if lane.isDraft, let created, lane.createdSession == nil, !isWithdrawn {
         lane.createdSession = created
         lane.createdSessionID = created.id
         storage.aliases[Self.key(.session(created.id), serverKey: lane.serverKey)] = key
       }
       // The first screen to hear of a draft's session is told it was created, once.
       var announce: OpenCodeSession?
-      if lane.isDraft, !lane.announced, let session = lane.createdSession {
+      if lane.isDraft, !lane.announced, !isWithdrawn, let session = lane.createdSession {
         lane.announced = true
         announce = session
       }
@@ -837,11 +844,10 @@ nonisolated final class PromptOutbox: Sendable {
     return key
   }
 
-  /// An empty session lane goes once it has nothing recent to remember. A
-  /// draft's lane stays, so a send the screen makes before it hears of its
-  /// session still goes there rather than creating another.
+  /// An empty lane goes once it has nothing recent to remember. Empty draft
+  /// lanes are pruned too, so a stopped draft is abandoned with its items.
   private static func prune(_ key: String, in storage: inout Storage) {
-    guard let lane = storage.lanes[key], lane.items.isEmpty, !lane.isWorking, !lane.isDraft, lane.admitted.isEmpty else { return }
+    guard let lane = storage.lanes[key], lane.items.isEmpty, !lane.isWorking, lane.admitted.isEmpty else { return }
     storage.lanes[key] = nil
   }
 

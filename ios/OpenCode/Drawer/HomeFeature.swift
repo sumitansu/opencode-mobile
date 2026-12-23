@@ -521,6 +521,7 @@ struct HomeFeature {
       for id in subagentStack.ids {
         guard let key = subagentStack[id: id]?.session.map({ SharedDraftTarget(sessionID: $0.id) }),
               let shared = sharedDrafts.removeValue(forKey: key) else { continue }
+        if shareNavigationTarget == key { shareNavigationTarget = nil }
         subagentStack[id: id]?.absorb(shared)
         if let child = subagentStack[id: id] { syncAbsorbedDraft(for: child) }
       }

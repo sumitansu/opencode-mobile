@@ -65,6 +65,7 @@ struct ResonanceView: View {
         // The deep link alert puts the field out of focus with the page (the design's `.fx` blur).
         .blur(radius: pageBlur(for: screen))
         .animation(ResonanceTunables.glide.animation(reduceMotion: reduceMotion), value: pageBlur(for: screen))
+        .accessibilityHidden(screen.isManualOpen)
 
         // A page's words don't take touches, so a finger on them reaches the
         // field; the sheet and the alert stop it.
@@ -79,6 +80,7 @@ struct ResonanceView: View {
             .environment(\.colorScheme, screen.isOverCamera ? .dark : colorScheme)
             .id(pageID)
             .transition(pageTransition(onboarding: pageID == .onboarding))
+            .accessibilityHidden(screen.isManualOpen)
         }
         .animation(ResonanceTunables.enter.animation(reduceMotion: reduceMotion), value: pageID)
         // The alert softens the page under it; the field softens itself.

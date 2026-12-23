@@ -136,8 +136,10 @@ nonisolated final class SoundEffectsPlayback: SoundEffectOutput, @unchecked Send
         do {
           try audio.activate()
         } catch {
+          self.deactivate()
           return "activate_failed code=\((error as NSError).code)"
         }
+        owner.noteBorrowedActivation()
         nextID += 1
         let id = nextID
         let started = audio.start(effect, volume: volume) { [weak self] in

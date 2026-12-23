@@ -434,8 +434,10 @@ nonisolated extension OpenCodeClient {
           retryAfter: OpenCodeClientError.retryAfter(http?.value(forHTTPHeaderField: "Retry-After"))
         )
       }
-      ServerContact.shared.heard(from: server.persistenceID, at: response.url)
+      // An HTTP response from this address proves the answer pools work,
+      // so clear any failure/timeout count that a connection failure ran up.
       link.noteAnswer(isConnectionProbe ? nil : server.persistenceID)
+      ServerContact.shared.heard(from: server.persistenceID, at: response.url)
       return MeasuredResponse(data: data, requestID: requestID, correlation: correlation)
     } catch let error as OpenCodeClientError {
       throw error

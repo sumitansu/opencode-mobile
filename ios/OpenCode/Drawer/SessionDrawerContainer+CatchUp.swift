@@ -6,6 +6,10 @@ extension SessionDrawerViewController {
   // MARK: Catch-up stack
 
   func dismissCard(_ disposition: HomeFeature.CatchUpDisposition) {
+    // A button tapped during a flight (or the frame a rapid second tap lands)
+    // would dismiss the card underneath, not the one flung. Swipe-catch goes
+    // through `handlePan`, so it still works mid-flight.
+    guard !stack.isTransitioning else { return }
     finishModeTransition()
     stack.fling(disposition)
   }

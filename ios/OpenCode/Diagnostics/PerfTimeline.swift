@@ -153,20 +153,21 @@ nonisolated enum PerfTimeline {
   /// The event stream that was live ended.
   static func streamLost() {
     guard isEnabled else { return }
-    let begins = state.withLock { state -> Bool in
-      defer { state.reconnectedAt = nil }
-      return state.reconnect == nil
-    }
-    guard begins else { return }
     let interval = signposter.beginInterval("Reconnect")
-    state.withLock { $0.reconnect = Interval(signpost: interval, start: .now()) }
+    let stale = state.withLock { state -> Interval? in
+      let stale = state.reconnect
+      state.reconnect = Interval(signpost: interval, start: .now())
+      state.reconnectedAt = nil
+      return stale
+    }
+    if let stale { signposter.endInterval("Reconnect", stale.signpost, "abandoned") }
   }
 
   /// The event stream connected.
   static func streamConnected() {
     guard isEnabled else { return }
     let lost = state.withLock { state -> Interval? in
-      guard let reconnect = state.reconnect else { return nil }
+      guard let reconnect = state.reconnect, state.reconnectedAt == nil else { return nil }
       state.reconnectedAt = .now()
       return reconnect
     }
@@ -192,18 +193,16 @@ nonisolated enum PerfTimeline {
   /// The older page's answer was applied; `exhausted` when it was the oldest.
   static func olderPageApplied(_ sessionID: String, exhausted: Bool, failed: Bool) {
     guard isEnabled else { return }
-    DispatchQueue.main.async {
-      let (page, history) = state.withLock { state in
-        (state.olderPage.removeValue(forKey: sessionID), exhausted ? state.history.removeValue(forKey: sessionID) : nil)
-      }
-      if let page {
-        signposter.endInterval("Older Page", page.signpost, "\(failed ? "failed" : "loaded")")
-        if !failed { mark("perf_older_page", sessionID, since: page.start, values: ["exhausted": exhausted ? 1 : 0]) }
-      }
-      if let history {
-        signposter.endInterval("Long Session Load", history.signpost)
-        mark("perf_history_complete", sessionID, since: history.start)
-      }
+    let (page, history) = state.withLock { state in
+      (state.olderPage.removeValue(forKey: sessionID), exhausted ? state.history.removeValue(forKey: sessionID) : nil)
+    }
+    if let page {
+      signposter.endInterval("Older Page", page.signpost, "\(failed ? "failed" : "loaded")")
+      if !failed { mark("perf_older_page", sessionID, since: page.start, values: ["exhausted": exhausted ? 1 : 0]) }
+    }
+    if let history {
+      signposter.endInterval("Long Session Load", history.signpost)
+      mark("perf_history_complete", sessionID, since: history.start)
     }
   }
 

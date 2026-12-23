@@ -496,15 +496,26 @@ struct TranscriptEmptyView: View {
       isMoving = !motion.isSettled(at: now)
     }
     .task(id: motion) {
-      let startNow = AnimationTimeScale.shared.referenceNow()
-      guard isMoving, let wait = motion.remainingSettleSeconds(at: startNow) else { return }
-      if wait > 0 {
-        try? await Task.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: wait)))
+      // Re-check on the live virtual clock until the spring settles, sleeping in
+      // bounded steps and returning on cancellation. A single check can finish
+      // before the velocity threshold, leaving a permanent 120 Hz timeline and
+      // an uncompleted gate. (BandClock uses the same loop.)
+      while !Task.isCancelled {
+        let now = AnimationTimeScale.shared.referenceNow()
+        guard isMoving, !motion.isSettled(at: now) else {
+          isMoving = false
+          motion.completeGateIfSettled(at: now)
+          return
+        }
+        let wait = motion.remainingSettleSeconds(at: now)
+        if let wait = wait, wait > 0 {
+          try? await Task.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: wait)))
+        } else {
+          isMoving = !motion.isSettled(at: now)
+          motion.completeGateIfSettled(at: now)
+          return
+        }
       }
-      guard !Task.isCancelled else { return }
-      let endNow = AnimationTimeScale.shared.referenceNow()
-      motion.completeGateIfSettled(at: endNow)
-      isMoving = !motion.isSettled(at: endNow)
     }
   }
 }

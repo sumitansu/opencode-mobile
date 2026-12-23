@@ -129,9 +129,11 @@ nonisolated struct TouchProbeThrottle: Equatable, Sendable {
   }
 
   /// Whether a touch at `now` is recorded; on success, how many were dropped before it.
-  /// Expensive exclusions run only when the bucket has room; exempt touches
-  /// do not consume a token or clear the dropped count.
-  mutating func take(now: TimeInterval, unless excluded: () -> Bool = { false }) -> Int? {
+  /// The cheap prefilter runs always; expensive exclusions only when the bucket
+  /// has room. Exempt touches do not consume a token, count as dropped or clear
+  /// the dropped count.
+  mutating func take(now: TimeInterval, prefilter: () -> Bool = { false }, unless excluded: () -> Bool = { false }) -> Int? {
+    guard !prefilter() else { return nil }
     if let last { tokens = min(capacity, tokens + max(0, now - last) * perSecond) }
     last = now
     guard tokens >= 1 else {

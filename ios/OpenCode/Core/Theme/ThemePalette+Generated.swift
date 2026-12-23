@@ -396,10 +396,10 @@ nonisolated extension ThemePalette {
       syntaxType: ThemeRGBA(r: 0.3451, g: 0.2941, b: 0.8431) /* #584AD7 · oklch(0.48 0.17 265deg) */,
       glassDiffAddedFill: ThemeRGBA(r: 0, g: 0.6, b: 0.2588, a: 0.16) /* #009942 · oklch(0.52 0.16 145deg) */,
       glassDiffRemovedFill: ThemeRGBA(r: 1, g: 0.2941, b: 0.259, a: 0.14) /* #FF4B42 · oklch(0.54 0.16 12deg) */,
-      diffAddedText: ThemeRGBA(r: 0.0863, g: 0.4902, b: 0.1765) /* #167D2D · oklch(0.40 0.17 145deg) */,
+      diffAddedText: ThemeRGBA(r: 0.0588, g: 0.4196, b: 0.1451) /* #0F6B25 · oklch(0.46 0.13 146deg) */,
       diffRemovedText: ThemeRGBA(r: 0.6902, g: 0.0784, b: 0.1412) /* #B01423 · oklch(0.38 0.17 12deg) */,
       swatchCanvas: ThemeRGBA(r: 0.9608, g: 0.9608, b: 0.9608) /* #F5F5F5 · oklch(0.96 0 0deg) */,
-      swatchRing: ThemeRGBA(r: 0.8196, g: 0.8196, b: 0.8196) /* #D1D1D1 · oklch(0.87 0 0deg) */,
+      swatchRing: ThemeRGBA(r: 0.7569, g: 0.7569, b: 0.7569) /* #C1C1C1 · oklch(0.81 0 0deg) */,
       swatchAccent: ThemeRGBA(r: 0.1137, g: 0.4000, b: 0.7725) /* #1D66C5 · oklch(0.52 0.165 263deg) */
     ),
     dark: ThemeVariant(

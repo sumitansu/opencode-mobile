@@ -25,10 +25,6 @@ final class TranscriptBorrowedDrag {
   var phase: Phase?
   nonisolated(unsafe) var link: CADisplayLink?
   var lastTick: CFTimeInterval = 0
-  /// SwiftUI reports no end when the control leaves mid-drag; a drag that
-  /// stops reporting lets go where it is.
-  nonisolated(unsafe) var watchdog: Timer?
-
   /// UIKit's normal deceleration, per millisecond.
   static let decelerationRate: CGFloat = 0.998
   /// The spring back from past an end: critically damped, on `Motion.layout`.
@@ -37,23 +33,19 @@ final class TranscriptBorrowedDrag {
   var coastOmega: CGFloat = TranscriptBorrowedDrag.bounceOmega
   /// Below this the coast has come to rest (points per second).
   static let restVelocity: CGFloat = 12
-  static let watchdogDelay: TimeInterval = 0.5
 
   var isActive: Bool { phase != nil }
 
   // Released with its controller, which can go mid-coast; a display link
-  // and a timer hold their targets until invalidated. Nonisolated: see
+  // holds its target until invalidated. Nonisolated: see
   // ConnectionMonitor (swiftlang/swift#88036).
   nonisolated deinit {
     link?.invalidate()
-    watchdog?.invalidate()
   }
 
   func invalidate() {
     link?.invalidate()
     link = nil
-    watchdog?.invalidate()
-    watchdog = nil
     phase = nil
   }
 
@@ -148,15 +140,12 @@ extension TranscriptListViewController {
         )
         borrowedDrag.phase = .dragging(start: start, shown: offset, translation: translation)
       }
-      armBorrowedDragWatchdog()
     case .ended(let velocity):
       guard case .dragging? = borrowedDrag.phase else { return }
-      borrowedDrag.watchdog?.invalidate()
       // A drag down moves the list toward its start: the offset falls.
       startBorrowedCoast(velocity: -velocity)
     case .cancelled:
       guard case .dragging? = borrowedDrag.phase else { return }
-      borrowedDrag.watchdog?.invalidate()
       startBorrowedCoast(velocity: 0)
     }
   }
@@ -167,16 +156,6 @@ extension TranscriptListViewController {
     borrowedDrag.invalidate()
     if !collectionView.isTracking, !collectionView.isDragging, !collectionView.isDecelerating {
       visit.isUserGestureActive = false
-    }
-  }
-
-  private func armBorrowedDragWatchdog() {
-    borrowedDrag.watchdog?.invalidate()
-    borrowedDrag.watchdog = Timer.scheduledTimer(withTimeInterval: TranscriptBorrowedDrag.watchdogDelay, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, case .dragging? = self.borrowedDrag.phase else { return }
-        self.startBorrowedCoast(velocity: 0)
-      }
     }
   }
 

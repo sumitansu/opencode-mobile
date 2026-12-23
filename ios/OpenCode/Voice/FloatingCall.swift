@@ -717,7 +717,10 @@ private struct FloatingCallSurface: View {
   }
 
   private static func rest(at point: CGPoint, in area: FloatingCallRestArea, center: FloatingCallCenter) {
-    let next = FloatingCallPlace(x: point.x, y: point.y >= area.bounds.maxY - 0.5 ? nil : point.y)
+    let next = FloatingCallPlace(
+      x: point.x >= area.bounds.maxX - 0.5 ? nil : point.x,
+      y: point.y >= area.bounds.maxY - 0.5 ? nil : point.y
+    )
     if center.place != next { center.place = next }
   }
 

@@ -62,6 +62,8 @@ struct OnboardingPlaygroundControls: View {
         HStack(spacing: 8) {
           Button("Replay", systemImage: "arrow.counterclockwise") { store.send(.replayTapped) }
             .openCodeGlassButton()
+            .controlSize(.large)
+            .openCodeTapTarget()
             .accessibilityIdentifier("onboarding-replay")
           Spacer()
           Button("Hide Controls", systemImage: "chevron.down") {
@@ -70,11 +72,15 @@ struct OnboardingPlaygroundControls: View {
           .labelStyle(.iconOnly)
           .openCodeGlassButton()
           .buttonBorderShape(.circle)
+          .controlSize(.large)
+          .openCodeTapTarget()
           .accessibilityIdentifier("onboarding-hide-controls")
           Button("Close Playground", systemImage: "xmark") { store.send(.closeTapped) }
             .labelStyle(.iconOnly)
             .openCodeGlassButton()
             .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .openCodeTapTarget()
             .accessibilityIdentifier("onboarding-close")
         }
       }
@@ -102,6 +108,8 @@ struct OnboardingPlaygroundControls: View {
       .animation(OnboardingMotion.layout(reduceMotion), value: current)
     }
     .openCodeGlassButton()
+    .controlSize(.large)
+    .openCodeTapTarget()
     .accessibilityIdentifier("onboarding-phase-\(control.rawValue)")
     .accessibilityAddTraits(current ? .isSelected : [])
   }

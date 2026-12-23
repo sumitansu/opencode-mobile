@@ -30,6 +30,10 @@ struct ShellOutputView: View {
       guard scenePhase == .active else { return }
       await store.send(.task).finish()
     }
+    .onChange(of: scenePhase) { _, phase in
+      if phase != .active { store.send(.stopPolling) }
+    }
+    .onDisappear { store.send(.stopPolling) }
     .accessibilityIdentifier("shell-output")
   }
 

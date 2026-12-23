@@ -341,10 +341,16 @@ nonisolated final class VoiceAudioPrestart: Sendable {
       return task
     }
     guard let prepared else { return try await begin(atEar) }
-    let session = try await withTaskCancellationHandler {
-      try await prepared.value
-    } onCancel: {
-      prepared.cancel()
+    let session: VoiceAudioSession
+    do {
+      session = try await withTaskCancellationHandler {
+        try await prepared.value
+      } onCancel: {
+        prepared.cancel()
+      }
+    } catch {
+      if Task.isCancelled { Self.stopUnadopted(prepared) }
+      throw error
     }
     guard !Task.isCancelled else {
       Self.stopInBackground(session)
@@ -352,6 +358,10 @@ nonisolated final class VoiceAudioPrestart: Sendable {
     }
     // Raised or lowered since the tap.
     await session.setAtEar(atEar)
+    guard !Task.isCancelled else {
+      Self.stopInBackground(session)
+      throw CancellationError()
+    }
     return session
   }
 

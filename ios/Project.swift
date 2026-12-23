@@ -70,6 +70,7 @@ let openCodeShare = ExtensionTarget(
         // Share Sheet dictation draws and handles the mic exactly as the composer does.
         "OpenCode/Core/ScreenVisibility.swift",
         "OpenCode/Core/Glass.swift",
+        "OpenCode/Voice/ObjCExceptionCatcher.m",
         "OpenCode/Core/SyncCompat.swift",
         "OpenCode/Composer/DictationLevels.swift",
         "OpenCode/Composer/DictationHoldTracker.swift",
@@ -87,6 +88,7 @@ let openCodeShare = ExtensionTarget(
         <> versioning
         <> swift6Main
         <> nonTestableDebug
+        <> .bridgingHeader("OpenCode/OpenCode-Bridging-Header.h")
         <> .compilationConditions(["OPENCODE_SHARE"])
         <> appStoreConditions
 )

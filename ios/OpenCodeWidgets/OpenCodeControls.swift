@@ -20,6 +20,7 @@ struct StartCallControl: ControlWidget {
     }
     .displayName(info.title)
     .description(info.summary)
+    .promptsForUserConfiguration()
   }
 }
 

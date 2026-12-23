@@ -23,7 +23,7 @@ enum DictationLiveActivity {
     guard let detail, detail.voice.map(\.phase.isTerminal) ?? true, detail.dictationPhase == .recording,
           detail.dictationHold?.isLocked ?? true else { return nil }
     let title = detail.session?.title.nonEmpty ?? "New session"
-    return Recording(title: title, serverID: detail.server.id)
+    return Recording(title: title, serverID: SessionDirectory.serverKey(for: detail.server.persistenceID))
   }
 
   /// The timer counts from when the activity first had a recording to show,

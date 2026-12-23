@@ -373,9 +373,10 @@ nonisolated enum LiveRTCLabRelay {
     guard let index = lines.firstIndex(where: { $0.hasPrefix("a=candidate:") && $0.contains(" udp ") }) else { return sdp }
     let fields = lines[index].split(separator: " ")
     guard fields.count > 5 else { return sdp }
-    var control = URLComponents(string: "http://\(host):\(port + 1)/target")!
+    guard var control = URLComponents(string: "http://\(host):\(port + 1)/target") else { return sdp }
     control.queryItems = [URLQueryItem(name: "ip", value: String(fields[4])), URLQueryItem(name: "port", value: String(fields[5]))]
-    var request = URLRequest(url: control.url!)
+    guard let url = control.url else { return sdp }
+    var request = URLRequest(url: url)
     request.httpMethod = "POST"
     _ = try? await URLSession.shared.data(for: request)
     let relayed = "a=candidate:1 1 udp 2130706431 \(host) \(port) typ host"

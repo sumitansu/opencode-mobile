@@ -247,7 +247,7 @@ nonisolated final class VoiceCallSounds: Sendable {
     play: @escaping @Sendable ([Float]) -> Void
   ) {
     let now = ContinuousClock.now
-    let previousTask: Task<Void, Never>? = state.withLock {
+    let (previousTask, startElapsed): (Task<Void, Never>?, Double) = state.withLock {
       let old = $0.ringTask
       let tapped = Self.recentTap($0, now: now)
       let origin = tapped ?? now
@@ -272,16 +272,20 @@ nonisolated final class VoiceCallSounds: Sendable {
       }
       $0.audioReadyAfter = tapped.map { (now - $0).seconds }
       $0.reportFirstCue = reportFirstCue
-      Self.takeFirstCue(&$0, cue: .callStart, elapsed: (now - origin).seconds)
       $0.tappedAt = nil
       $0.ringTask = Task.detached { [weak self] in
         await self?.runConnectingLoop(id: id)
       }
-      return old
+      return (old, (now - origin).seconds)
     }
     previousTask?.cancel()
     let start = VoiceCallSoundBank.samples(.callStart)
-    if !start.isEmpty { play(start) }
+    if !start.isEmpty {
+      play(start)
+      state.withLock {
+        Self.takeFirstCue(&$0, cue: .callStart, elapsed: startElapsed)
+      }
+    }
     let bed = VoiceCallSoundBank.samples(.connectingLoop)
     if !bed.isEmpty { loop?(bed) }
     Task { @MainActor in LiveHaptics.shared.prepareVoice() }

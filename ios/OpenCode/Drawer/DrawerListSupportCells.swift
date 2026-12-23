@@ -194,6 +194,7 @@ struct DrawerListShortcutRow: View {
       .modifier(MotionBlurReveal(progress: clamped, maxBlur: blur, rise: 0))
       .frame(height: clamped >= 0.999 ? nil : max(0, style.rowHeight * clamped), alignment: .top)
       .allowsHitTesting(wantsOpen)
+      .accessibilityHidden(!wantsOpen)
       .padding(.top, top)
       .padding(.bottom, bottom)
       .padding(.horizontal, style.rowEdge)

@@ -24,7 +24,6 @@ struct ServerDetailsSettingsSection: View {
 /// tray with the full list. Values on a 4 pt grid; radii 26 tiles, 22 banners.
 struct ServerDetailsView: View {
   @State private var store: StoreOf<ServerDetailsFeature>
-  @State private var code = ""
   @Namespace private var zoom
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -54,25 +53,8 @@ struct ServerDetailsView: View {
       ServerDetailsTray(store: store, tray: tray)
         .openCodeNavigationTransitionZoom(sourceID: tray.id, in: zoom)
     }
-    .alert(
-      "Paste the Code",
-      isPresented: Binding(get: { store.awaitingCode }, set: { if !$0, store.awaitingCode { store.send(.codeCancelled) } })
-    ) {
-      TextField("Code", text: $code)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-      Button("Cancel", role: .cancel) { store.send(.codeCancelled) }
-      Button("Sign In") {
-        store.send(.codeSubmitted(code))
-        code = ""
-      }
-      .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-    } message: {
-      let instructions = store.signIn?.attempt.instructions ?? ""
-      Text([store.codeError, instructions].compactMap { $0 }.joined(separator: "\n\n"))
-    }
-    // The pasted authorization code shows in a plain field.
-    .hidesFromScreenshots(while: store.awaitingCode)
+    // The tray hosts the alert while presented: the page's alert cannot show over the sheet.
+    .codeSignInAlert(store: store, isPresented: store.awaitingCode && store.tray == nil)
   }
 
   @ViewBuilder
@@ -560,7 +542,42 @@ private struct TrailingFadeLayout: Layout {
   }
 }
 
+/// The code-mode sign-in alert; hosted by whichever view is frontmost so a
+/// presented tray doesn't cover it.
+struct CodeSignInAlert: ViewModifier {
+  let store: StoreOf<ServerDetailsFeature>
+  let isPresented: Bool
+  @State private var code = ""
+
+  func body(content: Content) -> some View {
+    content
+      .alert(
+        "Paste the Code",
+        isPresented: Binding(get: { isPresented }, set: { if !$0, isPresented { store.send(.codeCancelled) } })
+      ) {
+        TextField("Code", text: $code)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        Button("Cancel", role: .cancel) { store.send(.codeCancelled) }
+        Button("Sign In") {
+          store.send(.codeSubmitted(code))
+          code = ""
+        }
+        .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      } message: {
+        let instructions = store.signIn?.attempt.instructions ?? ""
+        Text([store.codeError, instructions].compactMap { $0 }.joined(separator: "\n\n"))
+      }
+      // The pasted authorization code shows in a plain field.
+      .hidesFromScreenshots(while: isPresented)
+  }
+}
+
 extension View {
+  func codeSignInAlert(store: StoreOf<ServerDetailsFeature>, isPresented: Bool) -> some View {
+    modifier(CodeSignInAlert(store: store, isPresented: isPresented))
+  }
+
   fileprivate func serverDetailsCard() -> some View {
     let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
     return background {

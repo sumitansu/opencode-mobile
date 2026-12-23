@@ -226,12 +226,15 @@ final class TranscriptTextReveal {
          code.source.utf8.count >= prevUTF8Count,
          prevCode.source.utf8.last != 0x0D,
          code.source.utf8.prefix(prevUTF8Count).elementsEqual(prevCode.source.utf8) {
-        let deltaUTF8 = code.source.utf8.dropFirst(prevUTF8Count)
-        if deltaUTF8.allSatisfy({ $0 < 0x80 && $0 != 0x0D }) {
-          return (4, previous.length + deltaUTF8.count)
+        let utf8 = code.source.utf8
+        let splitIdx = utf8.index(utf8.startIndex, offsetBy: prevUTF8Count)
+        if splitIdx == code.source.index(code.source.startIndex, offsetBy: previous.length) {
+          let deltaUTF8 = utf8[splitIdx...]
+          if deltaUTF8.allSatisfy({ $0 < 0x80 && $0 != 0x0D }) {
+            return (4, previous.length + deltaUTF8.count)
+          }
+          return (4, previous.length + code.source[splitIdx...].count)
         }
-        let splitIdx = code.source.utf8.index(code.source.utf8.startIndex, offsetBy: prevUTF8Count)
-        return (4, previous.length + code.source[splitIdx...].count)
       }
       return (4, code.source.count)
     case .table: return (5, 1)

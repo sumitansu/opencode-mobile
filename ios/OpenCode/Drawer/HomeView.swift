@@ -444,11 +444,12 @@ struct HomeView: View {
   private var catchUpStage: CatchUpStage? {
     guard let catchUp = store.catchUp else { return nil }
     _ = store.previewRevision
+    let sessionID = catchUp.queue.first
     return CatchUpStage(
       queue: catchUp.queue,
       undoDirection: catchUp.handled.last?.disposition,
       onDismiss: { [store] disposition in
-        guard let sessionID = store.catchUp?.queue.first else { return }
+        guard let sessionID else { return }
         store.send(.catchUpCardDismissed(sessionID: sessionID, disposition))
       },
       onUndo: { [store] in store.send(.catchUpUndoTapped) },

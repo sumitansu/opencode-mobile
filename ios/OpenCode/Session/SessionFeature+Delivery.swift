@@ -160,31 +160,40 @@ extension SessionFeature {
       // the server refused leaves the send as the server has it: still
       // there (a refused DELETE) or as it was posted (a refused PATCH).
       func admissionOutcome(_ sessionID: String, _ created: OpenCodeSession?, appliedModel: OpenCodeModelRef? = nil) async -> DeliveryOutcome {
-        let intent = handle.intent()
         let id = handle.current().messageID
-        if intent.cancelled {
-          do throws(OpenCodeClientError) {
-            try await openCodeClient.cancelPendingInput(server, sessionID, id)
-            return .withdrawn(sessionID: sessionID, created: created)
-          } catch {
-            handle.report(.updateFailed(sessionID: sessionID, restoring: nil, error))
-            return .sent(sessionID: sessionID, created: created, appliedModel: appliedModel, appliedAgent: agentApplied)
+        var serverDelivery = handle.intent().postedDelivery
+        while true {
+          let intent = handle.intent()
+          if intent.cancelled {
+            do throws(OpenCodeClientError) {
+              try await openCodeClient.cancelPendingInput(server, sessionID, id)
+              return .withdrawn(sessionID: sessionID, created: created)
+            } catch {
+              handle.report(.updateFailed(sessionID: sessionID, restoring: nil, error))
+              return .sent(sessionID: sessionID, created: created, appliedModel: appliedModel, appliedAgent: agentApplied)
+            }
           }
+          let wanted = handle.current().delivery
+          if let applied = serverDelivery, wanted != applied {
+            if wanted == .steer {
+              await moveBackgroundWorkIfNeeded(sessionID)
+            }
+            do throws(OpenCodeClientError) {
+              try await openCodeClient.setPendingInputDelivery(server, sessionID, id, wanted)
+            } catch {
+              handle.report(.updateFailed(sessionID: sessionID, restoring: applied, error))
+              return .sent(sessionID: sessionID, created: created, appliedModel: appliedModel, appliedAgent: agentApplied)
+            }
+            serverDelivery = wanted
+            // Re-read: the reader may have changed their mind or deleted the
+            // send while the PATCH was in flight.
+            continue
+          }
+          // Stopped while it was on its way, it's delivered all the same: Stop
+          // never interrupts again on its own, which could end a run the
+          // reader started since.
+          return .sent(sessionID: sessionID, created: created, appliedModel: appliedModel, appliedAgent: agentApplied)
         }
-        if let wanted = intent.changedDelivery {
-          if wanted == .steer {
-            await moveBackgroundWorkIfNeeded(sessionID)
-          }
-          do throws(OpenCodeClientError) {
-            try await openCodeClient.setPendingInputDelivery(server, sessionID, id, wanted)
-          } catch {
-            handle.report(.updateFailed(sessionID: sessionID, restoring: intent.postedDelivery, error))
-          }
-        }
-        // Stopped while it was on its way, it's delivered all the same: Stop
-        // never interrupts again on its own, which could end a run the
-        // reader started since.
-        return .sent(sessionID: sessionID, created: created, appliedModel: appliedModel, appliedAgent: agentApplied)
       }
       // These are later user intents, not another attempt of the admitted send.
       func admitted(_ sessionID: String, _ created: OpenCodeSession?, appliedModel: OpenCodeModelRef? = nil) async -> DeliveryOutcome {

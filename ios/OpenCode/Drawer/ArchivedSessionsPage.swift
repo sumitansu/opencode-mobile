@@ -104,7 +104,11 @@ struct ArchivedSessionsPage: View {
           .accessibilityIdentifier("archived-row-\(row.id)")
         }
         if !rows.isEmpty, let footer = store.state.inboxSidebarArchivedFooter {
-          ArchivedSessionsFooter(footer: footer, rowCount: rows.count) { action in
+          ArchivedSessionsFooter(
+            footer: footer,
+            rowCount: rows.count,
+            nextCursor: archived.search?.page.next ?? archived.page.next
+          ) { action in
             store.send(.inboxSidebar(.archived(action)))
           }
         }
@@ -142,7 +146,13 @@ struct ArchivedSessionsPage: View {
 private struct ArchivedSessionsFooter: View {
   let footer: DrawerListFooter
   let rowCount: Int
+  let nextCursor: String?
   let send: (InboxSidebarFeature.ArchivedAction) -> Void
+
+  private struct LoadKey: Hashable {
+    let rows: Int
+    let cursor: String?
+  }
 
   var body: some View {
     Group {
@@ -150,7 +160,7 @@ private struct ArchivedSessionsFooter: View {
       case .loading:
         ProgressView()
           .frame(maxWidth: .infinity)
-          .task(id: rowCount) { send(.loadMoreRequested) }
+          .task(id: LoadKey(rows: rowCount, cursor: nextCursor)) { send(.loadMoreRequested) }
       case .failed:
         HStack {
           Text("Couldn’t load more archived sessions")

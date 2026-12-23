@@ -7,14 +7,7 @@ extension SessionView {
   /// The Living Orb's card or sheet covers the composer (`call.stage.covers`):
   /// the composer and its pills hide under its glass rather than show
   /// through it, until the call shrinks back to the orb or ends.
-  var floatingCallCovers: Bool {
-    guard let callStore, !callStore.phase.isTerminal,
-      FloatingCallStageTunables.covers.value else { return false }
-    let stage = callStore.floatingStage
-    let grown = max(stage.stage, stage.dragTarget ?? .orb)
-    guard grown > .orb else { return false }
-    return grown.covers(composer: floatingCallCenter.composerColumn, card: floatingCallCenter.card)
-  }
+  var floatingCallCovers: Bool { callCoverage.covers }
 
   /// The resting orb's room above the composer, so the transcript ends
   /// above it and it never covers the last line (`OrbClearance`). Only the
@@ -26,6 +19,15 @@ extension SessionView {
 
   func floatingCallCoverage(_ content: some View) -> some View {
     content
+      // Geometry changes per frame the composer rides the keyboard; observe
+      // it in a leaf and only publish the boolean when cover status flips.
+      .background {
+        FloatingCallCoverageObserver(
+          center: floatingCallCenter,
+          callStore: callStore,
+          coverage: callCoverage
+        )
+      }
       // Covered, the composer gives up what it had open: the keyboard, the
       // + menu and its photos, the model panels, autocomplete. None would
       // show, and each would come back stranded when the call shrinks.
@@ -69,6 +71,39 @@ struct RequestDockCall: Equatable {
 extension RequestDockCall {
   @MainActor init(store: StoreOf<SessionFeature>, docksRequest: Bool) {
     self.init(identity: store.taskIdentity, requestID: store.dockRequestID, isCovered: store.isCovered, docksRequest: docksRequest)
+  }
+}
+
+/// Whether the Living Orb's card or sheet covers the composer, published to
+/// `SessionView` only when it flips, so per-frame composer geometry stays in
+/// the observer leaf.
+@MainActor @Observable
+final class FloatingCallCoverage {
+  nonisolated deinit {}  // swiftlang/swift#88036; see ConnectionMonitor
+  var covers = false
+
+  static func current(center: FloatingCallCenter, callStore: StoreOf<VoiceFeature>?) -> Bool {
+    guard let callStore, !callStore.phase.isTerminal,
+      FloatingCallStageTunables.covers.value else { return false }
+    let stage = callStore.floatingStage
+    let grown = max(stage.stage, stage.dragTarget ?? .orb)
+    guard grown > .orb else { return false }
+    return grown.covers(composer: center.composerColumn, card: center.card)
+  }
+}
+
+@MainActor
+private struct FloatingCallCoverageObserver: View {
+  let center: FloatingCallCenter
+  let callStore: StoreOf<VoiceFeature>?
+  let coverage: FloatingCallCoverage
+
+  var body: some View {
+    let covers = FloatingCallCoverage.current(center: center, callStore: callStore)
+    Color.clear
+      .onChange(of: covers, initial: true) { _, covers in
+        if coverage.covers != covers { coverage.covers = covers }
+      }
   }
 }
 

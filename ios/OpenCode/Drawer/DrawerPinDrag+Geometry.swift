@@ -45,6 +45,11 @@ extension DrawerPinDrag {
 
   func captureInitialGeometry(in collectionView: UICollectionView) {
     let keyed = visibleKeyedCells(in: collectionView)
+    // Measure the real row pitch (Dynamic Type aware) so the geometry uses the
+    // current trait environment, not the shipped default.
+    if let cell = keyed.first(where: { case .row = $0.0 })?.1 {
+      cachedRowStride = cell.bounds.height + DrawerTunables.rowGap.value
+    }
     let stride = rowStride
 
     if let pinnedHdr = keyed.first(where: { $0.0 == .pinnedHeader })?.1 {

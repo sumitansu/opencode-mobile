@@ -10,6 +10,25 @@ import WebKit
 
 nonisolated enum ShareDirectAudioCapture {
   private static let audioQueue = DispatchQueue(label: "ai.opencode.share.audio-session", qos: .userInitiated)
+
+  /// Wraps an AVAudioEngine operation in an Objective-C exception catcher.
+  /// AVFAudio can raise NSExceptions during route changes or invalid engine states,
+  /// which Swift cannot catch and would abort the share extension process.
+  private static func catchAVFAudio<T>(_ operation: String, _ body: () throws -> T) throws -> T {
+    var result: Result<T, any Error>?
+    if OCCatchException({ result = Result { try body() } }) != nil {
+      throw ShareDictationError.audioUnavailable
+    }
+    guard let result else { throw ShareDictationError.audioUnavailable }
+    return try result.get()
+  }
+
+  private static func stopEngine(_ engine: AVAudioEngine) {
+    _ = OCCatchException {
+      engine.inputNode.removeTap(onBus: 0)
+      engine.stop()
+    }
+  }
   /// Monotonic lease guarding `AVAudioSession.setActive(false)` so a stopping or cancelled
   /// run can never deactivate a newer recording's audio session.
   private static let activeLease = Mutex<Int>(0)
@@ -126,7 +145,9 @@ nonisolated enum ShareDirectAudioCapture {
           }
 
           let engine = AVAudioEngine()
-          let format = engine.inputNode.outputFormat(forBus: 0)
+          let format = try catchAVFAudio("outputFormat", {
+            engine.inputNode.outputFormat(forBus: 0)
+          })
           guard format.sampleRate > 0, format.channelCount > 0 else {
             deactivateIfCurrent(lease: lease)
             continuation.resume(returning: StartAttempt(
@@ -138,23 +159,27 @@ nonisolated enum ShareDirectAudioCapture {
 
           let sawFirstBuffer = Atomic(false)
           let hitLowMemory = Atomic(false)
-          engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            guard buffer.frameLength > 0, !sink.isDiscarded else { return }
-            sink.append(buffer)
-            levels.update(buffer)
-            if !sawFirstBuffer.exchange(true, ordering: .relaxed) {
-              onFirstAudio()
-            }
-            let available = os_proc_available_memory()
-            if available > 0, available < streamingFloorBytes, !hitLowMemory.exchange(true, ordering: .relaxed) {
-              onLowMemory()
-            }
-          }
-          engine.prepare()
           do {
-            try engine.start()
+            try catchAVFAudio("installTap", {
+              engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                guard buffer.frameLength > 0, !sink.isDiscarded else { return }
+                sink.append(buffer)
+                levels.update(buffer)
+                if !sawFirstBuffer.exchange(true, ordering: .relaxed) {
+                  onFirstAudio()
+                }
+                let available = os_proc_available_memory()
+                if available > 0, available < streamingFloorBytes, !hitLowMemory.exchange(true, ordering: .relaxed) {
+                  onLowMemory()
+                }
+              }
+            })
+            try catchAVFAudio("start", {
+              engine.prepare()
+              try engine.start()
+            })
           } catch {
-            engine.inputNode.removeTap(onBus: 0)
+            ShareDirectAudioCapture.stopEngine(engine)
             deactivateIfCurrent(lease: lease)
             continuation.resume(returning: StartAttempt(result: .failure(error), otherAudioAtStart: otherAudio))
             return
@@ -183,8 +208,7 @@ nonisolated enum ShareDirectAudioCapture {
           ]
 
           let running = Running(lease: lease, observers: observers) {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
+            ShareDirectAudioCapture.stopEngine(engine)
           }
           if sink.isDiscarded || !isCurrent(lease: lease) {
             running.stopNow()
@@ -313,6 +337,16 @@ final class ShareWebAudioCapture: NSObject, WKNavigationDelegate, WKUIDelegate, 
       startWhenLoaded = false
       start()
     }
+  }
+
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+    isLoaded = false
+    onEvent?(.failed(error.localizedDescription))
+  }
+
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+    isLoaded = false
+    onEvent?(.failed(error.localizedDescription))
   }
 
   func webView(

@@ -154,7 +154,7 @@ nonisolated struct DeferredRetries<Payload> {
   /// Sets `key` aside for a later retry, with every row waiting on it.
   mutating func record(_ key: String, payload: Payload, rows: Set<String>) {
     guard !rows.isEmpty else { return }
-    if entries[key] == nil {
+    if entries[key] == nil && !order.contains(key) {
       order.append(key)
       while order.count > limit { entries.removeValue(forKey: order.removeFirst()) }
     }
@@ -181,6 +181,8 @@ nonisolated struct DeferredRetries<Payload> {
   mutating func retry(_ key: String) -> Bool {
     let attempts = retries[key, default: 0]
     guard attempts < retryLimit else {
+      retries.removeValue(forKey: key)
+      order.removeAll { $0 == key }
       entries.removeValue(forKey: key)
       return false
     }
@@ -283,6 +285,7 @@ final class LinkPreviewStore {
     limit: LinkPreviewStore.maximumDeferredEntries, retryLimit: LinkPreviewStore.maximumPathRetries
   )
   private var iconRetryExpires: [String: Date] = [:]
+  private var iconMissingExpires: [String: Date] = [:]
   private var pathTask: Task<Void, Never>?
   /// Bumped for a row when its metadata arrives. A reloaded row's view
   /// values are otherwise unchanged, so SwiftUI would keep its old body.
@@ -306,6 +309,7 @@ final class LinkPreviewStore {
     deferredLinks.reset()
     deferredIcons.reset()
     iconRetryExpires.removeAll()
+    iconMissingExpires.removeAll()
     revisions.removeAll()
     targetsByEntry.removeAll()
     presentations.removeAll()
@@ -376,6 +380,7 @@ final class LinkPreviewStore {
     let cutoff = now()
     resultExpires = resultExpires.filter { $0.value > cutoff }
     iconRetryExpires = iconRetryExpires.filter { $0.value > cutoff }
+    iconMissingExpires = iconMissingExpires.filter { $0.value > cutoff }
   }
 
 #if DEBUG
@@ -436,17 +441,33 @@ final class LinkPreviewStore {
   }
 
   private func icon(domain: String) -> SiteIcon? {
+    dropExpiredMissingIcon(domain)
     let resolved: SiteIconResult?
     if let existing = icons.value(for: domain) {
       resolved = existing
     } else if let cached = client.cachedIcon(domain), cached != .deferred {
       icons.set(cached, for: domain)
+      noteIconResult(cached, domain: domain)
       resolved = cached
     } else {
       resolved = nil
     }
     guard case let .icon(icon)? = resolved else { return nil }
     return icon
+  }
+
+  private func dropExpiredMissingIcon(_ domain: String) {
+    guard case .some(.missing) = icons.peek(domain), (iconMissingExpires[domain] ?? .distantPast) <= now() else { return }
+    icons.remove(domain)
+    iconMissingExpires.removeValue(forKey: domain)
+  }
+
+  private func noteIconResult(_ result: SiteIconResult, domain: String) {
+    if case .missing = result {
+      iconMissingExpires[domain] = now() + SiteIconLoader.missingLifetime
+    } else {
+      iconMissingExpires.removeValue(forKey: domain)
+    }
   }
 
   /// A link's site icon in reply text (Link Icons), from the same caches as
@@ -549,11 +570,14 @@ final class LinkPreviewStore {
   /// One request per domain however many cards show it. Only an icon that
   /// arrives reloads its rows; a missing one leaves the globe in place.
   private func appearedIcon(for target: LinkPreviewTarget, row: String) {
-    guard !suppliedIcons.contains(target.key), let domain = SiteIconDomain.registrable(for: target.url),
-          icons.value(for: domain) == nil
+    guard !supplied.contains(target.key), !suppliedIcons.contains(target.key),
+          let domain = SiteIconDomain.registrable(for: target.url)
     else { return }
+    dropExpiredMissingIcon(domain)
+    guard icons.value(for: domain) == nil else { return }
     if let cached = client.cachedIcon(domain), cached != .deferred {
       icons.set(cached, for: domain)
+      noteIconResult(cached, domain: domain)
       deferredIcons.clear(domain)
       iconRetryExpires.removeValue(forKey: domain)
       // Cached since this row was drawn: show it.
@@ -584,6 +608,7 @@ final class LinkPreviewStore {
       self.deferredIcons.clear(domain)
       self.iconRetryExpires.removeValue(forKey: domain)
       self.icons.set(result, for: domain)
+      self.noteIconResult(result, domain: domain)
       guard case .icon = result else { return }
       self.arrived(waitingRows)
     }

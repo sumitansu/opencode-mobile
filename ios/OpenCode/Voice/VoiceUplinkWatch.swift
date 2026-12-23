@@ -14,29 +14,29 @@ nonisolated struct VoiceUplinkWatch: Equatable, Sendable {
   static let recoverAfter: TimeInterval = 3.0
 
   private(set) var isPoor = false
-  private var inFlightSince: Date?
+  private var inFlightStarts: [Date] = []
   private var lastSlowAt: Date?
 
   mutating func sendStarted(at now: Date) {
-    inFlightSince = now
+    inFlightStarts.append(now)
   }
 
   /// Returns a change of state, if the send settles it.
   mutating func sendFinished(at now: Date) -> Bool? {
-    guard let started = inFlightSince else { return nil }
-    inFlightSince = nil
+    guard let started = inFlightStarts.first else { return nil }
+    inFlightStarts.removeFirst()
     return evaluateElapsed(now.timeIntervalSince(started), at: now)
   }
 
   /// Checked on a timer: a send stuck in flight makes it poor before it
-  /// returns; quiet, quick sends let it recover.
+  /// returns; quick sends let it recover even while sends keep flowing.
   mutating func check(at now: Date) -> Bool? {
-    if let started = inFlightSince {
-      return evaluateElapsed(now.timeIntervalSince(started), at: now)
-    }
     if isPoor, let lastSlowAt, now.timeIntervalSince(lastSlowAt) >= Self.recoverAfter {
       isPoor = false
       return false
+    }
+    if let earliestStart = inFlightStarts.min() {
+      return evaluateElapsed(now.timeIntervalSince(earliestStart), at: now)
     }
     return nil
   }

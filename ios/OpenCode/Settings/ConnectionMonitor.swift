@@ -223,6 +223,7 @@ final class ConnectionMonitor {
     let now = CACurrentMediaTime()
     let current = arrivedServer ?? self.server
     if server.persistenceID != current.persistenceID {
+      version = nil
       cancelChecks()
       cancelDiagnosis()
       diagnosis = nil
@@ -241,7 +242,10 @@ final class ConnectionMonitor {
     } else {
       if arrivedServer != nil { arrivedServer = server } else { self.server = server }
       // The old server's checks say nothing about the one being switched to.
-      if case .switching = link { cancelChecks() }
+      if case .switching = link {
+        cancelChecks()
+        version = nil
+      }
       withAnimation(swapAnimation) { health.setLink(link, at: now) }
     }
     tick()
@@ -298,6 +302,7 @@ final class ConnectionMonitor {
     withAnimation(swapAnimation) { _ = health.advance(to: now) }
     if let arrived = arrivedServer, health.display.status != .switching {
       arrivedServer = nil
+      version = nil
       withAnimation(layoutAnimation) {
         server = arrived
         resolvedName = Self.savedName(for: arrived)
@@ -366,7 +371,7 @@ final class ConnectionMonitor {
     checks[id] = nil
     let now = CACurrentMediaTime()
     health.answer(id, milliseconds: answer.milliseconds, at: now)
-    if let version = answer.version { self.version = version }
+    self.version = answer.version
     Self.lastMilliseconds[persistenceID] = health.averageMilliseconds ?? answer.milliseconds
     tick()
   }

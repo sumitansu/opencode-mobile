@@ -85,6 +85,10 @@ extension SessionFeature {
     }
     let entries = composerPersistence.loadOutbox(serverID, state.session?.id)
     guard !entries.isEmpty else { return }
+    // Ownership is decided per entry from the session this screen restores for:
+    // adopting one entry's created session mid-loop must not re-route the
+    // entries after it onto that session.
+    let restoredSessionID = state.session?.id
     let existingMessageIDs = Self.promptIDs(in: state.items).subtracting(state.optimisticPromptIDs)
     var settledIDs = Set<String>()
     for entry in entries {
@@ -94,7 +98,7 @@ extension SessionFeature {
         continue
       }
       let alreadyInOutbox = promptOutbox.contains(id)
-      if state.session == nil {
+      if restoredSessionID == nil {
         if !alreadyInOutbox,
            let created = entry.createdSession ?? entry.sessionID.map({
              OpenCodeSession(
@@ -113,21 +117,25 @@ extension SessionFeature {
             composerPersistence: composerPersistence,
             migratesInMemoryComposer: true
           )
+          // Reset per-entry draft state so subsequent entries start fresh lanes
+          state.outboxDraftID = nil
+          state.draftProject = nil
         } else {
           guard entry.createdSession == nil, entry.sessionID == nil else { continue }
           let draftID = entry.draftID ?? id
           if state.outboxDraftID == nil {
             state.outboxDraftID = draftID
           }
-          guard state.outboxDraftID == draftID else { continue }
-          if let directory = entry.directory, !directory.isEmpty {
+          if state.outboxDraftID == draftID, let directory = entry.directory, !directory.isEmpty {
             state.draftProject = OpenCodeProject.folder(directory, among: state.projects)
           }
         }
-      } else if let currentSessionID = state.session?.id, entry.draftID != nil {
+      } else if let currentSessionID = restoredSessionID, entry.draftID != nil {
         composerPersistence.promoteDraftOutboxToSession(serverID, entry.draftID, currentSessionID)
+        // Reset per-entry draft state
+        state.outboxDraftID = nil
       }
-      let effectiveSessionID = state.session?.id
+      let effectiveSessionID = entry.sessionID ?? entry.createdSession?.id ?? restoredSessionID
       if entry.isHeld {
         let existingUndelivered = undeliveredPrompts.entries(serverKey: serverID, sessionID: effectiveSessionID)
         if !existingUndelivered.contains(where: { $0.pending.messageID == id }) {
@@ -137,6 +145,14 @@ extension SessionFeature {
       if !alreadyInOutbox {
         let job = restoredDeliveryJob(for: entry, in: state)
         promptOutbox.seedPersisted(entry, job: job)
+        if !entry.isHeld {
+          let lane: PromptOutbox.Lane = if let sessionID = entry.sessionID ?? entry.createdSession?.id {
+            .session(sessionID)
+          } else {
+            .draft(entry.draftID ?? id)
+          }
+          promptOutbox.startIfNeeded(lane, serverKey: serverID)
+        }
       }
     }
     if !settledIDs.isEmpty {
@@ -147,7 +163,7 @@ extension SessionFeature {
   }
 
   func restoredDeliveryJob(for entry: RestoredOutboxEntry, in state: State) -> PromptOutbox.Job {
-    let target: SendTarget = if let sessionID = entry.sessionID ?? entry.createdSession?.id ?? state.session?.id {
+    let target: SendTarget = if let sessionID = entry.sessionID ?? entry.createdSession?.id {
       .existing(sessionID: sessionID)
     } else {
       .newSession(directory: entry.directory ?? state.draftProject?.directory ?? "")

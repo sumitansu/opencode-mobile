@@ -62,17 +62,6 @@ struct InboxSelectionSwap<Replacement: View>: ViewModifier {
   }
 }
 
-/// Stops `content` taking touches while the Inbox Sidebar selects (the
-/// strip that raises New Session's and Settings' targets).
-struct InboxSelectionHitGate: ViewModifier {
-  let store: StoreOf<HomeFeature>
-  let isOn: Bool
-
-  func body(content: Content) -> some View {
-    content.allowsHitTesting(!(isOn && store.inboxSidebarStatus.selection != nil))
-  }
-}
-
 /// The header while selecting: “N Selected” where the server's name sits,
 /// and Cancel Selection where search sits.
 struct InboxSelectionHeader: View {
@@ -148,19 +137,7 @@ struct InboxSelectionActionBar: View {
       } message: {
         Text("This removes them from the server for all clients.")
       }
-      Menu {
-        Button(
-          summary.allSelected ? "Deselect All" : "Select All",
-          systemImage: summary.allSelected ? "circle" : "checkmark.circle"
-        ) {
-          store.send(.inboxSidebar(.selection(.selectAllTapped)))
-        }
-        .disabled(summary.total == 0)
-        Button(summary.allMuted ? "Unmute" : "Mute", systemImage: summary.allMuted ? "bell" : "bell.slash") {
-          store.send(.inboxSidebar(.selection(.muteTapped)))
-        }
-        .disabled(none)
-      } label: {
+      InboxSelectionMoreMenu(store: store, summary: summary) {
         face("ellipsis", enabled: true)
       }
       .accessibilityLabel("More")
@@ -191,5 +168,61 @@ struct InboxSelectionActionBar: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(.rect)
       .openCodeTapTarget()
+  }
+}
+
+/// The selection action bar's More menu (Select All, Mute), shared by the
+/// bar's button and the raised hit strip above it.
+struct InboxSelectionMoreMenu<Label: View>: View {
+  let store: StoreOf<HomeFeature>
+  let summary: InboxSidebarSelectionSummary
+  @ViewBuilder let label: () -> Label
+
+  var body: some View {
+    Menu {
+      Button(
+        summary.allSelected ? "Deselect All" : "Select All",
+        systemImage: summary.allSelected ? "circle" : "checkmark.circle"
+      ) {
+        store.send(.inboxSidebar(.selection(.selectAllTapped)))
+      }
+      .disabled(summary.total == 0)
+      Button(summary.allMuted ? "Unmute" : "Mute", systemImage: summary.allMuted ? "bell" : "bell.slash") {
+        store.send(.inboxSidebar(.selection(.muteTapped)))
+      }
+      .disabled(summary.count == 0)
+    } label: {
+      label()
+    }
+  }
+}
+
+/// The top `controlsReach` slice of the selection action bar lies above the
+/// safe area bar's bounds: these transparent targets cover it and take the
+/// taps for the bar's four buttons (Mark as Read, Archive, Delete, More).
+struct InboxSelectionRaisedTargets: View {
+  let store: StoreOf<HomeFeature>
+
+  var body: some View {
+    let summary = store.state.inboxSidebarSelectionSummary ?? InboxSidebarSelectionSummary()
+    let none = summary.count == 0
+    HStack(spacing: 0) {
+      target(enabled: !none) { store.send(.inboxSidebar(.selection(.readTapped))) }
+      target(enabled: !none) { store.send(.inboxSidebar(.selection(.archiveTapped))) }
+      target(enabled: !none) { store.send(.inboxSidebar(.selection(.deleteTapped))) }
+      InboxSelectionMoreMenu(store: store, summary: summary) {
+        Color.clear
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .contentShape(.rect)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+  }
+
+  private func target(enabled: Bool, _ perform: @escaping () -> Void) -> some View {
+    Color.clear
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(.rect)
+      .onTapGesture { if enabled { perform() } }
   }
 }

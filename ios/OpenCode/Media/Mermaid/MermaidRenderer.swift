@@ -47,7 +47,12 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
   /// Diagrams by source and theme. Small: PDFs of a few kilobytes.
   private var diagrams: [MermaidCacheKey: Result<MermaidDiagram, Error>] = [:]
   private var diagramOrder: [MermaidCacheKey] = []
-  private var running: [MermaidCacheKey: Task<MermaidDiagram, Error>] = [:]
+  private struct RenderJob {
+    let id: UUID
+    let task: Task<MermaidDiagram, Error>
+    var waiters: Set<UUID>
+  }
+  private var running: [MermaidCacheKey: RenderJob] = [:]
   /// The last render queued: each waits for the one before it.
   private var tail: Task<Void, Never>?
   private let images: NSCache<NSString, UIImage> = {
@@ -170,22 +175,49 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
   func diagram(source: String, theme: MermaidTheme) async throws -> MermaidDiagram {
     let key = MermaidCacheKey(source: source, theme: theme)
     if let done = diagrams[key] { return try done.get() }
-    if let task = running[key] { return try await task.value }
+    if let job = running[key] {
+      let result = await waitForRender(key: key, jobID: job.id, task: job.task)
+      return try result.get()
+    }
     let previous = tail
     pending += 1
     idle?.cancel()
     let task = Task { () async throws -> MermaidDiagram in
       await previous?.value
+      try Task.checkCancellation()
       return try await self.render(source: source, theme: theme)
     }
     tail = Task { _ = try? await task.value }
-    running[key] = task
-    let result = await task.result
-    running[key] = nil
+    let jobID = UUID()
+    running[key] = RenderJob(id: jobID, task: task, waiters: [])
+    let result = await waitForRender(key: key, jobID: jobID, task: task)
+    if running[key]?.id == jobID { running[key] = nil }
     pending -= 1
     if pending == 0 { scheduleIdle() }
     if Self.caches(result) { remember(result, for: key) }
     return try result.get()
+  }
+
+  /// Waits for a queued render, dropping the job when its last waiter cancels.
+  private func waitForRender(
+    key: MermaidCacheKey, jobID: UUID, task: Task<MermaidDiagram, Error>
+  ) async -> Result<MermaidDiagram, Error> {
+    let waiter = UUID()
+    running[key]?.waiters.insert(waiter)
+    let result = await withTaskCancellationHandler {
+      await task.result
+    } onCancel: { [weak self] in
+      Task { @MainActor in self?.releaseWaiter(key, jobID: jobID, waiter: waiter) }
+    }
+    releaseWaiter(key, jobID: jobID, waiter: waiter)
+    return result
+  }
+
+  private func releaseWaiter(_ key: MermaidCacheKey, jobID: UUID, waiter: UUID) {
+    guard var job = running[key], job.id == jobID else { return }
+    job.waiters.remove(waiter)
+    running[key] = job
+    if job.waiters.isEmpty { job.task.cancel() }
   }
 
   /// A drawn diagram, or one Mermaid rejected. Interruptions, timeouts and

@@ -101,8 +101,10 @@ enum ComposerItemProviderLoader {
     if let movieType {
       let encoded: Loaded? = await withCheckedContinuation { continuation in
         provider.loadFileRepresentation(forTypeIdentifier: movieType) { url, _ in
-          guard let url, ComposerFileStaging.regularFileSize(of: url) != nil else {
-            continuation.resume(returning: nil)
+          guard let url,
+                let size = ComposerFileStaging.regularFileSize(of: url),
+                size <= Int64(SharedImageEncoder.maxSourceFileBytes) else {
+            continuation.resume(returning: .oversized)
             return
           }
           let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension

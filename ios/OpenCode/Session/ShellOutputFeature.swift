@@ -61,6 +61,7 @@ struct ShellOutputFeature {
     case binding(BindingAction<State>)
     /// Sent by the view for its lifetime; polling stops when it ends.
     case task
+    case stopPolling
     case tailLocated(start: Int)
     case outputReceived(OpenCodeShellOutputPage)
     case statusReceived(OpenCodeShell)
@@ -93,6 +94,9 @@ struct ShellOutputFeature {
         guard !state.isUnavailable, !state.isStopping,
               state.shell.status == .running || !state.isLoaded else { return .none }
         return poll(state)
+
+      case .stopPolling:
+        return .cancel(id: CancelID.poll)
 
       case let .tailLocated(start):
         guard state.endCursor == nil else { return .none }
@@ -174,13 +178,34 @@ struct ShellOutputFeature {
         state.errorMessage = nil
         haptics.play(.confirm)
         let (server, directory, id) = (state.server, state.directory, state.shell.id)
-        let cursor = state.endCursor
+        let initialCursor = state.endCursor
+        let startCursor = state.startCursor
         return .merge(
           .cancel(id: CancelID.poll),
           .run { send in
             // Stopping discards the server's capture: read what's left first.
-            if let cursor, let page = try? await openCodeClient.shellOutput(server, directory, id, cursor, Self.pageBytes) {
-              await send(.outputReceived(page))
+            if let initialCursor {
+              var cursor = initialCursor
+              let limitCursor = startCursor + Self.maximumRetainedBytes
+              while !Task.isCancelled, cursor < limitCursor {
+                guard let page = try? await openCodeClient.shellOutput(server, directory, id, cursor, Self.pageBytes),
+                      page.cursor > cursor else { break }
+                await send(.outputReceived(page))
+                cursor = page.cursor
+                if page.cursor >= page.size { break }
+              }
+            } else if let probe = try? await openCodeClient.shellOutput(server, directory, id, Self.endOfCapture, 1) {
+              let start = max(0, probe.size - Self.maximumRetainedBytes)
+              await send(.tailLocated(start: start))
+              var cursor = start
+              while !Task.isCancelled, cursor < probe.size {
+                let limit = min(Self.pageBytes, probe.size - cursor)
+                guard let page = try? await openCodeClient.shellOutput(server, directory, id, cursor, limit),
+                      page.cursor > cursor else { break }
+                await send(.outputReceived(page))
+                cursor = page.cursor
+                if page.cursor >= page.size { break }
+              }
             }
             do throws(OpenCodeClientError) {
               try await openCodeClient.stopShell(server, directory, id)
@@ -227,19 +252,25 @@ struct ShellOutputFeature {
       while !Task.isCancelled {
         do throws(OpenCodeClientError) {
           if cursor == nil {
-            let probe = try await openCodeClient.shellOutput(server, directory, id, Self.endOfCapture, 1)
+            let probe = try await NetworkRetry.$policy.withValue(.once) {
+              try await openCodeClient.shellOutput(server, directory, id, Self.endOfCapture, 1)
+            }
             shellOutputMeter.record(id, probe.size)
             let start = max(0, probe.size - Self.initialTailBytes)
             await send(.tailLocated(start: start))
             cursor = start
           }
           if isRunning {
-            let shell = try await openCodeClient.shell(server, directory, id)
+            let shell = try await NetworkRetry.$policy.withValue(.once) {
+              try await openCodeClient.shell(server, directory, id)
+            }
             await send(.statusReceived(shell))
             isRunning = shell.status == .running
           }
           while let current = cursor {
-            let page = try await openCodeClient.shellOutput(server, directory, id, current, Self.pageBytes)
+            let page = try await NetworkRetry.$policy.withValue(.once) {
+              try await openCodeClient.shellOutput(server, directory, id, current, Self.pageBytes)
+            }
             // The shell glyph's rate: the capture's size as each read finds it.
             shellOutputMeter.record(id, page.size)
             guard page.cursor > current else { break }

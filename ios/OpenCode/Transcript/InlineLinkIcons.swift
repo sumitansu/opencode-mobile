@@ -206,7 +206,7 @@ nonisolated struct InlineLinkText: Equatable, Sendable {
       }
       if folded { shown += "…" }
       // Word joiners between its characters: the chip never wraps.
-      return shown.map(String.init).joined(separator: "\u{2060}")
+      return shown.isEmpty ? nil : shown.map(String.init).joined(separator: "\u{2060}")
     }
   }
 

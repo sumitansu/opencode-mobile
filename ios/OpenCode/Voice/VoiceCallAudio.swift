@@ -200,9 +200,9 @@ nonisolated final class CallAudioPlayer: @unchecked Sendable {
       duration: format.sampleRate > 0 ? Double(audio.length) / format.sampleRate : nil
     )
     // Checked under the lock, so a request torn down mid-download never starts.
-    let (started, replaced): (Bool?, URL?) = withLock { player in
-      guard !Task.isCancelled else { return (nil, nil) }
-      guard let graph = player.graph else { return (false, nil) }
+    let (started, replaced, stopped): (Bool?, URL?, UUID?) = withLock { player in
+      guard !Task.isCancelled else { return (nil, nil, nil) }
+      guard let graph = player.graph else { return (false, nil, nil) }
       player.generation += 1
       let generation = player.generation
       _ = try? AudioEngineGuard.perform("Stopping call audio") { graph.node.stop() }
@@ -222,11 +222,12 @@ nonisolated final class CallAudioPlayer: @unchecked Sendable {
         player.ticker?.cancel()
         player.ticker = nil
         let old = player.file
+        let oldID = player.track?.id
         player.file = nil
         player.track = nil
         player.isPaused = false
         player.ducker = CallAudioDucker()
-        return (false, old)
+        return (false, old, oldID)
       }
       let old = player.file
       player.file = downloaded
@@ -234,9 +235,10 @@ nonisolated final class CallAudioPlayer: @unchecked Sendable {
       player.isPaused = false
       player.ducker = CallAudioDucker()
       player.startTicker()
-      return (true, old)
+      return (true, old, nil)
     }
     if let replaced { Self.discardInBackground(replaced) }
+    if let stopped { yield(.finished(stopped)) }
     guard let started else {
       Self.discard(downloaded)
       return .failure(.download("cancelled"))

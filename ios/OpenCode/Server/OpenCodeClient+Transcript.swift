@@ -592,7 +592,7 @@ nonisolated extension OpenCodeClient {
             status = try c.decodeIfPresent(String.self, forKey: .status)
           case "assistant":
             tokens = try c.decodeIfPresent(TokensPayload.self, forKey: .tokens)
-            model = try c.decodeIfPresent(OpenCodeModelRef.self, forKey: .model)
+            model = try c.decodeIfPresent(ModelRefPayload.self, forKey: .model)?.ref
           default:
             break
           }

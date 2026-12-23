@@ -548,7 +548,7 @@ struct RequestDockView: View {
       // A long question scrolls on its own; the choices stay in reach.
       FadingScroll(
         cap: isKeyboardUp ? questionCap / 2 : questionCap, floor: Self.questionFloor,
-        priority: RequestPanelFit.Priority.question, identifier: "request-question"
+        priority: RequestPanelFit.Priority.question, identifier: "request-question", gesture: panelGesture
       ) {
         VStack(alignment: .leading, spacing: 12) {
           if let message = RequestDockAnswer.message(for: field, in: form) {
@@ -569,7 +569,7 @@ struct RequestDockView: View {
       if !options.isEmpty {
         FadingScroll(
           cap: isKeyboardUp ? rowsCap / 2 : rowsCap, floor: Self.scrollFloor,
-          priority: RequestPanelFit.Priority.choices, identifier: "request-options"
+          priority: RequestPanelFit.Priority.choices, identifier: "request-options", gesture: panelGesture
         ) {
           VStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
@@ -662,7 +662,7 @@ struct RequestDockView: View {
         if expanded {
           FadingScroll(
             cap: isKeyboardUp ? commandCap * 0.6 : commandCap, floor: Self.scrollFloor,
-            priority: RequestPanelFit.Priority.command, identifier: "request-command"
+            priority: RequestPanelFit.Priority.command, identifier: "request-command", gesture: panelGesture
           ) {
             PermissionPreview(permission: permission, command: command, colorScheme: colorScheme)
           }
@@ -808,6 +808,7 @@ private struct FadingScroll<Content: View>: View {
   var floor: CGFloat
   var priority: Double
   var identifier: String
+  var gesture: RequestPanelGesture? = nil
   @ViewBuilder var content: Content
   @State private var height: CGFloat = 0
   @State private var edges = Edges()
@@ -841,7 +842,9 @@ private struct FadingScroll<Content: View>: View {
     } action: { _, edges in
       // A question that fits never fades, even mid-transition.
       self.edges = height <= cap && !edges.scrolls ? Edges() : edges
+      self.gesture?.setScrolled(identifier, edges.top)
     }
+    .onDisappear { gesture?.setScrolled(identifier, false) }
     .mask {
       VStack(spacing: 0) {
         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)

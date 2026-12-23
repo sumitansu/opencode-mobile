@@ -390,6 +390,7 @@ extension SessionFeature {
       state.browsingWindowStartID = nil
       state.isAwaitingReply = true
       let server = state.server
+      let commandModel = state.sendModel
       let openCodeClient = openCodeClient
       AppLog.send.info("command send: session=\(existingSessionID ?? clientSessionID ?? "none") length=\(cmd.argumentsText.count)")
       return .merge(
@@ -408,6 +409,11 @@ extension SessionFeature {
               sessionID = created.id
             } else {
               return
+            }
+            // Mirror compactTapped: apply the pick before sending,
+            // so the model chosen before the command lands actually takes effect.
+            if let commandModel {
+              try await openCodeClient.switchModel(server, sessionID, commandModel)
             }
             try await openCodeClient.sendCommand(
               server,

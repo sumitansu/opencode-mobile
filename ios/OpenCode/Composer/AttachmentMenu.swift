@@ -347,7 +347,6 @@ struct AttachmentMenuMeasure: View {
       }
     }
     .ignoresSafeArea(.keyboard)
-    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 
   // MARK: Layout

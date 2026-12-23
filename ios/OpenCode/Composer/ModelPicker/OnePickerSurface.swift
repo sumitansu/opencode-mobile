@@ -780,6 +780,8 @@ struct OnePickerPanelContent: View, Equatable {
     .frame(maxWidth: .infinity)
     .frame(height: 24)
     .contentShape(.rect)
+    .padding(.vertical, 10)
+    .contentShape(.rect)
     .gesture(grabberDragGesture)
     .onTapGesture {
       if !isSheetFallback { controller.toggleDetent() }

@@ -129,6 +129,7 @@ nonisolated struct ComposerAutocompleteState: Equatable, Sendable {
     lastFileSearchQuery = nil
     // Closing calls the search off, so reopening asks again.
     sessionSearch = nil
+    answeredSessionSearch = nil
   }
 
   mutating func setCaret(offset: Int?, draftLength: Int) {
@@ -225,9 +226,8 @@ nonisolated enum ComposerAutocompleteImplicit {
       eligible = { $0.kind == .skill || $0.kind == .agent }
     }
     if let id = autocomplete.selectedRowID,
-       let selected = selectable.first(where: { $0.id == id }),
-       eligible(selected) {
-      return selected
+       let selected = selectable.first(where: { $0.id == id }) {
+      return eligible(selected) ? selected : nil
     }
     return selectable.first(where: eligible)
   }
@@ -360,6 +360,7 @@ enum ComposerAutocompleteReducer {
       let search = OpenCodeAutocompleteSession.serverSearch(for: trigger.query)
       if state.autocomplete.sessionSearch != search {
         state.autocomplete.sessionSearch = search
+        state.autocomplete.answeredSessionSearch = nil
         let limit = Self.sessionSearchLimit
         effects.append(
           .run { send in
@@ -380,7 +381,8 @@ enum ComposerAutocompleteReducer {
       }
 
       if state.autocomplete.loadedCatalogDirectoryKey != dirKey,
-         state.autocomplete.loadingCatalogDirectoryKey != dirKey {
+         state.autocomplete.loadingCatalogDirectoryKey != dirKey
+      {
         state.autocomplete.loadingCatalogDirectoryKey = dirKey
         effects.append(
           .run { send in
@@ -391,7 +393,9 @@ enum ComposerAutocompleteReducer {
               await send(.autocomplete(.catalogFailed(directoryKey: dirKey)))
               return
             }
-            if skills != nil || agents != nil {
+            // Only mark loaded when BOTH skills and agents are fetched successfully.
+            // On partial success keep loading state cleared so the next @ trigger retries.
+            if skills != nil && agents != nil {
               await send(.autocomplete(.catalogLoaded(directoryKey: dirKey, skills: skills ?? [], agents: agents ?? [])))
             } else {
               await send(.autocomplete(.catalogFailed(directoryKey: dirKey)))
@@ -446,6 +450,7 @@ enum ComposerAutocompleteReducer {
       }
       if state.autocomplete.sessionSearch != nil {
         state.autocomplete.sessionSearch = nil
+        state.autocomplete.answeredSessionSearch = nil
         effects.append(.cancel(id: cancelSessionsID))
       }
       if state.autocomplete.loadedCommandsDirectoryKey != dirKey,
@@ -808,13 +813,19 @@ enum ComposerAutocompleteReducer {
   ) -> Effect<SessionFeature.Action> {
     switch result {
     case let .success(sessionID):
-      if state.session != nil { state.pendingModel = nil }
+      if state.session != nil, state.pendingModel == state.sendModel {
+        state.pendingModel = nil
+      }
       let server = state.server
+      let model = state.sendModel
       return .merge(
         .send(.refreshRequested(.open)),
         .run { send in
           do { try await client.waitForIdle(server, sessionID) } catch { return }
           guard !Task.isCancelled else { return }
+          if let model {
+            try? await client.switchModel(server, sessionID, model)
+          }
           await send(.replyCompleted(sessionID: sessionID))
         }
         .cancellable(id: cancelCommandWaitID, cancelInFlight: true)

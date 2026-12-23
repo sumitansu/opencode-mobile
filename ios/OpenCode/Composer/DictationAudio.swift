@@ -311,16 +311,16 @@ nonisolated final class DictationAudio: @unchecked Sendable {
   /// category unconditionally and clears any pinned sample rate or I/O buffer.
   /// Returns the recording's token for `recordingStopped`. Never call it on
   /// the main thread.
-  func activate(reconfiguring: Bool = false) throws -> Int {
+  func activate(reconfiguring: Bool = false, owner: Int? = nil) throws -> Int {
     guard let queue = environment.queue else {
-      return try lock.withLock { try activateNow(reconfiguring: reconfiguring) }
+      return try lock.withLock { try activateNow(reconfiguring: reconfiguring, owner: owner) }
     }
-    return try queue.sync { try lock.withLock { try activateNow(reconfiguring: reconfiguring) } }
+    return try queue.sync { try lock.withLock { try activateNow(reconfiguring: reconfiguring, owner: owner) } }
   }
 
-  private func activateNow(reconfiguring: Bool) throws -> Int {
+  private func activateNow(reconfiguring: Bool, owner: Int? = nil) throws -> Int {
     let session = environment.session
-    let claimed = environment.generation()
+    let claimed = owner ?? environment.generation()
     if audioHolder == nil, let owner = environment.owner {
       let log = environment.log
       audioHolder = owner.holder { try Self.deactivate(session, log: log) }
@@ -368,7 +368,8 @@ nonisolated final class DictationAudio: @unchecked Sendable {
     nextID += 1
     recording = Recording(
       id: nextID,
-      generation: environment.generation(),
+      // The press's owner token: a call may claim the generation mid-activation.
+      generation: claimed,
       startedAt: now,
       backToBack: lastEnded.map { now - $0 < DictationAudioTunables.repeatWindow.value } ?? false,
       preferred: preferred
@@ -757,11 +758,12 @@ nonisolated enum LiveCapture {
   static func start(
     audio: DictationAudio,
     input: DictationInput,
+    owner: Int,
     reconfiguring: Bool = false,
     onEvent: @escaping @Sendable (DictationCaptureEvent) -> Void
   ) throws -> DictationCapture {
     let session = AVAudioSession.sharedInstance()
-    let recording = try audio.activate(reconfiguring: reconfiguring)
+    let recording = try audio.activate(reconfiguring: reconfiguring, owner: owner)
     DictationLatency.mark("session_active")
 
     let engine = AVAudioEngine()

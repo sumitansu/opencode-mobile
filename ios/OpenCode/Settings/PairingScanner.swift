@@ -35,12 +35,18 @@ struct PairingScannerView: View {
             title: "No Camera Available",
             message: "Copy the link that `opencode pair --remote` prints on your computer, then paste it here."
           )
-        } else if isAccessDenied {
+        } else if cameraAccess == .restricted {
+          fallback(
+            symbol: "camera.fill",
+            title: "Camera Access Is Restricted",
+            message: "Camera access is restricted on this device. Paste the link that `opencode pair --remote` prints on your computer.",
+          )
+        } else if cameraAccess == .denied {
           fallback(
             symbol: "camera.fill",
             title: "Camera Access Is Off",
             message: "Allow camera access in Settings to scan the QR code, or paste the link that `opencode pair --remote` prints.",
-            settings: cameraAccess == .denied
+            settings: true
           )
         } else {
           // The capture session is built once, when the scanner appears. Built

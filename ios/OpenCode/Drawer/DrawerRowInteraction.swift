@@ -250,6 +250,8 @@ struct DrawerRowInteraction {
     private nonisolated(unsafe) weak var heldList: UICollectionView?
     /// The menu's fold, after which the list and the row move.
     private nonisolated(unsafe) var pendingFold: DispatchWorkItem?
+    /// Which fold `pendingFold` is; a stale timer skips itself.
+    private nonisolated(unsafe) var foldGeneration = 0
     /// How many items the open menu has, to tell whether it fits beside the row.
     private var menuItems = 0
     /// The held row sits above the menu's dim (`menuFits`).
@@ -306,6 +308,7 @@ struct DrawerRowInteraction {
       pendingRelease = nil
       pendingFold?.cancel()
       pendingFold = nil
+      foldGeneration += 1
       liftView?.removeFromSuperview()
       liftView = nil
       proxy?.removeFromSuperview()
@@ -766,8 +769,11 @@ struct DrawerRowInteraction {
         if let pinDrag { pinDrag.diagnostics.menuEnded(id, dragEnabled: dragEnabled, listState: pinDrag.diagnosticState) }
       }
       pendingFold?.cancel()
+      foldGeneration += 1
+      let generation = foldGeneration
       let fold = DispatchWorkItem { [weak self] in
-        guard let self else { return }
+        guard let self, self.foldGeneration == generation else { return }
+        self.foldGeneration += 1
         self.pendingFold = nil
         self.isMenuVisible = false
         self.menuClosed(id: id, near: view)

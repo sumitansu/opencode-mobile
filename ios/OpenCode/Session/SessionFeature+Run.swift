@@ -181,7 +181,11 @@ extension SessionFeature {
     if !steering.isEmpty {
       guard let inbox = try? await openCodeClient.pendingInputs(server, sessionID) else { return nil }
       if !steering.isSubset(of: Set(inbox.map(\.id))) {
-        return .settled(.interruptResumed(sessionID: sessionID, generation: generation))
+        // Missing steering may have been consumed/promoted by the current run
+        // during retries, not taken by a next run. Stay `.running` so Stop
+        // remains active and can be retried; a real new run clears Stop via
+        // externalRunStateChanged supersedeRunWork.
+        return .running
       }
     }
     return .running

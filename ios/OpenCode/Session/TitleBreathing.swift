@@ -197,6 +197,16 @@ nonisolated struct TitleBreath: Equatable {
         springResponse: nil
       )
     }
+    if wrappedPhase >= half - 0.01 {
+      // At or near the trough: rise back to full in the first half, then repeat.
+      return RenderServerPlan(
+        initialOpacity: current,
+        leadInToTroughDuration: nil,
+        repeatingHalfPeriod: half,
+        targetOpacity: 1.0,
+        springResponse: nil
+      )
+    }
     return RenderServerPlan(
       initialOpacity: current,
       leadInToTroughDuration: nil,

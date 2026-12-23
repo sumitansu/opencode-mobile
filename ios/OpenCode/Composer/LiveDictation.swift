@@ -204,7 +204,13 @@ actor LiveDictation {
       release(recording)
       throw CancellationError()
     }
-    recording.capture = try await startCaptureWithRetry(for: recording)
+    do {
+      recording.capture = try await startCaptureWithRetry(for: recording)
+    } catch {
+      recording.stopCapture()
+      release(recording)
+      throw error
+    }
     guard isLive(press), engine.sessionOwner() == recording.sessionToken else {
       recording.stopCapture()
       release(recording)
@@ -234,7 +240,7 @@ actor LiveDictation {
       }
     }
     do {
-      return try engine.startCapture(recording.input, false, onEvent)
+      return try engine.startCapture(recording.input, false, recording.sessionToken, onEvent)
     } catch {
       guard isLive(recording.press), engine.sessionOwner() == recording.sessionToken else {
         throw CancellationError()
@@ -252,7 +258,7 @@ actor LiveDictation {
         throw CancellationError()
       }
       do {
-        let capture = try engine.startCapture(recording.input, true, onEvent)
+        let capture = try engine.startCapture(recording.input, true, recording.sessionToken, onEvent)
         AppLog.voice.notice("Dictation capture recovered on retry after \(summary)")
         LabMarks.mark("dictation_capture_recovered")
         return capture

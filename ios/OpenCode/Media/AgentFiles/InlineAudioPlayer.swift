@@ -586,11 +586,11 @@ final class InlineAudioPlayerController {
       return ClipState(phase: activePhase, elapsed: activeElapsed, duration: duration)
     }
     let duration = rememberedDurations[key] ?? Self.validDuration(durationFallback)
-    if let paused = pausedElapsed[key], paused > 0 {
-      return ClipState(phase: .paused, elapsed: paused, duration: duration)
-    }
     if failedKeys.contains(key) {
       return ClipState(phase: .failed, elapsed: 0, duration: duration)
+    }
+    if let paused = pausedElapsed[key], paused > 0 {
+      return ClipState(phase: .paused, elapsed: paused, duration: duration)
     }
     return ClipState(phase: .idle, elapsed: 0, duration: duration)
   }
@@ -776,7 +776,7 @@ final class InlineAudioPlayerController {
       do {
         let source = try await backend.resolve(file, server, directory, fallbackPaths, allowStreaming)
         try Task.checkCancellation()
-        self?.attachResolvedSource(source, key: key, generation: currentGeneration, resumeAt: resumeAt)
+        self?.attachResolvedSource(source, key: key, generation: currentGeneration)
       } catch is CancellationError {
         return
       } catch {
@@ -792,8 +792,7 @@ final class InlineAudioPlayerController {
   private func attachResolvedSource(
     _ source: InlineAudioSource,
     key: Key,
-    generation currentGeneration: Int,
-    resumeAt: TimeInterval
+    generation currentGeneration: Int
   ) {
     guard generation == currentGeneration, activeKey == key, activeWantsToPlay else { return }
     let callbacks = InlineAudioPlayerCallbacks(
@@ -817,8 +816,8 @@ final class InlineAudioPlayerController {
       let handle = try backend.makePlayer(source, audio, callbacks)
       activeHandle = handle
       teardownBox.setHandleCleanup(handle.nonisolatedTeardown)
-      if resumeAt.isFinite, resumeAt > 0 {
-        handle.seek(to: resumeAt)
+      if activeElapsed.isFinite, activeElapsed > 0 {
+        handle.seek(to: activeElapsed)
       }
       activateAudioAndPlay(generation: currentGeneration, handle: handle)
     } catch {

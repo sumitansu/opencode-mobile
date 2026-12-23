@@ -63,6 +63,7 @@ struct SessionSheetFeature {
     case forkFinished(Result<OpenCodeSession, OpenCodeClientError>, sessionID: String)
     case exportTapped(OpenCodeExportFormat, title: String)
     case exportFinished(Result<URL, OpenCodeClientError>, sessionID: String)
+    case exportCancelled(sessionID: String)
     case exportDismissed
     case copySessionIDTapped
     case pinTapped
@@ -228,7 +229,10 @@ struct SessionSheetFeature {
         return .run { send in
           do throws(OpenCodeClientError) {
             let body = try await openCodeClient.exportSession(server, sessionID)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+              await send(.exportCancelled(sessionID: sessionID))
+              return
+            }
             let url: URL
             do {
               url = try await sessionExport.write(body, format, title, exportID)
@@ -237,11 +241,15 @@ struct SessionSheetFeature {
             }
             if Task.isCancelled {
               sessionExport.remove(url)
+              await send(.exportCancelled(sessionID: sessionID))
               return
             }
             await send(.exportFinished(.success(url), sessionID: sessionID))
           } catch {
-            guard !Task.isCancelled else { return }
+            if Task.isCancelled {
+              await send(.exportCancelled(sessionID: sessionID))
+              return
+            }
             await send(.exportFinished(.failure(error), sessionID: sessionID))
           }
         }
@@ -258,6 +266,11 @@ struct SessionSheetFeature {
       case let .exportFinished(.failure(error), sessionID):
         guard sessionID == state.sessionID else { return .none }
         return fail(&state, title: "Couldn’t Export Session", error)
+
+      case let .exportCancelled(sessionID):
+        guard sessionID == state.sessionID else { return .none }
+        state.operation = nil
+        return .none
 
       case .exportDismissed:
         guard let file = state.exportedFile else { return .none }
@@ -314,8 +327,8 @@ struct SessionSheetFeature {
         }
 
       case let .alwaysNotifyFinished(isOn, error, sessionID):
-        guard sessionID == state.sessionID else { return .none }
         state.alwaysNotifyPending = nil
+        guard sessionID == state.sessionID else { return .none }
         if let error {
           state.failure = Failure(title: isOn ? "Couldn’t Turn On Always Notify" : "Couldn’t Turn Off Always Notify", message: error.message)
           haptics.play(.error)

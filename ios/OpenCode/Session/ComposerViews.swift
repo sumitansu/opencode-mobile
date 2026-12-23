@@ -610,7 +610,9 @@ private struct ComposerFoldedControl: ViewModifier {
         Color.clear.frame(width: size.width, height: size.height).transition(.identity)
       } else {
         content
-          .opacity(!fadesOnReveal || isPresented ? 1 : 0) // tap-target: ok mounts at 0 and fades in with the row on appear
+          .opacity(isFolded ? 0 : (!fadesOnReveal || isPresented ? 1 : 0)) // tap-target: ok mounts at 0 and fades in with the row on appear
+          .allowsHitTesting(!isFolded)
+          .accessibilityHidden(isFolded)
           .openCodeOnGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
             if size != newSize { size = newSize }
           }

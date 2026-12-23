@@ -1166,6 +1166,7 @@ struct VoiceFeature {
     state.isReconnecting = false
     state.isAudioInterrupted = false
     state.clearLiveReply()
+    for work in state.pendingWork { state.releaseUnadmitted(work) }
     state.pendingWork = []
     state.abandonedCallIDs = []
     state.phase = phase

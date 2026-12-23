@@ -34,7 +34,11 @@ final class TuningOverlay {
     let launchPlayground = UserDefaults.standard.string(forKey: "tuning-playground").flatMap(TuningPlayground.init(argument:))
     // A launch argument arrives as the string "YES", which the shared key
     // doesn't read as a Bool.
-    apply((enabled || UserDefaults.standard.bool(forKey: "tuning-enabled") || launchPlayground != nil) && TuningAccess.isAvailable)
+    if (enabled || UserDefaults.standard.bool(forKey: "tuning-enabled") || launchPlayground != nil) && TuningAccess.isAvailable {
+      setEnabled(true)
+    } else {
+      apply(false)
+    }
     if let launchPlayground, TuningAccess.isAvailable {
       openPlayground(launchPlayground)
     }
@@ -130,6 +134,7 @@ final class TuningOverlay {
       store.send(.task)
     } else {
       store.send(.stopped)
+      window?.rootViewController = nil
       window?.isHidden = true
       window = nil
     }

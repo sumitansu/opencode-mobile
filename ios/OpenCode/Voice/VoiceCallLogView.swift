@@ -138,10 +138,25 @@ struct VoiceCallReplayView: View {
 
         ScrollViewReader { proxy in
           ScrollView(.horizontal, showsIndicators: false) {
-            Canvas { canvas, size in
-              draw(in: &canvas, size: size, now: now)
+            LazyHStack(spacing: 0) {
+              let totalWidth = max(Self.x(log.duration) + 40, 1)
+              let tileSeconds: Double = 30
+              let tileWidth = Self.pointsPerSecond * CGFloat(tileSeconds)
+              let tileCount = max(1, Int(ceil(totalWidth / tileWidth)))
+              ForEach(0..<tileCount, id: \.self) { index in
+                let startX = CGFloat(index) * tileWidth
+                let width = min(tileWidth, totalWidth - startX)
+                Canvas { canvas, size in
+                  draw(in: &canvas, size: size, now: now, tileStartX: startX)
+                }
+                .frame(width: width, height: Self.rowHeight * 4)
+                .contentShape(.rect)
+                // Tap seeks without claiming the drag, so the timeline still scrolls.
+                .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                  seek(to: Double((startX + value.location.x) / Self.pointsPerSecond))
+                })
+              }
             }
-            .frame(width: max(Self.x(log.duration) + 40, 1), height: Self.rowHeight * 4)
             .overlay(alignment: .leading) {
               Color.clear
                 .frame(width: 1, height: 1)
@@ -150,14 +165,9 @@ struct VoiceCallReplayView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-              seek(to: Double(value.location.x / Self.pointsPerSecond))
-            })
           }
           .onChange(of: Int(now * 4)) {
-            // Keep the playhead in view while playing.
-            guard playing else { return }
+            // Keep the playhead in view while playing and after any seek.
             proxy.scrollTo("playhead", anchor: .leading)
           }
         }
@@ -169,19 +179,22 @@ struct VoiceCallReplayView: View {
     }
   }
 
-  private func draw(in canvas: inout GraphicsContext, size: CGSize, now: Double) {
+  private func draw(in canvas: inout GraphicsContext, size: CGSize, now: Double, tileStartX: CGFloat) {
+    let globalViewport = CGRect(origin: CGPoint(x: tileStartX, y: 0), size: size)
     for (row, track) in VoiceCallLog.Track.allCases.enumerated() {
       let y = CGFloat(row) * Self.rowHeight
       canvas.fill(Path(CGRect(x: 0, y: y + Self.rowHeight - 0.5, width: size.width, height: 0.5)), with: .color(.secondary.opacity(0.2)))
       for span in log.spans where span.track == track {
         let end = span.end ?? span.start
         let full = CGRect(x: Self.x(span.start), y: y + 6, width: max(4, Self.x(end - span.start)), height: Self.rowHeight - 12)
+        guard full.intersects(globalViewport) else { continue }
+        let local = full.offsetBy(dx: -tileStartX)
         let color = Self.color(track)
         // The whole span faintly, and the played part solid: it fills in.
-        canvas.fill(Path(roundedRect: full, cornerRadius: 5), with: .color(color.opacity(0.18)))
+        canvas.fill(Path(roundedRect: local, cornerRadius: 5), with: .color(color.opacity(0.18)))
         guard now > span.start else { continue }
-        var played = full
-        played.size.width = max(4, min(full.width, Self.x(now - span.start)))
+        var played = local
+        played.size.width = max(4, min(local.width, Self.x(now - span.start)))
         canvas.fill(Path(roundedRect: played, cornerRadius: 5), with: .color(span.failed ? .red : color))
         let label = canvas.resolve(Text(span.label).font(.caption2.weight(.medium)).foregroundStyle(.white))
         canvas.drawLayer { layer in
@@ -191,9 +204,14 @@ struct VoiceCallReplayView: View {
       }
     }
     for note in log.notes where note.kind == .marker {
-      canvas.fill(Path(CGRect(x: Self.x(note.t), y: 0, width: 1, height: size.height)), with: .color(.secondary.opacity(now >= note.t ? 0.5 : 0.15)))
+      let x = Self.x(note.t) - tileStartX
+      guard x >= -1, x <= size.width + 1 else { continue }
+      canvas.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.secondary.opacity(now >= note.t ? 0.5 : 0.15)))
     }
-    canvas.fill(Path(CGRect(x: Self.x(now) - 1, y: 0, width: 2, height: size.height)), with: .color(.red))
+    let playheadX = Self.x(now) - tileStartX
+    if playheadX >= -1, playheadX <= size.width + 1 {
+      canvas.fill(Path(CGRect(x: playheadX - 1, y: 0, width: 2, height: size.height)), with: .color(.red))
+    }
   }
 
   // MARK: Controls
@@ -221,7 +239,7 @@ struct VoiceCallReplayView: View {
           .frame(width: 52, alignment: .trailing)
 
         Menu {
-          Picker("Speed", selection: Binding(get: { speed }, set: { setSpeed($0, now: now) })) {
+          Picker("Speed", selection: Binding(get: { speed }, set: { setSpeed($0) })) {
             ForEach([0.5, 1, 2, 4], id: \.self) { Text("\($0.formatted())×").tag($0) }
           }
         } label: {
@@ -340,10 +358,11 @@ struct VoiceCallReplayView: View {
     if playing { anchor = (.now, clamped) }
   }
 
-  private func setSpeed(_ value: Double, now: Double) {
+  private func setSpeed(_ value: Double) {
+    let current = playing ? currentTime(at: .now) : time
     speed = value
-    if playing { anchor = (.now, now) }
-    time = now
+    if playing { anchor = (.now, current) }
+    time = current
   }
 
   private static func x(_ seconds: Double) -> CGFloat { CGFloat(seconds) * pointsPerSecond }

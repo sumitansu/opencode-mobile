@@ -24,7 +24,8 @@ struct CatchUpDriftFieldView: View {
       isDark: isDark,
       makeRenderer: CatchUpDriftRenderer.make
     ) { renderer in
-      let stateChanged = renderer.isFinished != isFinished || renderer.isDark != isDark || renderer.isStill != isStill
+      let stateChanged = renderer.takeAppearanceChanged()
+        || renderer.isFinished != isFinished || renderer.isDark != isDark || renderer.isStill != isStill
       renderer.setFinished(isFinished)
       return stateChanged
     }
@@ -61,8 +62,20 @@ final class CatchUpDriftRenderer: NSObject, MTKViewDelegate, DotScopeMetalRender
   private var finishStartTime: CFTimeInterval?
 
   private(set) var isFinished = false
-  var isDark = true
-  var isStill = false
+  private var appearanceChanged = false
+  var isDark = true {
+    didSet { if isDark != oldValue { appearanceChanged = true } }
+  }
+  var isStill = false {
+    didSet { if isStill != oldValue { appearanceChanged = true } }
+  }
+
+  /// True if dark mode or Reduce Motion changed since the last request;
+  /// `prepare()` overwrites those properties before `configure` runs.
+  func takeAppearanceChanged() -> Bool {
+    defer { appearanceChanged = false }
+    return appearanceChanged
+  }
 
   nonisolated private static let shared = DotScopeMetalShared.make(fragment: "catchUpDriftFragment")
 

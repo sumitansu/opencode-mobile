@@ -53,6 +53,8 @@ struct ResonanceManualSheet: View {
         .offset(y: dragOffset - keyboardRise)
     }
     .ignoresSafeArea()
+    .accessibilityElement(children: .contain)
+    .accessibilityAddTraits(.isModal)
     .background {
       SheetWindowProbe { window in
         guard let window else {
@@ -260,6 +262,7 @@ struct ResonanceManualSheet: View {
       Text("Add Server")
         .resonanceText(.navTitle)
         .foregroundStyle(palette.fg)
+        .accessibilityAddTraits(.isHeader)
       HStack(spacing: 0) {
         cancelButton
         Spacer(minLength: 0)

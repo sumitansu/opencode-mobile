@@ -259,6 +259,7 @@ nonisolated final class DiagnosticsRecorder: Observable, @unchecked Sendable {
         journal?.clear()
       }
     }
+    if enabled { journal?.setRecording(true) }
     defaults?.set(enabled, forKey: Self.defaultsKey)
     notifyChange()
   }

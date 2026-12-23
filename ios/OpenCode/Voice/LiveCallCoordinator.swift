@@ -378,6 +378,7 @@ actor LiveCallCoordinator: VoiceSessionCoordinator {
   func endServerDelegation(_ id: String, _ reason: String) {
     stopProgressLine(id)
     guard let entry = serverDelegations.removeValue(forKey: id) else { return }
+    serverDelegationIDs.remove(id)
     entry.waiter?.resume(returning: .failure(OpenCodeClientError(message: reason)))
   }
 
@@ -540,6 +541,10 @@ actor LiveCallCoordinator: VoiceSessionCoordinator {
     }
     guard active?.id == socket.id else { return }
     active?.attached = true
+    // The standby may already carry the context that `updateInstructions` queued for it
+    // while it waited. Sending that content once here and then flushing the queue
+    // would deliver the instructions twice, so drop the still-held context append.
+    dropHeldContext()
     scheduleRotation(for: socket)
     if !outbound.isEmpty { scheduleOutboundFlush(restart: true) }
   }
@@ -595,6 +600,7 @@ actor LiveCallCoordinator: VoiceSessionCoordinator {
     progressTasks.removeAll()
     progressLines.removeAll()
     rejectSendSlotWaiters()
+    resumeUserWordWaiters()
     for id in Array(serverDelegations.keys) { endServerDelegation(id, "The voice call ended.") }
     await finishLifecycle(error: error)
   }

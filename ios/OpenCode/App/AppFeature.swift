@@ -544,7 +544,7 @@ struct AppFeature {
     // completed entry instead of silently abandoning the attempt.
     if state.manualEntryDraft != nil {
       state.manualEntryDraft = state.server
-      return .merge(effect, connect(&state))
+      return .merge(effect, connect(&state, keepingHome: state.home != nil))
     }
     return .merge(effect, cancelConnection(&state))
   }
@@ -668,7 +668,9 @@ struct AppFeature {
         return selectServer(server, &state, preservingPending: true)
 
       case let .systemSessionLoaded(action, sessionID, result):
-        guard state.home != nil else { return .none }
+        guard let home = state.home,
+              action.serverKey == SessionDirectory.serverKey(for: home.server.persistenceID)
+        else { return .none }
         switch result {
         case let .success(session) where session.id == sessionID:
           if state.home?.sessions.contains(where: { $0.id == session.id }) == false {
@@ -1082,7 +1084,7 @@ struct AppFeature {
       var pending = action
       pending.serverKey = SessionDirectory.serverKey(for: home.server.persistenceID)
       state.pendingSystemAction = pending
-      return .none
+      return .cancel(id: CancelID.systemSession)
     }
     state.pendingSystemAction = nil
     let sessionID: String? = switch action.destination {
@@ -1091,18 +1093,23 @@ struct AppFeature {
     case .draft: nil
     }
     if let sessionID, !home.sessions.contains(where: { $0.id == sessionID }) {
+      var fetching = action
+      fetching.serverKey = SessionDirectory.serverKey(for: home.server.persistenceID)
       let server = home.server
       return .run { send in
         do throws(OpenCodeClientError) {
           let session = try await openCodeClient.getSession(server, sessionID)
-          await send(.systemSessionLoaded(action, sessionID: sessionID, .success(session)))
+          await send(.systemSessionLoaded(fetching, sessionID: sessionID, .success(session)))
         } catch {
-          await send(.systemSessionLoaded(action, sessionID: sessionID, .failure(error)))
+          await send(.systemSessionLoaded(fetching, sessionID: sessionID, .failure(error)))
         }
       }
       .cancellable(id: CancelID.systemSession, cancelInFlight: true)
     }
-    return .send(.home(.systemActionOpened(action.destination, startsCall: action.startsCall, inBackground: action.startsInBackground, origin: action.origin)))
+    return .merge(
+      .cancel(id: CancelID.systemSession),
+      .send(.home(.systemActionOpened(action.destination, startsCall: action.startsCall, inBackground: action.startsInBackground, origin: action.origin)))
+    )
   }
 
   private func loadNotificationSession(_ destination: NotificationDestination, server: OpenCodeServer) -> Effect<Action> {
@@ -1150,7 +1157,8 @@ struct AppFeature {
       .cancel(id: CancelID.notification),
       .cancel(id: CancelID.home),
       .cancel(id: CancelID.diagnosis),
-      health.cancellable(id: CancelID.health, cancelInFlight: true)
+      health.cancellable(id: CancelID.health, cancelInFlight: true),
+      .cancel(id: CancelID.systemSession)
     )
   }
 }

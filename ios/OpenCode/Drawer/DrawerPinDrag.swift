@@ -75,6 +75,7 @@ final class DrawerPinDrag: NSObject, UIDropInteractionDelegate {
   @ObservationIgnored var cachedFirstPinnedMinY: CGFloat = 0
   @ObservationIgnored var cachedFirstRecentMinY: CGFloat = 0
   @ObservationIgnored var cachedHeaderHeight: CGFloat = 56
+  @ObservationIgnored var cachedRowStride: CGFloat = 0
 
   @ObservationIgnored var cellSprings: [ItemKey: SpringSolver] = [:]
   @ObservationIgnored var emptyZoneSpring = SpringSolver(.layout)
@@ -134,7 +135,18 @@ final class DrawerPinDrag: NSObject, UIDropInteractionDelegate {
   let diagnostics = DrawerDragDiagnostics()
 
   var rowStride: CGFloat {
-    DrawerMetrics.rowHeight + DrawerTunables.rowGap.value
+    if cachedRowStride > 0 { return cachedRowStride }
+    guard let collectionView = activeCollectionView else {
+      return DrawerMetrics.rowHeight + DrawerTunables.rowGap.value
+    }
+    // Measure an actual visible row cell's height (Dynamic Type aware) to get the real
+    // row pitch; fall back to shipped default when no collection view is open.
+    if let cell = visibleKeyedCells(in: collectionView).first(where: { case .row = $0.0 })?.1 {
+      cachedRowStride = cell.bounds.height + DrawerTunables.rowGap.value
+    } else {
+      cachedRowStride = DrawerMetrics.rowHeight + DrawerTunables.rowGap.value
+    }
+    return cachedRowStride
   }
 
   /// Rows, headers and the empty zone make room on `Motion.layout`

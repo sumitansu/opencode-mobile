@@ -470,98 +470,165 @@ nonisolated enum NativeMermaidDrawing {
       cg.fillPath()
     }
 
-    let baseFont = uiFont(
-      size: label.fontSize,
-      weight: label.fontWeight,
-      isMono: label.isMono,
-      isItalic: label.isItalic
-    )
-    let paragraph = NSMutableParagraphStyle()
-    paragraph.alignment = switch label.align {
-    case .left: .left
-    case .center: .center
-    case .right: .right
-    }
-    paragraph.lineBreakMode = label.wraps ? .byWordWrapping : .byClipping
-
-    let storage = NSTextStorage(
-      string: label.text,
-      attributes: [
-        .font: baseFont,
-        .foregroundColor: label.color.uiColor,
-        .paragraphStyle: paragraph,
-      ]
-    )
-
-    let utf16Length = storage.length
-    var validCodeRanges: [NSRange] = []
-    if !label.codeRanges.isEmpty {
-      let monoFont = uiFont(
-        size: max(label.fontSize * 0.92, 8),
-        weight: label.fontWeight,
-        isMono: true,
-        isItalic: false
-      )
-      for range in label.codeRanges {
-        let nsRange = range.nsRange
-        guard nsRange.location >= 0, nsRange.length > 0, nsRange.location + nsRange.length <= utf16Length else {
-          continue
-        }
-        storage.addAttribute(.font, value: monoFont, range: nsRange)
-        validCodeRanges.append(nsRange)
+    labelLayouts.withLock { cache in
+      let layout = cache.layout(for: label)
+      let containerWidth = layout.containerWidth
+      let drawX: CGFloat = switch label.align {
+      case .left: label.origin.x
+      case .center: label.origin.x + (label.size.width - containerWidth) * 0.5
+      case .right: label.origin.x + label.size.width - containerWidth
       }
-    }
 
-    let layoutManager = NSLayoutManager()
-    // Single-pass finite container handles both wrapped labels and explicit `\n` / `<br/>`
-    // multi-line labels (which arrive with `wraps == false` when <= 200 pt wide), with slack
-    // for inline monospace code runs that widen slightly beyond proportional measurement.
-    let wrapSlack: CGFloat = validCodeRanges.isEmpty ? 2 : CGFloat(validCodeRanges.count * 6 + 2)
-    let containerWidth: CGFloat = label.wraps
-      ? max(label.size.width + wrapSlack, 1)
-      : max(label.size.width + 64, 4096)
-    let container = NSTextContainer(size: CGSize(width: containerWidth, height: max(label.size.height + 256, 10_000)))
-    container.lineFragmentPadding = 0
-    layoutManager.addTextContainer(container)
-    storage.addLayoutManager(layoutManager)
-    layoutManager.ensureLayout(for: container)
+      let verticalOffset = max(0, (label.size.height - layout.usedRect.height) * 0.5)
+      let drawOrigin = CGPoint(x: drawX, y: label.origin.y + verticalOffset)
 
-    let usedRect = layoutManager.usedRect(for: container)
-    let drawX: CGFloat = switch label.align {
-    case .left: label.origin.x
-    case .center: label.origin.x + (label.size.width - containerWidth) * 0.5
-    case .right: label.origin.x + label.size.width - containerWidth
-    }
-
-    let verticalOffset = max(0, (label.size.height - usedRect.height) * 0.5)
-    let drawOrigin = CGPoint(x: drawX, y: label.origin.y + verticalOffset)
-
-    if !validCodeRanges.isEmpty, codePill.a > 0.001 {
-      cg.setFillColor(codePill.cgColor)
-      for range in validCodeRanges {
-        let glyphRange = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        guard glyphRange.length > 0 else { continue }
-        layoutManager.enumerateEnclosingRects(
-          forGlyphRange: glyphRange,
-          withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-          in: container
-        ) { rect, _ in
-          let pillRect = rect
-            .offsetBy(dx: drawOrigin.x, dy: drawOrigin.y)
-            .insetBy(dx: -2, dy: -0.5)
-          guard pillRect.width > 0, pillRect.height > 0 else { return }
-          let path = CGPath(roundedRect: pillRect, cornerWidth: 3, cornerHeight: 3, transform: nil)
-          cg.addPath(path)
-          cg.fillPath()
+      if !layout.validCodeRanges.isEmpty, codePill.a > 0.001 {
+        cg.setFillColor(codePill.cgColor)
+        for range in layout.validCodeRanges {
+          let glyphRange = layout.layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+          guard glyphRange.length > 0 else { continue }
+          layout.layoutManager.enumerateEnclosingRects(
+            forGlyphRange: glyphRange,
+            withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+            in: layout.container
+          ) { rect, _ in
+            let pillRect = rect
+              .offsetBy(dx: drawOrigin.x, dy: drawOrigin.y)
+              .insetBy(dx: -2, dy: -0.5)
+            guard pillRect.width > 0, pillRect.height > 0 else { return }
+            let path = CGPath(roundedRect: pillRect, cornerWidth: 3, cornerHeight: 3, transform: nil)
+            cg.addPath(path)
+            cg.fillPath()
+          }
         }
       }
-    }
 
-    let glyphRange = layoutManager.glyphRange(for: container)
-    UIGraphicsPushContext(cg)
-    layoutManager.drawGlyphs(forGlyphRange: glyphRange, at: drawOrigin)
-    UIGraphicsPopContext()
+      let glyphRange = layout.layoutManager.glyphRange(for: layout.container)
+      UIGraphicsPushContext(cg)
+      layout.layoutManager.drawGlyphs(forGlyphRange: glyphRange, at: drawOrigin)
+      UIGraphicsPopContext()
+    }
   }
+
+  private struct LabelLayoutKey: Hashable {
+    let text: String
+    let size: CGSize
+    let align: RuneMermaidAlign
+    let fontSize: CGFloat
+    let fontWeight: CGFloat
+    let isMono: Bool
+    let isItalic: Bool
+    let color: RuneMermaidColor
+    let wraps: Bool
+    let codeRanges: [RuneMermaidCodeRange]
+  }
+
+  private final class LabelLayout {
+    let layoutManager: NSLayoutManager
+    let container: NSTextContainer
+    let usedRect: CGRect
+    let containerWidth: CGFloat
+    let validCodeRanges: [NSRange]
+
+    init(_ label: RuneMermaidLabel) {
+      let baseFont = uiFont(
+        size: label.fontSize,
+        weight: label.fontWeight,
+        isMono: label.isMono,
+        isItalic: label.isItalic
+      )
+      let paragraph = NSMutableParagraphStyle()
+      paragraph.alignment = switch label.align {
+      case .left: .left
+      case .center: .center
+      case .right: .right
+      }
+      paragraph.lineBreakMode = label.wraps ? .byWordWrapping : .byClipping
+
+      let storage = NSTextStorage(
+        string: label.text,
+        attributes: [
+          .font: baseFont,
+          .foregroundColor: label.color.uiColor,
+          .paragraphStyle: paragraph,
+        ]
+      )
+
+      let utf16Length = storage.length
+      var ranges: [NSRange] = []
+      if !label.codeRanges.isEmpty {
+        let monoFont = uiFont(
+          size: max(label.fontSize * 0.92, 8),
+          weight: label.fontWeight,
+          isMono: true,
+          isItalic: false
+        )
+        for range in label.codeRanges {
+          let nsRange = range.nsRange
+          guard nsRange.location >= 0, nsRange.length > 0, nsRange.location + nsRange.length <= utf16Length else {
+            continue
+          }
+          storage.addAttribute(.font, value: monoFont, range: nsRange)
+          ranges.append(nsRange)
+        }
+      }
+
+      let layoutManager = NSLayoutManager()
+      // Single-pass finite container handles both wrapped labels and explicit `\n` / `<br/>`
+      // multi-line labels (which arrive with `wraps == false` when <= 200 pt wide), with slack
+      // for inline monospace code runs that widen slightly beyond proportional measurement.
+      let wrapSlack: CGFloat = ranges.isEmpty ? 2 : CGFloat(ranges.count * 6 + 2)
+      let containerWidth: CGFloat = label.wraps
+        ? max(label.size.width + wrapSlack, 1)
+        : max(label.size.width + 64, 4096)
+      let container = NSTextContainer(size: CGSize(width: containerWidth, height: max(label.size.height + 256, 10_000)))
+      container.lineFragmentPadding = 0
+      layoutManager.addTextContainer(container)
+      storage.addLayoutManager(layoutManager)
+      layoutManager.ensureLayout(for: container)
+
+      self.layoutManager = layoutManager
+      self.container = container
+      self.usedRect = layoutManager.usedRect(for: container)
+      self.containerWidth = containerWidth
+      self.validCodeRanges = ranges
+    }
+  }
+
+  private struct LabelLayoutCache {
+    private var layouts: [LabelLayoutKey: LabelLayout] = [:]
+    private var order: [LabelLayoutKey] = []
+    private let capacity = 512
+
+    mutating func layout(for label: RuneMermaidLabel) -> LabelLayout {
+      let key = LabelLayoutKey(
+        text: label.text,
+        size: label.size,
+        align: label.align,
+        fontSize: label.fontSize,
+        fontWeight: label.fontWeight,
+        isMono: label.isMono,
+        isItalic: label.isItalic,
+        color: label.color,
+        wraps: label.wraps,
+        codeRanges: label.codeRanges
+      )
+      if let hit = layouts[key] { return hit }
+      let layout = LabelLayout(label)
+      if layouts.updateValue(layout, forKey: key) == nil {
+        order.append(key)
+      }
+      while order.count > capacity {
+        layouts[order.removeFirst()] = nil
+      }
+      return layout
+    }
+  }
+
+  /// TextKit layouts are cached per label so animation frames skip `ensureLayout` for
+  /// unchanged labels while streaming or settling; holding the mutex also serializes use
+  /// of each cached layout manager across threads.
+  private static let labelLayouts = Mutex(LabelLayoutCache())
 
   private static func uiFont(size: CGFloat, weight: CGFloat, isMono: Bool, isItalic: Bool) -> UIFont {
     let uiWeight: UIFont.Weight = switch weight {

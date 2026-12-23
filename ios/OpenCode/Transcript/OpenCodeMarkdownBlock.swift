@@ -471,7 +471,10 @@ nonisolated struct OpenCodeMarkdownBlock: Equatable, Codable, Identifiable, Send
       appendPullRequests(in: text, into: &items)
     }
 
-    let lines = segment.split(separator: "\n", omittingEmptySubsequences: false)
+    let normalized = segment
+      .replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+    let lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)
     var index = 0
     while index < lines.count {
       if isCancelled() || filePreview?.exceeded == true { return [] }
@@ -1097,8 +1100,9 @@ nonisolated struct OpenCodeMarkdownBlock: Equatable, Codable, Identifiable, Send
       if needsRewrite { attributed[range].link = file.linkURL }
       if file.kind.showsCard { cardCandidates.append((range.lowerBound, file)) }
     }
+    let prefix = MathSyntax.placeholderPrefix(in: text)
     for (index, span) in math.enumerated().reversed() {
-      guard let range = attributed.range(of: MathSyntax.placeholder(index)) else { continue }
+      guard let range = attributed.range(of: MathSyntax.placeholder(index, prefix: prefix)) else { continue }
       // Styled as inline code, which is how anything that doesn't typeset
       // math (previews, peeks) shows it.
       var source = AttributedString(span.source, attributes: attributed[range].runs.first?.attributes ?? AttributeContainer())

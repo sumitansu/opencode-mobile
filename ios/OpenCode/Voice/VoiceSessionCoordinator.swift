@@ -320,7 +320,7 @@ extension VoiceSessionCoordinator {
     lifecycle.rotationTask = Task { [weak self] in
       try? await Task.sleep(for: .seconds(max(0, prepareAt.timeIntervalSinceNow)))
       guard !Task.isCancelled else { return }
-      await self?.prepareStandby()
+      await self?.prepareStandby(until: forceAt)
       try? await Task.sleep(for: .seconds(max(0, forceAt.timeIntervalSinceNow)))
       guard !Task.isCancelled else { return }
       await self?.swapToStandby(force: true)
@@ -335,6 +335,23 @@ extension VoiceSessionCoordinator {
       return
     }
     lifecycle.standby = socket
+  }
+
+  /// Keeps retrying a failed standby open until one exists or the force
+  /// deadline, so a network blip between prepare and force doesn't lose rotation.
+  private func prepareStandby(until forceAt: Date) async {
+    var attempt = 0
+    while isRunning, lifecycle.standby == nil, lifecycle.active != nil {
+      await prepareStandby()
+      guard isRunning, lifecycle.standby == nil, lifecycle.active != nil else { return }
+      let delays = timing.retryDelays
+      guard !delays.isEmpty else { return }
+      let remaining = forceAt.timeIntervalSinceNow
+      guard remaining > 0 else { return }
+      let delay = delays[min(attempt, delays.count - 1)]
+      attempt += 1
+      try? await Task.sleep(for: .seconds(min(delay, remaining)))
+    }
   }
 
   func discard(_ socket: Socket) async {
@@ -352,7 +369,13 @@ extension VoiceSessionCoordinator {
 
   func socketClosed(_ id: Int, error: (any Error)?) async {
     if lifecycle.standby?.id == id {
-      lifecycle.standby = nil
+      // A standby that dies while an active ready socket exists reschedules
+      // rotation so a replacement is opened before the force deadline.
+      if isRunning, let active = lifecycle.active, active.ready {
+        await discardStandbyAndRescheduleRotation()
+      } else {
+        lifecycle.standby = nil
+      }
       return
     }
     await socketLost(id, .closed(error))
@@ -413,6 +436,10 @@ extension VoiceSessionCoordinator {
       guard isRunning else { return }
       do {
         let socket = try await open(seeded: true)
+        guard isRunning else {
+          await discard(socket)
+          return
+        }
         await activate(socket)
         return
       } catch {

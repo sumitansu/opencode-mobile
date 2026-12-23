@@ -1123,7 +1123,7 @@ struct FullscreenViewer: View {
         .disabled(page.isVideo ? page.playback?.isItemReady != true : page.original != nil || page.originalFailed || page.image == nil)
         .accessibilityIdentifier("image-gallery-draw")
     }
-    if !page.isVideo && (!file || page.kind == .image && page.id != page.file?.reference.zoomSourceID) {
+    if !page.isVideo && !file {
       button("Save to Photos", "square.and.arrow.down", .saveTapped)
         .disabled(store.isSaving || page.image == nil)
         .accessibilityIdentifier("image-gallery-save")

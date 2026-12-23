@@ -81,7 +81,16 @@ nonisolated struct OpenCodeServer: Equatable, Codable, Sendable, Identifiable {
   /// The same server under a changed address set or username still replaces
   /// its old entry rather than listing twice.
   func supersedes(_ saved: OpenCodeServer) -> Bool {
-    saved.persistenceID == persistenceID || saved.url == url
+    saved.persistenceID == persistenceID || sharesOrigin(with: saved)
+  }
+
+  /// Whether this and `saved` list at least one address with the same
+  /// normalized scheme, host and port.
+  func sharesOrigin(with saved: OpenCodeServer) -> Bool {
+    saved.candidateURLs.contains { candidate in
+      candidateURLs.contains(candidate)
+        || URL(string: candidate).map(matchesOrigin(of:)) == true
+    }
   }
 
   /// Every address to try, primary first, deduplicated.

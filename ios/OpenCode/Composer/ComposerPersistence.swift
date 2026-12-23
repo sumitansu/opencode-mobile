@@ -679,13 +679,15 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
   }
 
   func removeAll() {
-    let task = state.withLock { state -> Task<Void, Never>? in
-      let task = state.pendingTask
-      state = WriterState(loaded: PersistedComposerState(), epoch: state.epoch + 1)
-      return task
+    flushing.withLock { _ in
+      let task = state.withLock { state -> Task<Void, Never>? in
+        let task = state.pendingTask
+        state = WriterState(loaded: PersistedComposerState(), epoch: state.epoch + 1)
+        return task
+      }
+      task?.cancel()
+      storage.removeAll()
     }
-    task?.cancel()
-    storage.removeAll()
   }
 
   func retainedAttachmentBytes() -> Int {
@@ -710,7 +712,11 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
       return nil
     }
     var decoded: PersistedComposerState
-    if let data, let stateOnDisk = try? JSONDecoder().decode(PersistedComposerState.self, from: data) {
+    if let data {
+      guard let stateOnDisk = try? JSONDecoder().decode(PersistedComposerState.self, from: data) else {
+        AppLog.app.error("Couldn’t decode composer state; keeping file intact")
+        return nil
+      }
       decoded = stateOnDisk
     } else {
       decoded = PersistedComposerState()
@@ -1015,7 +1021,7 @@ private nonisolated final class ComposerPersistenceWriter: Sendable {
     let data: Data
     if let cached = state.attachmentCache[record.id] {
       data = cached
-    } else if let onDisk = storage.readAttachment(record.id) {
+    } else if let onDisk = try? storage.readAttachment(record.id) {
       state.attachmentCache[record.id] = onDisk
       state.storedAttachmentIDs.insert(record.id)
       data = onDisk

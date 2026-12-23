@@ -497,6 +497,7 @@ private struct OpenCodeScrollGeometryObserver: UIViewRepresentable {
 }
 
 private final class OpenCodeScrollGeometryProbeView: UIView {
+  nonisolated deinit {}
   var onChange: ((OpenCodeScrollGeometry) -> Void)?
   private weak var scrollView: UIScrollView?
   private var observations: [NSKeyValueObservation] = []

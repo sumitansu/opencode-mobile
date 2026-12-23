@@ -84,6 +84,10 @@ extension VoiceFeature {
       if let model = target.model, let sessionID = admission.createdSession?.id ?? target.sessionID {
         await send(.pendingModelApplied(sessionID: sessionID, model))
       }
+      if let error = admission.sendError {
+        await send(.workFailed(callID: callID, message: error.message))
+        return
+      }
       guard !Task.isCancelled, (admission.createdSession?.id ?? target.sessionID) != nil, let promptID = admission.promptID else { return }
       await send(.workAdmitted(callID: callID, promptID: promptID))
     }

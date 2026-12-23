@@ -124,7 +124,7 @@ private final class Recorder {
     let model = UIDevice.current.model
     let scale = AnimationTimeScale.shared.scale
     let wall = Date().timeIntervalSince1970
-    lines.append(#"{"type":"burst","burst":\#(burstID),"t":\#(fmt(now)),"wall":\#(fmt(wall)),"scale":\#(fmt(scale)),"source":"\#(source)","event":"\#(event)","device":"\#(Self.machine)","model":"\#(model)"}"#)
+    lines.append(#"{"type":"burst","burst":\#(burstID),"t":\#(fmt(now)),"wall":\#(fmt(wall)),"scale":\#(fmt(scale)),"source":\#(quoted(source)),"event":\#(quoted(event)),"device":\#(quoted(Self.machine)),"model":\#(quoted(model))}"#)
     sample(now: now)
     // Slow motion stretches the animation in real time: record it all.
     until = max(until, now + duration / max(scale, 0.05))
@@ -151,13 +151,13 @@ private final class Recorder {
       let clock = AnimationTimeScale.shared
       var line = #"{"type":"frame","burst":\#(burstID),"t":\#(fmt(now)),"vt":\#(fmt(clock.now(at: now))),"scale":\#(fmt(clock.scale))"#
       if let vsync, let target { line += #","vsync":\#(fmt(vsync)),"target":\#(fmt(target))"# }
-      line += #","src":"\#(source.name)","layers":["#
+      line += #","src":\#(quoted(source.name)),"layers":["#
       line += samples.map { s in
         var extra = ""
-        if let text = s.text { extra += #","x":"\#(text.replacingOccurrences(of: "\"", with: ""))""# }
-        if let color = s.color { extra += #","c":"\#(color)""# }
+        if let text = s.text { extra += #","x":\#(quoted(text))"# }
+        if let color = s.color { extra += #","c":\#(quoted(color))"# }
         if let size = s.fontSize { extra += #","fs":\#(fmt(size))"# }
-        return #"{"n":"\#(s.name)","k":"\#(s.kind)","f":[\#(fmt(s.frame.minX)),\#(fmt(s.frame.minY)),\#(fmt(s.frame.width)),\#(fmt(s.frame.height))],"o":\#(fmt(Double(s.opacity))),"a":\#(s.animations)\#(extra)}"#
+        return #"{"n":\#(quoted(s.name)),"k":\#(quoted(s.kind)),"f":[\#(fmt(s.frame.minX)),\#(fmt(s.frame.minY)),\#(fmt(s.frame.width)),\#(fmt(s.frame.height))],"o":\#(fmt(Double(s.opacity))),"a":\#(s.animations)\#(extra)}"#
       }.joined(separator: ",")
       line += "]}"
       lines.append(line)
@@ -190,6 +190,10 @@ private final class Recorder {
 
   private func fmt(_ value: CGFloat) -> String { fmt(Double(value)) }
   private func fmt(_ value: Double) -> String { String(format: "%.4f", value) }
+  private func quoted(_ value: String) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed) else { return "\"\"" }
+    return String(decoding: data, as: UTF8.self)
+  }
 
   private static let machine: String = {
     var info = utsname()

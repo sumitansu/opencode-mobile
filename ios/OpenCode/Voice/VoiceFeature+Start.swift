@@ -97,6 +97,7 @@ extension VoiceFeature {
     state.isMuted = false
     state.isAudioInterrupted = false
     state.isReconnecting = false
+    state.isConnectionPoor = false
     state.isAssistantSpeaking = false
     state.endsAfterDelegation = false
     state.connectedAt = nil
@@ -367,6 +368,7 @@ extension VoiceFeature {
         await voiceAudio.discardPrepared(preparedAudio)
         // Cancelled by a hang-up, which ends it, or by a newer start whose tap must stay.
         if !Task.isCancelled { await haptics.cancelPendingVoiceStart() }
+        if Task.isCancelled { return }
         if !(error is CancellationError) {
           AppLog.voice.error("Voice call start failed: \(VoiceCallUserMessage.diagnosticSummary(for: error))")
         }
@@ -381,8 +383,10 @@ extension VoiceFeature {
         }
         await send(.callEnded(errorMessage: nil))
       } catch RealtimeClientError.dropped {
+        guard !Task.isCancelled else { return }
         await send(.callDropped)
       } catch {
+        guard !Task.isCancelled else { return }
         if !(error is CancellationError) {
           AppLog.voice.error("Voice call ended with error: \(VoiceCallUserMessage.diagnosticSummary(for: error))")
         }

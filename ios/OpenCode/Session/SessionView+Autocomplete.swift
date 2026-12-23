@@ -13,9 +13,6 @@ extension SessionView {
       .onChange(of: store.autocomplete, initial: true) { old, next in
         syncComposerAutocomplete(state: next, deferFramePublish: old != next)
       }
-      .onChange(of: scrollEdgeBridge.composerFrame?.size, initial: true) { _, _ in
-        syncComposerAutocomplete(state: store.autocomplete)
-      }
   }
 
   var configuredAutocompleteBridge: ComposerAutocompleteTextBridge {
@@ -45,7 +42,7 @@ extension SessionView {
     return autocompleteBridge
   }
 
-  private func syncComposerAutocomplete(state: ComposerAutocompleteState, deferFramePublish: Bool = false) {
+  func syncComposerAutocomplete(state: ComposerAutocompleteState, deferFramePublish: Bool = false) {
     let bridge = configuredAutocompleteBridge
     autocompleteController.chipSlotProvider = { [weak bridge, weak scrollEdgeBridge] chipID in
       guard let bridge, let composerFrame = scrollEdgeBridge?.composerFrame, composerFrame.width > 0,

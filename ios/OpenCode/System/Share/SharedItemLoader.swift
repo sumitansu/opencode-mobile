@@ -506,7 +506,8 @@ nonisolated enum SharedItemLoader {
           maximumBytes: maximumBytes
         )
         guard case let .url(url) = outcome, url.isFileURL else {
-          return gate.complete(outcome)
+          // A non-file URL (e.g. a web link) is not a staged JSON file; keep it unavailable.
+          return gate.complete(.unavailable)
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }

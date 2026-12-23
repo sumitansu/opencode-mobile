@@ -354,12 +354,30 @@ nonisolated private final class VoiceRTCSession: NSObject, @unchecked Sendable {
   }
 
   private func waitForGathering() async throws {
+    let limit = Task { [weak self] in
+      try? await Task.sleep(for: LiveRTC.connectLimit)
+      guard !Task.isCancelled else { return }
+      self?.resumeGathered(throwing: RealtimeClientError.transportLost(
+        RealtimeTransportDiagnostic(domain: "WebRTC", code: 1, closeReason: "ICE gathering timed out")
+      ))
+    }
+    defer { limit.cancel() }
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
       if state.register(continuation, at: \.gathered, unlessClosed: \.finished, whenReady: \.isGathered) {
         continuation.resume()
       }
     }
-    if let error: any Error = state.withLock({ state -> (any Error)? in state.finished ? (state.failure ?? CancellationError()) : nil }) { throw error }
+    if let error: any Error = state.withLock({ state -> (any Error)? in state.failure ?? (state.finished ? CancellationError() : nil) }) { throw error }
+  }
+
+  private func resumeGathered(throwing error: any Error) {
+    let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
+      guard !state.finished, !state.isGathered else { return nil }
+      state.failure = error
+      defer { state.gathered = nil }
+      return state.gathered
+    }
+    waiter?.resume()
   }
 
   private func waitForOpen() async throws {

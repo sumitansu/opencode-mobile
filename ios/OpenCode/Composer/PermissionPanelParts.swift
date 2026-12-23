@@ -9,8 +9,8 @@ struct PermissionSummary: Equatable {
   init(permission: OpenCodePermissionRequest, command: String?) {
     if let preview = permission.filePreview {
       let lines = preview.patch.split(separator: "\n", omittingEmptySubsequences: false)
-      let added = lines.filter { $0.hasPrefix("+") && !$0.hasPrefix("+++") }.count
-      let removed = lines.filter { $0.hasPrefix("-") && !$0.hasPrefix("---") }.count
+      let added = lines.filter { $0.hasPrefix("+") && !$0.hasPrefix("+++ ") }.count
+      let removed = lines.filter { $0.hasPrefix("-") && !$0.hasPrefix("--- ") }.count
       text = "\((preview.file as NSString).lastPathComponent)  +\(added) −\(removed)"
       isCode = false
     } else if let command {
@@ -99,7 +99,7 @@ private struct DiffPreview: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 6)
           .background(line.kind.fill)
-          .accessibilityLabel(Text(verbatim: line.kind.spoken + String(line.text.dropFirst())))
+          .accessibilityLabel(Text(verbatim: line.spokenText))
       }
     }
     .clipShape(.rect(cornerRadius: TranscriptMetrics.controlCornerRadius))
@@ -133,17 +133,37 @@ private struct DiffPreview: View {
     }
     var kind: Kind
     var text: String
+
+    var spokenText: String {
+      switch kind {
+      case .hunk:
+        return text
+      case .added, .removed:
+        return kind.spoken + String(text.dropFirst())
+      case .context:
+        let stripped = String(text.dropFirst())
+        return stripped.isEmpty ? " " : stripped
+      }
+    }
   }
 
   static func lines(_ patch: String, limit: Int = 60) -> [Line] {
     var result: [Line] = []
-    for raw in patch.split(separator: "\n", omittingEmptySubsequences: false) {
-      let line = String(raw)
-      if line.hasPrefix("Index:") || line.hasPrefix("===") || line.hasPrefix("---") || line.hasPrefix("+++") || line.hasPrefix("\\") { continue }
+    var start = patch.startIndex
+    while start < patch.endIndex, result.count < limit {
+      let rest = patch[start...]
+      let line: String
+      if let nl = rest.firstIndex(of: "\n") {
+        line = String(patch[start..<nl])
+        start = patch.index(after: nl)
+      } else {
+        line = String(rest)
+        start = patch.endIndex
+      }
+      if line.hasPrefix("Index:") || line.hasPrefix("===") || line.hasPrefix("--- ") || line.hasPrefix("+++ ") || line.hasPrefix("\\") { continue }
       let kind: Line.Kind = line.hasPrefix("@@") ? .hunk : line.hasPrefix("+") ? .added : line.hasPrefix("-") ? .removed : .context
       if kind == .context, line.isEmpty, result.isEmpty { continue }
       result.append(Line(kind: kind, text: line))
-      if result.count == limit { break }
     }
     while result.last?.kind == .context && result.last?.text.isEmpty == true { result.removeLast() }
     return result

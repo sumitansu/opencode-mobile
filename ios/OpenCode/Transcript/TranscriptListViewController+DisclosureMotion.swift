@@ -178,6 +178,9 @@ extension TranscriptListViewController {
           let cell = collectionView.cellForItem(at: indexPath) else { return toggle() }
     stopBottomSpring()
     // The disclosure moves the row's edge from here; it measures afresh.
+    if case let .message(stableID) = item {
+      imageRowGrowth[stableID]?.settle()
+    }
     visit.growths[item] = nil
     collectionView.openCodeStopScrollingAndZooming()
     // Stopping a deceleration settles nothing: space held under it goes here.

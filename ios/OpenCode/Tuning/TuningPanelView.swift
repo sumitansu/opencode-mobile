@@ -266,7 +266,7 @@ struct TuningPanel: View {
   @State private var listHeight: CGFloat = 0
   @State private var slowMotionHeight: CGFloat = 0
 
-  static let headerHeight: CGFloat = 36
+  static let headerHeight: CGFloat = 44
 
   var body: some View {
     _ = tuning.catalogRevision
@@ -327,7 +327,7 @@ struct TuningPanel: View {
         Text(Self.headerTitle(store))
           .font(.footnote.weight(.semibold))
           .lineLimit(1)
-          .accessibilityValue(store.lastCopied ?? "")
+          .accessibilityValue(store.didCopy ? store.lastCopied ?? "" : "")
           .accessibilityIdentifier("tuning-title")
         remoteStatus
       }
@@ -345,7 +345,7 @@ struct TuningPanel: View {
           .frame(height: 24)
           .background(Color.primary.opacity(store.showsAll ? 0.14 : 0), in: .capsule)
           .frame(height: Self.headerHeight)
-          .contentShape(.rect)
+          .openCodeTapTarget()
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Show All Groups")
@@ -401,7 +401,7 @@ struct TuningPanel: View {
       Image(systemName: store.didCopy ? "checkmark" : "ellipsis")
         .font(.system(size: 14, weight: .semibold))
         .frame(width: 34, height: Self.headerHeight)
-        .contentShape(.rect)
+        .openCodeTapTarget()
     }
     .buttonStyle(.plain)
     .accessibilityLabel("More")
@@ -430,7 +430,7 @@ struct TuningPanel: View {
       Image(systemName: systemImage)
         .font(.system(size: 13, weight: .semibold))
         .frame(width: 34, height: Self.headerHeight)
-        .contentShape(.rect)
+        .openCodeTapTarget()
     }
     .buttonStyle(.plain)
     .accessibilityLabel(label)
@@ -662,7 +662,7 @@ private struct TuningPresetChips: View {
           .frame(height: 22)
           .background(Color.primary.opacity(isSelected ? 0.16 : 0.06), in: .capsule)
           .padding(.vertical, 2)
-          .contentShape(.rect)
+          .openCodeTapTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(presets.label) \(index + 1): \(preset.name)")
@@ -749,14 +749,19 @@ private struct TuningRow: View {
   }
 
   private func valueText(_ text: String) -> some View {
-    Text(text)
-      .font(.caption2.weight(.medium).monospacedDigit())
-      .foregroundStyle(isChanged ? Color.orange : .secondary)
-      .lineLimit(1)
-      .frame(width: 34, alignment: .trailing)
-      .contentShape(.rect)
-      .onTapGesture { if isChanged { set(nil) } }
-      .accessibilityIdentifier("tuning-value-\(descriptor.key)")
+    Button {
+      if isChanged { set(nil) }
+    } label: {
+      Text(text)
+        .font(.caption2.weight(.medium).monospacedDigit())
+        .foregroundStyle(isChanged ? Color.orange : .secondary)
+        .lineLimit(1)
+        .frame(width: 34, alignment: .trailing)
+    }
+    .buttonStyle(.plain)
+    .disabled(!isChanged)
+    .openCodeTapTarget()
+    .accessibilityIdentifier("tuning-value-\(descriptor.key)")
   }
 
   private func slider(_ number: Double) -> some View {

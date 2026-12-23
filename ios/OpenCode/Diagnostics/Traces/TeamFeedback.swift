@@ -267,6 +267,8 @@ nonisolated final class TeamFeedbackRuntime: Sendable {
   private struct RuntimeState {
     var pendingInvite: TeamFeedbackInvite?
     var checkedLaunchArguments = false
+    var practiceLaneActive = false
+    var deferredTeamActivation: TeamFeedbackEnrollment?
   }
 
   init(
@@ -324,6 +326,26 @@ nonisolated final class TeamFeedbackRuntime: Sendable {
   @MainActor
   func activate(_ enrollment: TeamFeedbackEnrollment, practiceLane: Bool) {
     let driver = scrawl()
+    // A practice clip that is still starting or recording must land on the
+    // test lane; the team lane only applies once it has been submitted.
+    let clipInFlight = driver.isRecording() || driver.isStarting()
+    var deferredTeamLane = false
+    state.withLock { state in
+      if !practiceLane, state.practiceLaneActive, clipInFlight {
+        state.deferredTeamActivation = enrollment
+        deferredTeamLane = true
+      } else {
+        state.practiceLaneActive = practiceLane
+        state.deferredTeamActivation = nil
+      }
+    }
+    guard !deferredTeamLane else { return }
+    install(enrollment, practiceLane: practiceLane)
+  }
+
+  @MainActor
+  private func install(_ enrollment: TeamFeedbackEnrollment, practiceLane: Bool) {
+    let driver = scrawl()
     let baseURL = TeamFeedbackInvite.resolveIngestURL(enrollment.ingestURL.absoluteString) ?? enrollment.ingestURL
     driver.setTeamEndpoint(baseURL, enrollment.token)
 #if DEBUG
@@ -340,12 +362,28 @@ nonisolated final class TeamFeedbackRuntime: Sendable {
     }
     driver.setOnRecordingSubmitted { [enrollment] _, _ in
       NotificationCenter.default.post(name: Self.practiceSubmittedNotification, object: nil)
+      self.settleDeferredTeamActivation()
 #if DEBUG
       if enrollment.token.hasPrefix("pbcap_test") {
         return true
       }
 #endif
       return false
+    }
+  }
+
+  /// Applies a team-lane activation that was deferred while a practice clip
+  /// was still in flight, once that clip has been submitted.
+  @MainActor
+  private func settleDeferredTeamActivation() {
+    let deferred = state.withLock { state -> TeamFeedbackEnrollment? in
+      state.practiceLaneActive = false
+      let deferred = state.deferredTeamActivation
+      state.deferredTeamActivation = nil
+      return deferred
+    }
+    if let deferred {
+      install(deferred, practiceLane: false)
     }
   }
 
@@ -358,6 +396,12 @@ nonisolated final class TeamFeedbackRuntime: Sendable {
     driver.setTimelineSupplement(nil)
     driver.setOnRecordingSubmitted(nil)
     driver.setTeamEndpoint(nil, nil)
+    // The deferred practice lane must be cleared here too, lest the next
+    // activate(false) re-defers a clip that has already been discarded.
+    state.withLock { state in
+      state.practiceLaneActive = false
+      state.deferredTeamActivation = nil
+    }
     NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
   }
 
@@ -371,8 +415,6 @@ nonisolated final class TeamFeedbackRuntime: Sendable {
     let driver = scrawl()
     if driver.isRecording() || driver.isStarting() {
       driver.stop()
-    } else {
-      NotificationCenter.default.post(name: Self.practiceSubmittedNotification, object: nil)
     }
   }
 

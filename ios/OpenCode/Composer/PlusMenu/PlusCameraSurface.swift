@@ -100,7 +100,6 @@ struct PlusCameraSurface: View {
     .onChange(of: sheet.isOpen) { _, open in if !open { presentation.expanded = false } }
     .onChange(of: sheet.isShown) { _, shown in if !shown { presentation.expanded = false } }
     .onChange(of: scenePhase) { _, phase in presentation.handleScenePhase(phase) }
-    .onDisappear { presentation.reset() }
   }
 
   private func close() {

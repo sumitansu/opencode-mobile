@@ -102,7 +102,7 @@ final class DrawerListSessionCell: UICollectionViewCell {
     edgeVeil.backgroundColor = UIColor.black.cgColor
     for layer in [edgeSolid, edgeRamp, edgeVeil] { edgeSlider.addSublayer(layer) }
     edgeMask.addSublayer(edgeSlider)
-    registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) { (cell: Self, _) in
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self, UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) { (cell: Self, _) in
       guard let row = cell.row, let actions = cell.actions else { return }
       cell.configure(row, actions: actions, pinDrag: cell.coordinator?.row.pinDrag, iconClient: cell.tile.client)
     }

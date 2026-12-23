@@ -81,16 +81,9 @@ nonisolated struct OpenCodePairingLink: Equatable, Sendable {
   /// Every saved server entry this pairing link would replace.
   func replacedServers(in savedServers: [OpenCodeServer]) -> [OpenCodeServer] {
     let candidate = server
-    let origins = redeemOrigins
     var seen: Set<String> = []
     return savedServers.filter { saved in
-      let matches = candidate.supersedes(saved)
-        || origins.contains { origin in
-          saved.url == origin
-            || saved.candidateURLs.contains(origin)
-            || URL(string: origin).map(saved.matchesOrigin(of:)) == true
-        }
-      return matches && seen.insert(saved.persistenceID).inserted
+      candidate.supersedes(saved) && seen.insert(saved.persistenceID).inserted
     }
   }
 

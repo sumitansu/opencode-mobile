@@ -108,7 +108,7 @@ struct PlaygroundHostView: View {
   let onClose: () -> Void
 
   @Dependency(\.playgroundCommands) private var playgroundCommands
-  @State private var host = PlaygroundSessionHost()
+  @State private var hostSlot = MadeOnce<PlaygroundSessionHost>()
   @State private var timeScale: Double = AnimationTimeScale.shared.scale
   @State private var lastReplay: String?
   @State private var transcriptPreset: TranscriptPlaygroundPreset = .allRows
@@ -124,6 +124,7 @@ struct PlaygroundHostView: View {
   @State private var scenarioTask: Task<Void, Never>?
   @State private var deferredReplayTask: Task<Void, Never>?
   @State private var floatingCallTask: Task<Void, Never>?
+  @State private var floatingCallStartupTask: Task<Void, Never>?
   @State private var loopTask: Task<Void, Never>?
   #if DEBUG
   @State private var ownedXRayToken: UInt64?
@@ -178,6 +179,16 @@ struct PlaygroundHostView: View {
       activatePlayground(next, isInitial: false)
       drainRemoteCommands()
       syncPlaygroundStatus()
+      // Cancel running tasks when playground changes (onChange only fires on changes)
+      host.engine.cancelTasks()
+      scenarioTask?.cancel()
+      scenarioTask = nil
+      deferredReplayTask?.cancel()
+      deferredReplayTask = nil
+      loopTask?.cancel()
+      loopTask = nil
+      loopingAction = nil
+      floatingCallTask?.cancel()
     }
     .onDisappear {
       scenarioTask?.cancel()
@@ -188,6 +199,9 @@ struct PlaygroundHostView: View {
       loopTask = nil
       loopingAction = nil
       floatingCallTask?.cancel()
+      floatingCallTask = nil
+      floatingCallStartupTask?.cancel()
+      floatingCallStartupTask = nil
       #if DEBUG
       if let token = ownedXRayToken {
         stopOwnedXRay(matching: token, emitToServer: false)
@@ -199,6 +213,10 @@ struct PlaygroundHostView: View {
       TuningStore.shared.setJumps([])
     }
     .accessibilityIdentifier("playground-host-\(playground.rawValue)")
+  }
+
+  private var host: PlaygroundSessionHost {
+    hostSlot.make { PlaygroundSessionHost() }
   }
 
   private var hostedAppView: some View {
@@ -480,11 +498,16 @@ struct PlaygroundHostView: View {
   private func withFloatingCall(_ scene: @escaping @MainActor () async -> Void) {
     if host.store.sessionDetail?.voice != nil {
       floatingCallTask?.cancel()
+      floatingCallTask = nil
+      floatingCallStartupTask?.cancel()
+      floatingCallStartupTask = nil
       floatingCallTask = Task { @MainActor in await scene() }
       return
     }
+    floatingCallStartupTask?.cancel()
+    floatingCallStartupTask = nil
     startFloatingCall(showsPanel: false)
-    let started = floatingCallTask
+    let started = floatingCallStartupTask
     floatingCallTask = Task { @MainActor in
       await started?.value
       try? await Task.sleep(for: .seconds(2.2))
@@ -495,12 +518,15 @@ struct PlaygroundHostView: View {
 
   private func startFloatingCall(showsPanel: Bool = true) {
     floatingCallTask?.cancel()
+    floatingCallTask = nil
+    floatingCallStartupTask?.cancel()
+    floatingCallStartupTask = nil
     host.engine.cancelTasks()
     FloatingCallCenter.shared.scene = nil
     composerCategory = .composer
     composerState = .empty
     host.applyComposerState(.empty)
-    floatingCallTask = Task { @MainActor in
+    floatingCallStartupTask = Task { @MainActor in
       try? await Task.sleep(for: .milliseconds(900))
       guard !Task.isCancelled else { return }
       // As a tap on the drawer's Call button would: out of it, while the

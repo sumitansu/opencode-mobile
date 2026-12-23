@@ -601,6 +601,9 @@ final class DrawerListController: UIViewController, UICollectionViewDelegate {
       if styleChanged || previous.shortcuts != next.shortcuts || previous.reducedMotion != next.reducedMotion {
         reconfigure += [.catchUp, .whatsNew]
       }
+      if styleChanged || previous.reducedMotion != next.reducedMotion {
+        reconfigure += (next.sections[.recents] ?? []).filter(\.isGhost)
+      }
       if styleChanged || previous.deletionError != next.deletionError { reconfigure.append(.deletionError) }
       if styleChanged || previous.search != next.search { reconfigure.append(.empty) }
       if styleChanged || previous.footer != next.footer { reconfigure.append(.footer) }

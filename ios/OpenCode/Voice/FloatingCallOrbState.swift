@@ -55,12 +55,12 @@ nonisolated struct LivingOrbSpin: Equatable, Sendable {
   func settling(omega: Double, turn: Double, acceleration: Double = 600, at t: Double) -> LivingOrbSpin {
     let now = sample(at: t)
     let rate = max(0, now.rate)
-    let ahead = now.angle + max(rate > 1 ? 0 : turn, rate / omega, 1e-6)
+    let ahead = now.angle + max(rate > 1 ? 0 : turn, rate / omega)
     let goal = (ahead / (2 * .pi)).rounded(.up) * 2 * .pi
     // Critically damped from `distance` behind at `rate`, it starts
     // speeding up at ω(ω·distance − 2·rate).
     let distance = goal - now.angle
-    let gentle = (rate + (rate * rate + distance * acceleration).squareRoot()) / distance
+    let gentle = distance > 1e-9 ? (rate + (rate * rate + distance * acceleration).squareRoot()) / distance : omega
     return LivingOrbSpin(time: t, angle: now.angle, rate: now.rate, mode: .settle(angle: goal, omega: min(omega, gentle)))
   }
 

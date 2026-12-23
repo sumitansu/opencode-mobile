@@ -90,9 +90,8 @@ nonisolated enum SessionMediaTileLoader {
 
   /// Whether a tile may read `reference` at all.
   static func reads(_ reference: AgentFileReference, directory: String?) -> Bool {
-    guard reference.kind.isMedia, let target = reference.target(in: directory),
-          let folder = directory.flatMap(AgentFileReference.normalized) else { return false }
-    return target.location == folder
+    guard reference.kind.isMedia, let target = reference.target(in: directory) else { return false }
+    return AgentImagePlan.isInside(target, directory: directory)
   }
 
   static func load(_ reference: AgentFileReference, server: OpenCodeServer, directory: String?) async -> SessionMediaTilePreview? {
@@ -104,7 +103,7 @@ nonisolated enum SessionMediaTileLoader {
     let preview = try? await queue.load(key, report: { _ in }) { _ in
       await read(reference, target: target, request: request, server: server)
     }
-    guard let preview, !Task.isCancelled else { return nil }
+    guard let preview, !Task.isCancelled, preview.image != nil || preview.duration != nil else { return nil }
     cache.withLock { $0[key] = preview }
     return preview
   }
@@ -169,6 +168,7 @@ struct SessionMediaTile: View {
   var isPressed = false
   @State private var preview: SessionMediaTilePreview?
   @State private var loadedThumbnail: UIImage?
+  @State private var failed = false
 
   static let cornerRadius: CGFloat = 4
 
@@ -210,7 +210,7 @@ struct SessionMediaTile: View {
       if let image = loadedThumbnail ?? MediaReferenceResolver.thumbnail(for: attachment) {
         // The viewer flies out of this view and back into it.
         MediaThumbnail(image: image, ids: [attachment.id], cornerRadius: Self.cornerRadius)
-      } else if attachment.isUnavailable {
+      } else if failed || attachment.isUnavailable {
         glyph("exclamationmark.triangle")
       } else {
         ProgressView().controlSize(.small)
@@ -266,10 +266,14 @@ struct SessionMediaTile: View {
   private func load() async {
     switch item.mediaPage {
     case let .image(attachment):
-      guard MediaReferenceResolver.thumbnail(for: attachment) == nil, !attachment.isUnavailable,
-            case let .success(image) = await MediaReferenceResolver.loadImage(server: server, attachment: attachment)
-      else { return }
-      loadedThumbnail = image
+      guard MediaReferenceResolver.thumbnail(for: attachment) == nil, !attachment.isUnavailable else { return }
+      switch await MediaReferenceResolver.loadImage(server: server, attachment: attachment) {
+      case let .success(image):
+        loadedThumbnail = image
+        failed = false
+      case .failure:
+        failed = true
+      }
     case let .file(reference):
       guard preview == nil else { return }
       preview = await SessionMediaTileLoader.load(reference, server: server, directory: directory)
@@ -419,6 +423,7 @@ struct SessionMediaGrid: UIViewRepresentable {
         cell.configurationUpdateHandler = { cell, state in
           cell.contentConfiguration = UIHostingConfiguration {
             SessionMediaTile(item: item, server: server, directory: directory, isPressed: state.isHighlighted)
+              .id(item.id)
           }
           .margins(.all, 0)
         }

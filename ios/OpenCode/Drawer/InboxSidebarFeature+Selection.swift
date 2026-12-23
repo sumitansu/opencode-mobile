@@ -220,6 +220,9 @@ extension HomeFeature {
       let archivedAt = Int64(now.timeIntervalSince1970 * 1_000)
       var confirmed: [OpenCodeSession] = []
       for id in archived {
+        state.sessionPages.search?.results.removeAll { $0.id == id }
+        state.markGone(id)
+        if state.isOpenAtLaunch(id) { state.setOpenAtLaunch(state.openAtLaunch.base.choice) }
         guard let index = state.sessions.firstIndex(where: { $0.id == id }) else { continue }
         state.sessions[index].archivedMilliseconds = archivedAt
         state.inboxSidebarStatus.archived.insert(state.sessions[index])

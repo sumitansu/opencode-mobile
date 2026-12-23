@@ -365,7 +365,7 @@ final class BrowserWebViews {
   /// Visible text (no form fields, hidden, or scripted content), the
   /// selection unless it's in a form field, and the scroll position.
   static let readerScript = """
-  const skip = 'input,textarea,select,option,button,script,style,noscript,template,svg,canvas,iframe,[contenteditable=""],[contenteditable="true"],[aria-hidden="true"],[type="password"]';
+  const skip = 'input,textarea,select,option,button,script,style,noscript,template,svg,canvas,iframe,[contenteditable]:not([contenteditable="false" i]),[aria-hidden="true"],[type="password"]';
   const clip = (s, n) => {
     if (n <= 0) return '';
     const t = String(s ?? '').trim();
@@ -413,7 +413,7 @@ final class BrowserWebViews {
   if (picked && picked.rangeCount && !picked.isCollapsed) {
     const anchor = picked.anchorNode && (picked.anchorNode.nodeType === 1 ? picked.anchorNode : picked.anchorNode.parentElement);
     const active = document.activeElement;
-    if (!(anchor && anchor.closest(skip)) && !(active && active.matches('input,textarea,[contenteditable]'))) selection = picked.toString();
+    if (!(anchor && anchor.closest(skip)) && !(active && active.closest(skip))) selection = picked.toString();
   }
   const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   return { url: location.href.length <= 8192 ? location.href : '', title: clip(document.title, titleLimit * 2), visible: parts.join(''), selection: clip(selection, selectionLimit * 2), scroll: Math.min(1, Math.max(0, window.scrollY / scrollable)) };

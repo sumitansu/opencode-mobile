@@ -128,7 +128,7 @@ extension HomeFeature {
     guard let session else {
       // A draft, as New Session makes one; one already open keeps its text.
       guard state.connectionStatus != .disconnected else { return .none }
-      state.catchUp = nil
+      state.leaveCatchUp()
       let projectID: String? = if case let .draft(projectID) = destination { projectID } else { nil }
       let project = projectID.flatMap { id in state.projects.first { $0.id == id } }
       var effects: [Effect<Action>] = []
@@ -148,7 +148,7 @@ extension HomeFeature {
     // Opened at once rather than after its transcript loads, so the call
     // starts on this session; the session loads its own transcript. A
     // subagent of it on screen gives way to the session itself.
-    state.catchUp = nil
+    state.leaveCatchUp()
     state.pendingSubagentPush = nil
     return .merge(
       openViewedSession(

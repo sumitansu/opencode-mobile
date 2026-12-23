@@ -98,6 +98,7 @@ final class ComposerSendTransition {
       if imageLanding {
         images.carryRemainder(in: cell, itemID: itemID)
         cell.contentView.alpha = 0
+        cancelPrepared()
       }
       return imageLanding
     }

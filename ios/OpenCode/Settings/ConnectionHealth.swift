@@ -178,11 +178,9 @@ nonisolated struct ConnectionHealth: Equatable, Sendable {
     else { return }
     beats[index].outcome = .answered(milliseconds: milliseconds)
     // Reconnecting holds until Home reconnects; the answer only draws its spike.
-    guard link == .connected else { return }
     // A check that left before this connection says nothing about its round trip.
-    if beats[index].time >= linkSince {
-      recentMilliseconds = Array((recentMilliseconds + [milliseconds]).suffix(Self.averaged))
-    }
+    guard link == .connected, beats[index].time >= linkSince else { return }
+    recentMilliseconds = Array((recentMilliseconds + [milliseconds]).suffix(Self.averaged))
     let shape = BeatShape(milliseconds: milliseconds)
     schedule(Change(
       at: max(t, beats[index].time + shape.spike),

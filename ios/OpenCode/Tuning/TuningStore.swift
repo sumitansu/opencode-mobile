@@ -476,12 +476,12 @@ nonisolated final class TuningStore: Observable, Sendable {
     var rolled: [String: TuneValue?] = [:]
     for descriptor in descriptors {
       let value = descriptor.randomValue(using: &generator)
-      rolled[descriptor.key] = descriptor.isDefault(value) ? nil : value
+      rolled.updateValue(descriptor.isDefault(value) ? nil : value, forKey: descriptor.key)
     }
     if rolled == before, let first = descriptors.first(where: \.hasMultipleValues) {
       let current = (before[first.key] ?? nil) ?? first.defaultValue
       let alternate = first.alternateValue(from: current, using: &generator)
-      rolled[first.key] = first.isDefault(alternate) ? nil : alternate
+      rolled.updateValue(first.isDefault(alternate) ? nil : alternate, forKey: first.key)
     }
     recordRollUndo(group: group, before: before)
     set(rolled)

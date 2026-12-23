@@ -158,6 +158,7 @@ final class TranscriptReplySelectionView: UIView, UITextInput, UITextSelectionDi
   /// the selection where its leaves still are.
   func setDocument(_ document: TranscriptSelectionDocument?) {
     guard document != self.document else { return }
+    let wasActive = hasSelection
     self.document = document
     if let document, let selection {
       if let start = document.index(of: selection.start.key), let end = document.index(of: selection.end.key) {
@@ -169,6 +170,11 @@ final class TranscriptReplySelectionView: UIView, UITextInput, UITextSelectionDi
         clearSelection()
         return
       }
+    }
+    // A shorter document can clamp the selection to empty: clear the stale state.
+    if wasActive && !hasSelection {
+      clearSelection()
+      return
     }
     if !bandObservations.isEmpty {
       pruneBandObservations(keeping: selectedRange.map(activeBandIDs(for:)) ?? [])

@@ -21,12 +21,15 @@ nonisolated struct VoiceWorkTarget: Equatable, Sendable {
 
 nonisolated struct VoiceWorkAdmission: Equatable, Sendable {
   /// Nil when nothing was sent: the draft's session was created, but its
-  /// model couldn't be set (`modelError`).
+  /// model couldn't be set (`modelError`) or its prompt couldn't be sent
+  /// (`sendError`).
   var promptID: String?
   /// The session this request created, when the target was a draft.
   var createdSession: OpenCodeSession?
   /// The submission's model was refused, so its prompt wasn't sent.
   var modelError: OpenCodeClientError? = nil
+  /// The prompt couldn't be sent, so nothing reached the session.
+  var sendError: OpenCodeClientError? = nil
 }
 
 /// Work a session started in the background for a prompt the call watched
@@ -275,7 +278,7 @@ actor VoiceWorkCoordinator {
         guard attempt < delays.count, error.isRetryableWaitError, error.transport == nil, !Task.isCancelled else {
           throw error
         }
-        try? await clock.sleep(for: delays[attempt])
+        do { try await clock.sleep(for: delays[attempt]) } catch { throw Self.leftWait }
       }
     }
     return nil
@@ -366,8 +369,15 @@ nonisolated extension VoiceWorkClient: DependencyKey {
           }
         }
         if created == nil { await client.moveToBackgroundBeforeSteer(target.server, sessionID) }
-        let promptID = try await budget.required { () throws(OpenCodeClientError) in
-          try await client.sendPromptConfirming(target.server, sessionID, text, .steer)
+        let promptID: String
+        do throws(OpenCodeClientError) {
+          promptID = try await budget.required { () throws(OpenCodeClientError) in
+            try await client.sendPromptConfirming(target.server, sessionID, text, .steer)
+          }
+        } catch {
+          // A session just created is handed back so it isn't left behind.
+          guard let created else { throw error }
+          return VoiceWorkAdmission(promptID: nil, createdSession: created, sendError: error)
         }
         return VoiceWorkAdmission(promptID: promptID, createdSession: created)
       },
@@ -430,7 +440,9 @@ nonisolated extension VoiceWorkClient: DependencyKey {
             guard attempt < delays.count, !Task.isCancelled else {
               throw OpenCodeClientError(message: "Waiting for Voice session to relay background work.")
             }
-            try? await clock.sleep(for: delays[attempt])
+            do { try await clock.sleep(for: delays[attempt]) } catch {
+              throw OpenCodeClientError(message: "Waiting for Voice session to relay background work.")
+            }
           }
         }
         throw OpenCodeClientError(message: "Waiting for Voice session to relay background work.")

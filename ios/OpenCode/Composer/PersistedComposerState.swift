@@ -203,7 +203,7 @@ nonisolated struct PersistedComposerState: Codable, Equatable, Sendable {
       messageID = try container.decode(String.self, forKey: .messageID)
       text = try container.decode(String.self, forKey: .text)
       attachments = try container.decode([AttachmentRecord].self, forKey: .attachments)
-      files = try container.decode([UploadedFileRecord].self, forKey: .files)
+      files = try container.decodeIfPresent([UploadedFileRecord].self, forKey: .files) ?? []
       wasRunning = try container.decode(Bool.self, forKey: .wasRunning)
       delivery = try container.decode(OpenCodeDelivery.self, forKey: .delivery)
       requestEpoch = try container.decode(Int.self, forKey: .requestEpoch)

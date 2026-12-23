@@ -37,6 +37,12 @@ nonisolated final class AudioSessionOwner: @unchecked Sendable {
     lock.withLock { body(active.isEmpty) }
   }
 
+  /// A borrowed activation (Sound Effects) bumps `epoch` so a pending
+  /// deactivation retry stands down instead of cutting off the sound.
+  func noteBorrowedActivation() {
+    lock.withLock { epoch += 1 }
+  }
+
   /// Stops a borrowed sound as a holder activates, under the lock and before
   /// the holder touches the session.
   private var borrowerStop: (@Sendable () -> Void)?

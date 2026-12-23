@@ -83,6 +83,9 @@ nonisolated extension RealtimePreflightClient: DependencyKey {
     do {
       (data, response) = try await URLSession.shared.data(for: request)
     } catch {
+      if error is CancellationError || (error as? URLError)?.code == .cancelled {
+        throw CancellationError()
+      }
       throw RealtimePreflightError.transport(error)
     }
     guard let http = response as? HTTPURLResponse else {
@@ -287,6 +290,10 @@ private actor RealtimeSocket {
             transport: .websocket
           )
         )
+      } catch let error as CancellationError {
+        throw error
+      } catch let error as URLError where error.code == .cancelled {
+        throw error
       } catch {
         throw RealtimeClientError.closed(VoiceCallUserMessage.message(for: error))
       }
@@ -389,7 +396,8 @@ nonisolated extension URLSessionWebSocketTask {
         session.closeVoiceWebSocket(self)
       }
     } catch {
-      VoiceControlSend.recordFailure(name, error: error)
+      let isCancellation = error is CancellationError || (error as? URLError)?.code == .cancelled
+      if !isCancellation { VoiceControlSend.recordFailure(name, error: error) }
       session.closeVoiceWebSocket(self)
       throw error
     }

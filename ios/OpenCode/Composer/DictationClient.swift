@@ -332,7 +332,7 @@ nonisolated struct DictationEngine: Sendable {
   /// `reconfiguring` is true (a retry after a transient failure), forces a
   /// fresh category configuration and clears any pinned media sample rate.
   /// `onEvent` hears what ends a recording from outside.
-  var startCapture: @Sendable (_ input: DictationInput, _ reconfiguring: Bool, _ onEvent: @escaping @Sendable (DictationCaptureEvent) -> Void) throws -> DictationCapture
+  var startCapture: @Sendable (_ input: DictationInput, _ reconfiguring: Bool, _ owner: Int, _ onEvent: @escaping @Sendable (DictationCaptureEvent) -> Void) throws -> DictationCapture
   /// Lets go of the session after a recording that ended as `end`, given
   /// the owner token its press claimed: once a call or a newer press has
   /// claimed the session since, only dictation's own preferences go.
@@ -371,25 +371,11 @@ nonisolated struct DictationModel: Sendable {
 
 nonisolated extension DictationEngine {
   static func live(audio: DictationAudio) -> Self {
-    Self(
-      isPermissionGranted: { AVAudioApplication.shared.recordPermission == .granted },
-      requestPermission: { await AVAudioApplication.requestRecordPermission() },
-      claimSession: {
-        DictationAudioSession.claim()
-        // A held session is taken as it is.
-        audio.cancelHold()
-        return AudioSessionGeneration.value
-      },
-      sessionOwner: { AudioSessionGeneration.value },
-      startCapture: { input, reconfiguring, onEvent in
-        try LiveCapture.start(audio: audio, input: input, reconfiguring: reconfiguring, onEvent: onEvent)
-      },
-      releaseSession: { audio.release($0, owner: $1) },
-      loadModel: {
-        guard #available(iOS 26.0, *) else {
-          throw DictationError.osUnsupported
-        }
-        let loaded = try await SpeechSetup().loadedModel()
+    let loadModel: @Sendable () async throws -> DictationModel
+    if #available(iOS 26.0, *) {
+      let setup = SpeechSetup()
+      loadModel = {
+        let loaded = try await setup.loadedModel()
         return DictationModel(
           start: { input, inputFormat in
             let (sequence, builder) = AsyncStream<AnalyzerInput>.makeStream()
@@ -413,6 +399,24 @@ nonisolated extension DictationEngine {
           cancel: { await loaded.analyzer.cancelAndFinishNow() }
         )
       }
+    } else {
+      loadModel = { throw DictationError.osUnsupported }
+    }
+    return Self(
+      isPermissionGranted: { AVAudioApplication.shared.recordPermission == .granted },
+      requestPermission: { await AVAudioApplication.requestRecordPermission() },
+      claimSession: {
+        DictationAudioSession.claim()
+        // A held session is taken as it is.
+        audio.cancelHold()
+        return AudioSessionGeneration.value
+      },
+      sessionOwner: { AudioSessionGeneration.value },
+      startCapture: { input, reconfiguring, owner, onEvent in
+        try LiveCapture.start(audio: audio, input: input, owner: owner, reconfiguring: reconfiguring, onEvent: onEvent)
+      },
+      releaseSession: { audio.release($0, owner: $1) },
+      loadModel: loadModel
     )
   }
 }

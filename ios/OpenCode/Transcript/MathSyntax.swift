@@ -52,22 +52,31 @@ nonisolated enum MathSyntax {
     var end: Int
   }
 
-  /// Stands in for a span while Markdown parses the text around it: a word
-  /// of letters and digits, so emphasis around it still applies.
-  static func placeholder(_ index: Int) -> String { "zqxmath\(index)zqx" }
+  /// Stands in for a span while Markdown parses the text around it: word-like
+  /// characters (a private-use sentinel absent from the text) with the index,
+  /// so emphasis around it still applies and literal text cannot collide.
+  static func placeholderPrefix(in text: String) -> String {
+    let used = Set(text.unicodeScalars)
+    var value: UInt32 = 0xE000
+    while let scalar = UnicodeScalar(value), used.contains(scalar) { value += 1 }
+    return UnicodeScalar(value).map { String($0) } ?? "zqxmath"
+  }
+
+  static func placeholder(_ index: Int, prefix: String) -> String { "\(prefix)\(index)" }
 
   /// The text with each inline math span replaced by a placeholder, and the
   /// spans in order. Code spans and backslash escapes pass through as written.
   static func extractInline(_ text: String) -> (masked: String, spans: [InlineSpan]) {
     guard text.contains("$") || text.contains("\\(") else { return (text, []) }
     let characters = Array(text)
+    let prefix = placeholderPrefix(in: text)
     var masked = ""
     var spans: [InlineSpan] = []
     var index = 0
     var hasNoClosingParen = false
 
     func math(_ source: ArraySlice<Character>, _ delimiter: Delimiter) {
-      masked += placeholder(spans.count)
+      masked += placeholder(spans.count, prefix: prefix)
       spans.append(InlineSpan(source: String(source), delimiter: delimiter))
     }
 

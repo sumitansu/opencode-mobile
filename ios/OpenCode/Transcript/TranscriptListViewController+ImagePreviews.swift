@@ -70,10 +70,9 @@ extension TranscriptListViewController: AgentImageViewport {
   /// images. A row that lands lets go where it lands (`fittedHeight`).
   func syncImageGrowth() {
     guard !imageRowGrowth.isEmpty else { return }
-    // Rows that left the transcript keep nothing.
-    if imageRowGrowth.count > visit.messageRowsByStableID.count {
-      imageRowGrowth = imageRowGrowth.filter { visit.messageRowsByStableID[$0.key] != nil }
-    }
+    // Always prune entries for rows that have left the transcript,
+    // not only when the dictionary outgrows the full row count.
+    imageRowGrowth = imageRowGrowth.filter { visit.messageRowsByStableID[$0.key] != nil }
     for (stableID, rowGrowth) in imageRowGrowth {
       guard let growth = visit.growths[.message(stableID)] else { continue }
       rowGrowth.update(remaining: growth.target - growth.height)

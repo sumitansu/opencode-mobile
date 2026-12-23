@@ -22,10 +22,33 @@ nonisolated enum ComposerCallPress {
 @MainActor
 private final class PressStart {
   var date: Date?
+  /// Result of a touch release, kept briefly so the Button action for that release
+  /// still sees it even if the gesture ends first; a later hardware-keyboard
+  /// activation ignores it and counts as a tap.
+  private var release: (wasTap: Bool, at: Date)?
+
+  func pressBegan(at now: Date = .now) {
+    date = now
+    release = nil
+  }
+
+  /// Notes that the touch ended or was cancelled, so its stale touch-down date
+  /// cannot swallow a later hardware-keyboard activation.
+  func pressEnded(at now: Date = .now) {
+    guard let began = date else { return }
+    date = nil
+    release = (ComposerCallPress.isTap(began: began, released: now), now)
+  }
 
   /// Whether the press that just released was a tap; clears it for the next.
   func releasedAsTap(at now: Date = .now) -> Bool {
-    defer { date = nil }
+    defer {
+      date = nil
+      release = nil
+    }
+    if let release, now.timeIntervalSince(release.at) < 0.05 {
+      return release.wasTap
+    }
     return ComposerCallPress.isTap(began: date, released: now)
   }
 }
@@ -33,15 +56,21 @@ private final class PressStart {
 /// Times each press from touch-down. The long press never fails on movement
 /// (`maximumDistance: .infinity`) or completes (`minimumDuration: .infinity`),
 /// so a thumb that drifts while resting is still timed from when it landed;
-/// it only reports the touch-down.
+/// it only reports the touch-down. A zero-distance drag reports when the touch
+/// ends, including when it slides off the button and cancels.
 private struct PressTiming: ViewModifier {
   let start: PressStart
 
   func body(content: Content) -> some View {
-    content.simultaneousGesture(
-      LongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity)
-        .onChanged { _ in start.date = .now }
-    )
+    content
+      .simultaneousGesture(
+        LongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity)
+          .onChanged { _ in start.pressBegan() }
+      )
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 0)
+          .onEnded { _ in start.pressEnded() }
+      )
   }
 }
 

@@ -728,7 +728,8 @@ nonisolated enum MediaReferenceResolver {
       }
       return .success(image)
     }
-    guard let server, let hash = attachment.mediaHash else { return .failure(.unavailable) }
+    guard let hash = attachment.mediaHash else { return .failure(.unavailable) }
+    guard let server else { return .failure(.failed) }
     @Dependency(\.mediaReferenceClient) var client
     switch await client.load(server, hash: hash) {
     case let .loaded(data):

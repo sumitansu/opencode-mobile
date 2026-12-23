@@ -53,13 +53,13 @@ nonisolated enum ServerID {
     }
 
     func next(_ prefix: String, descending: Bool = false) -> String {
-      let milliseconds = now()
-      let counter = tick.withLock { tick in
+      let (milliseconds, counter) = tick.withLock { tick in
+        let milliseconds = now()
         if tick.milliseconds != milliseconds {
           tick = (milliseconds, 0)
         }
         tick.counter += 1
-        return tick.counter
+        return (milliseconds, tick.counter)
       }
       return prefix
         + ServerID.timePart(milliseconds: milliseconds, counter: counter, descending: descending)

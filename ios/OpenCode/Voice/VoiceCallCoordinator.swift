@@ -319,8 +319,11 @@ actor VoiceCallCoordinator: VoiceSessionCoordinator {
       }
       continuation?.yield(.userSpeechStarted)
     case .speechStopped:
-      transcriptsOwed += 1
-      if floor.userStoppedSpeaking() { awaitServerReply() }
+      // A delayed stop after muting mid-sentence was already counted there.
+      if floor.userStoppedSpeaking() {
+        transcriptsOwed += 1
+        awaitServerReply()
+      }
       await swapToStandby()
     case let .inputTranscript(itemID, text, final):
       if final {

@@ -144,9 +144,14 @@ struct FolderBrowserFeature {
     let server = state.server
     return .run { send in
       do throws(OpenCodeClientError) {
-        await send(.listed(route, .success(try await openCodeClient.listDirectory(server, route.path))))
+        let listing = try await openCodeClient.listDirectory(server, route.path)
+        if !Task.isCancelled {
+          await send(.listed(route, .success(listing)))
+        }
       } catch {
-        await send(.listed(route, .failure(error)))
+        if !Task.isCancelled {
+          await send(.listed(route, .failure(error)))
+        }
       }
     }
     .cancellable(id: route, cancelInFlight: true)

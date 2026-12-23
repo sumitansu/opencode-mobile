@@ -100,7 +100,7 @@ private struct ImageLinkThumbnail: View {
   let mediaID: String
   let maxHeight: CGFloat
   let onPreview: (TranscriptImagePreview) -> Void
-  @State private var model: ImageLinkThumbnailModel
+  @State private var modelSlot = MadeOnce<ImageLinkThumbnailModel>()
   @State private var visible = false
   @State private var marker: AgentImageMarkerView?
 
@@ -109,7 +109,10 @@ private struct ImageLinkThumbnail: View {
     self.mediaID = mediaID
     self.maxHeight = maxHeight
     self.onPreview = onPreview
-    _model = State(initialValue: ImageLinkThumbnailModel(url: url))
+  }
+
+  private var model: ImageLinkThumbnailModel {
+    modelSlot.make { ImageLinkThumbnailModel(url: url) }
   }
 
   var body: some View {

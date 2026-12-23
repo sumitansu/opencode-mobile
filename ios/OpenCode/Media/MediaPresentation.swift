@@ -239,8 +239,10 @@ final class MediaViewerState {
     let moved = sourceID != self.sourceID
     self.sourceID = sourceID
     self.image = image
-    isZoomed = false
-    if moved { onShow() }
+    if moved {
+      isZoomed = false
+      onShow()
+    }
   }
 
   func setStatusBarHidden(_ hidden: Bool) {

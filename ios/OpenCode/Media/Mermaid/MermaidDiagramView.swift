@@ -21,6 +21,7 @@ struct MermaidDiagramCard: View {
   /// Rendered twice without the page holding: shown as code, a tap retries.
   @State private var interrupted: MermaidCacheKey?
   @State private var retries = 0
+  @State private var openFailed = false
   /// Marks the hosting row revised before a fallback to code, retry, or uncached size changes height.
   @State private var row = AgentImageRowAnchor()
 
@@ -70,6 +71,10 @@ struct MermaidDiagramCard: View {
       }
     }
     .background { AgentImageRowAnchor.Placement(anchor: row) }
+    .alert("Couldn’t open diagram", isPresented: $openFailed) {
+      Button("Retry") { Task { await open() } }
+      Button("Cancel", role: .cancel) {}
+    }
   }
 
   private var code: some View {
@@ -104,6 +109,7 @@ struct MermaidDiagramCard: View {
   private struct ContentTaskID: Equatable {
     let key: MermaidCacheKey
     let isRendered: Bool
+    let hasImage: Bool
   }
 
   private var card: some View {
@@ -151,7 +157,7 @@ struct MermaidDiagramCard: View {
     .frame(width: width, height: naturalSize == nil ? Self.placeholderHeight : display.height)
     // Waits for `draw()`: the size is known before the diagram renders, so a
     // failed first render followed by a good retry wouldn't change `key`.
-    .task(id: ContentTaskID(key: key, isRendered: isRendered)) {
+    .task(id: ContentTaskID(key: key, isRendered: isRendered, hasImage: shown != nil)) {
       guard isRendered, shown == nil, display.width > 0 else { return }
       guard let drawn = try? await MermaidRenderer.shared.image(source: source, theme: theme, size: display, scale: displayScale),
             !Task.isCancelled
@@ -172,6 +178,7 @@ struct MermaidDiagramCard: View {
     guard !isRendered, !hasFailed else { return }
     let initialSize = naturalSize
     for attempt in 0..<2 {
+      guard !Task.isCancelled else { return }
       do {
         let diagram = try await MermaidRenderer.shared.diagram(source: source, theme: theme)
         guard !Task.isCancelled else { return }
@@ -196,7 +203,10 @@ struct MermaidDiagramCard: View {
       } catch {
         // Interrupted (or the page couldn't load): once more, then code.
         guard !Task.isCancelled else { return }
-        if attempt == 0 { try? await Task.sleep(for: .seconds(1)) }
+        if attempt == 0 {
+          try? await Task.sleep(for: .seconds(1))
+          guard !Task.isCancelled else { return }
+        }
       }
     }
     guard !Task.isCancelled else { return }
@@ -210,10 +220,16 @@ struct MermaidDiagramCard: View {
 
   /// Full screen at a resolution that stays sharp when zoomed.
   private func open() async {
-    guard let full = try? await MermaidRenderer.shared.viewerImage(
-      source: source, theme: theme, scale: displayScale, screen: MermaidRenderer.activeScreenSize
-    ) else { return }
-    onPreview(TranscriptImagePreview(id: mediaID, image: full, label: "Diagram, \(diagramType)"))
+    do {
+      let full = try await MermaidRenderer.shared.viewerImage(
+        source: source, theme: theme, scale: displayScale, screen: MermaidRenderer.activeScreenSize
+      )
+      guard !Task.isCancelled else { return }
+      onPreview(TranscriptImagePreview(id: mediaID, image: full, label: "Diagram, \(diagramType)"))
+    } catch {
+      guard !Task.isCancelled else { return }
+      openFailed = true
+    }
   }
 
   private func showSource() {

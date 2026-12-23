@@ -155,9 +155,18 @@ final class TranscriptTouchSafety {
       let local = list.convert(window.convert(point, to: listWindow), from: listWindow)
       guard Self.viewport(of: list).contains(local) else { continue }
       drag = Drag(controller: controller, list: list, hit: hit, window: window, start: point, offset: list.contentOffset.y)
+      let screenPoint = window.convert(point, to: window.screen.coordinateSpace)
       guard Self.missesTranscript(hit, list: list) || Self.disabledView(in: list) != nil,
-            let dropped = throttle.take(now: time, unless: {
-              Self.isVisibleControl(hit, at: window.convert(point, to: window.screen.coordinateSpace))
+            let dropped = throttle.take(now: time, prefilter: {
+              // Hit-tested UIKit controls are visible; skip the accessibility tree for them.
+              var current = hit
+              while let view = current, !(view is UIWindow) {
+                if view is UIControl { return true }
+                current = view.superview
+              }
+              return false
+            }, unless: {
+              Self.isVisibleControl(hit, at: screenPoint)
             }) else { return true }
       serial += 1
       Self.log("transcript_touch_blocked", detail: "id=\(serial) dropped=\(dropped) at=\(TouchProbeFormat.point(point)) hit=\(Self.chain(from: hit)) list=\(Self.chain(from: list))")

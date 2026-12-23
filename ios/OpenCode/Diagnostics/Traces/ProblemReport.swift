@@ -78,6 +78,7 @@ nonisolated struct ProblemReportBundle: Equatable, Sendable {
 
 nonisolated enum ProblemReportBuilder {
   /// The whole bundle stays under 2 MB.
+  static let totalLimit = 2_000_000
   static let screenshotLimit = 600_000
   static let timelineJSONLimit = 700_000
   static let timelineTextLimit = 300_000
@@ -125,7 +126,25 @@ nonisolated enum ProblemReportBuilder {
       files[ProblemReportBundle.File.motionJumps] = boundedMotionJumpsJSON(motionJumps, limit: motionJumpsLimit)
       files[ProblemReportBundle.File.motionJumpsText] = Data(tail(MotionWatch.exportText(motionJumps), limit: motionJumpsTextLimit).utf8)
     }
+    enforceTotalLimit(&files)
     return ProblemReportBundle(report: report, files: files)
+  }
+
+  /// Drops the lowest-priority files first so the bundle stays under `totalLimit`.
+  /// The screenshot and timeline fit, so they are kept whole.
+  private static func enforceTotalLimit(_ files: inout [String: Data]) {
+    var over = files.values.reduce(0) { $0 + $1.count } - totalLimit
+    guard over > 0 else { return }
+    let shed = [
+      ProblemReportBundle.File.motionJumpsText,
+      ProblemReportBundle.File.motionJumps,
+      ProblemReportBundle.File.previousRun,
+      ProblemReportBundle.File.appLog,
+    ]
+    for name in shed where over > 0 {
+      guard let data = files.removeValue(forKey: name) else { continue }
+      over -= data.count
+    }
   }
 
   /// Voice turns, streams, lifecycle, navigation, and failed requests: what

@@ -7,7 +7,7 @@ nonisolated enum MermaidRepair {
     let unwrapped = unwrapEnvelope(source)
     let normalized = normalizeCurlyQuotes(unwrapped)
     let lines = normalized.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-    guard let (keyword, headerIndex) = firstDiagramKeyword(in: lines) else {
+    guard !normalized.isEmpty, let (keyword, headerIndex) = firstDiagramKeyword(in: lines) else {
       return normalized
     }
     switch keyword {

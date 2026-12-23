@@ -38,7 +38,7 @@ struct QueuedMessagesSheet: View {
             count: messages.count,
             server: server,
             onSendNow: { onSendNow(input.id) },
-            onCopy: { onCopy(input.text) },
+            onCopy: onCopy,
             onCancel: { onCancel(input.id) }
           )
           .openCodeOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeights[input.id] = $0 }
@@ -116,7 +116,7 @@ struct QueuedMessageRow: View {
   let count: Int
   var server: OpenCodeServer? = nil
   let onSendNow: () -> Void
-  let onCopy: () -> Void
+  let onCopy: (String) -> Void
   let onCancel: () -> Void
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -167,7 +167,7 @@ struct QueuedMessageRow: View {
     .contextMenu {
       Button("Send Now", systemImage: "arrow.up", action: onSendNow)
       if !input.text.isEmpty {
-        Button("Copy", systemImage: "doc.on.doc", action: onCopy)
+        Button("Copy", systemImage: "doc.on.doc") { onCopy(text) }
       }
       Button("Cancel Message", systemImage: "trash", action: onCancel)
     }
@@ -236,7 +236,7 @@ struct QueuedMessageRow: View {
     .accessibilityActions {
       Button("Send Now", action: onSendNow)
       if !input.text.isEmpty {
-        Button("Copy", action: onCopy)
+        Button("Copy") { onCopy(text) }
       }
       Button("Cancel Message", action: onCancel)
       if canExpand {

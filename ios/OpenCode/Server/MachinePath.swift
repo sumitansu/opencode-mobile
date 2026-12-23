@@ -53,7 +53,7 @@ nonisolated struct MachinePath: Hashable, Sendable {
   /// absolute path keeps its own root.
   func resolving(_ relative: String) -> MachinePath {
     if Self.isAbsolute(relative, workspace: Self.isWorkspace(machine)) { return MachinePath(machine: machine, path: relative) }
-    let separator = Self.isDrive(path) ? "\\" : "/"
+    let separator = Self.isDrive(path) || path.hasPrefix("~\\") ? "\\" : "/"
     let base = path.hasSuffix("/") || path.hasSuffix("\\") ? String(path.dropLast()) : path
     return MachinePath(machine: machine, path: base + separator + relative)
   }

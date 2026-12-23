@@ -20,6 +20,7 @@ nonisolated enum MotionPress {
         view.alpha = isPressed ? reducedOpacity : 1
       } else {
         view.transform = isPressed ? CGAffineTransform(scaleX: scale, y: scale) : .identity
+        view.alpha = 1
       }
     }
   }

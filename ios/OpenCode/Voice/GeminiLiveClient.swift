@@ -264,6 +264,8 @@ nonisolated enum GeminiLiveServerEvent: Equatable, Sendable {
       }
       if let input = content.inputTranscription, let text = input.text, !text.isEmpty {
         events.append(.inputTranscription(text: text, finished: input.finished ?? false))
+      } else if let input = content.inputTranscription, input.finished == true {
+        events.append(.inputTranscription(text: "", finished: true))
       }
       if let parts = content.modelTurn?.parts {
         for part in parts {
@@ -286,6 +288,8 @@ nonisolated enum GeminiLiveServerEvent: Equatable, Sendable {
       }
       if let output = content.outputTranscription, let text = output.text, !text.isEmpty {
         events.append(.outputTranscription(text: text, finished: output.finished ?? false))
+      } else if let output = content.outputTranscription, output.finished == true {
+        events.append(.outputTranscription(text: "", finished: true))
       }
       if content.turnComplete == true || content.generationComplete == true {
         events.append(.turnComplete)
@@ -559,6 +563,9 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
   private var orphanCalls: [String: String] = [:]
   private var undelivered: [String] = []
   private var undeliveredHead = 0
+  /// Call IDs that were cancelled via `toolCallCancellation` (Gemini sends these when a delegate call is interrupted).
+  private var cancelledCallIDs: Set<String> = []
+
   private var currentUserItemID: String?
   private var currentUserText = ""
   private var currentAssistantItemID: String?
@@ -666,9 +673,6 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
     switch event {
     case .setupComplete:
       await noteSessionConfirmed(expiresAt: nil)
-      if let active {
-        scheduleRotation(for: active)
-      }
       await attachActiveSocket()
 
     case .interrupted:
@@ -716,6 +720,7 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
 
     case let .toolCallCancellation(ids):
       for callID in ids {
+        cancelledCallIDs.insert(callID)
         openCalls.removeValue(forKey: callID)
         orphanCalls.removeValue(forKey: callID)
       }
@@ -739,6 +744,11 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
   }
 
   func completeFunction(callID: String, output: String) async {
+    if cancelledCallIDs.remove(callID) != nil {
+      openCalls.removeValue(forKey: callID)
+      orphanCalls.removeValue(forKey: callID)
+      return
+    }
     let orphanName = orphanCalls.removeValue(forKey: callID)
     let activeName = openCalls.removeValue(forKey: callID)
     let context = "Result of an earlier request, made before the call moved to this connection:\n\(output)"
@@ -766,6 +776,11 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
   }
 
   func closeDelegation(callID: String, reason: VoiceDelegationCloseReason) async {
+    if cancelledCallIDs.remove(callID) != nil {
+      openCalls.removeValue(forKey: callID)
+      orphanCalls.removeValue(forKey: callID)
+      return
+    }
     let activeName = openCalls.removeValue(forKey: callID)
     let wasOrphan = orphanCalls.removeValue(forKey: callID) != nil
     if let name = activeName, let socket = active, socket.ready {
@@ -802,7 +817,19 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
     config.instructions = full
     self.config = config
     if let delta, !delta.isEmpty {
+      let activeAttached = active?.ready == true && active?.attached == true
       await deliverContext(delta, turnComplete: false)
+      if let standby {
+        let turn = GeminiLiveContentTurn(role: "user", text: delta)
+        if standby.ready {
+          _ = await standby.connection.sendControlIfPossible(
+            .clientContent(turns: [turn], turnComplete: false),
+            named: "gemini.context"
+          )
+        } else if activeAttached {
+          self.standby?.pendingAppends.append(turn)
+        }
+      }
     }
   }
 
@@ -879,6 +906,18 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
         guard !finished, active?.id == socket.id, attachingSocketID == socket.id else { return }
         undeliveredHead += 1
       }
+
+      guard !finished, active?.id == socket.id, attachingSocketID == socket.id else { return }
+      let pending = active?.pendingAppends ?? []
+      active?.pendingAppends = []
+      for turn in pending {
+        guard !finished, active?.id == socket.id, attachingSocketID == socket.id else { return }
+        try await socket.connection.sendControl(
+          .clientContent(turns: [turn], turnComplete: false),
+          named: "gemini.context"
+        )
+        guard !finished, active?.id == socket.id, attachingSocketID == socket.id else { return }
+      }
     } catch {
       // Leave the seed watermark and unsent queue intact for the replacement.
       await socketLost(socket.id, .closed(error))
@@ -887,6 +926,7 @@ actor GeminiCallCoordinator: VoiceSessionCoordinator {
     guard !finished, active?.id == socket.id else { return }
     active?.attached = true
     noteSocketAttached(resetLinkQuality: true)
+    scheduleRotation(for: socket)
   }
 
   private func compactUndelivered() {

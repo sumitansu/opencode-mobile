@@ -185,7 +185,7 @@ nonisolated final class AnimationTimeScale: Sendable {
       }
     } else {
       DispatchQueue.main.async { [self] in
-        self.applyGeneration(gen, scale: self.scale, mediaTime: CACurrentMediaTime())
+        self.applyGeneration(gen, scale: applied, mediaTime: mediaTime)
       }
     }
     return applied

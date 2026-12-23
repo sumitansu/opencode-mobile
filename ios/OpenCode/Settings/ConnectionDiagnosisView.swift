@@ -17,7 +17,7 @@ struct ConnectionDiagnosisCard: View {
   let onCopyErrorReport: () -> Void
   let onRunActiveTest: () -> Void
 
-  @State private var copiedCommand = false
+  @State private var copiedCommand: String?
   @State private var showDetails = false
 
   var body: some View {
@@ -110,7 +110,7 @@ struct ConnectionDiagnosisCard: View {
   private func commandChip(_ command: String) -> some View {
     Button {
       onCopyCommand(command)
-      copiedCommand = true
+      copiedCommand = command
     } label: {
       HStack(spacing: 8) {
         Text(command)
@@ -119,7 +119,7 @@ struct ConnectionDiagnosisCard: View {
           .lineLimit(1)
           .truncationMode(.middle)
         Spacer(minLength: 4)
-        Image(systemName: copiedCommand ? "checkmark" : "square.on.square")
+        Image(systemName: command == copiedCommand ? "checkmark" : "square.on.square")
           .font(.footnote.weight(.medium))
           .foregroundStyle(.secondary)
       }

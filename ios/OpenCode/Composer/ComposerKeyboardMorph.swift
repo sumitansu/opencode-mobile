@@ -383,6 +383,11 @@ final class ComposerKeyboardProgress {
       }
     }
     #endif
+    // When sampling detects the keyboard moving away from the animated target, clear the deadline
+    // so sampling takes over instead of waiting for the original animation to finish.
+    if isActive, CACurrentMediaTime() < animatedUntil, abs(next - progress) > 0.0001 {
+      animatedUntil = 0
+    }
     if isActive, CACurrentMediaTime() >= animatedUntil, abs(next - progress) > 0.0001 {
       withTransaction(Transaction(animation: nil)) { progress = next }
     }

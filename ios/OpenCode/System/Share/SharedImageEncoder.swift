@@ -28,6 +28,8 @@ nonisolated enum SharedImageEncoder {
   /// Decodes straight from the file so a large original is never held in
   /// memory as a whole, which matters under the extension's memory limit.
   static func jpeg(contentsOf url: URL) -> Data? {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
           let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
     let isRAW = (CGImageSourceGetType(source) as String?).flatMap(UTType.init)?.conforms(to: .rawImage) == true

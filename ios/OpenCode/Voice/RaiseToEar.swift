@@ -40,6 +40,10 @@ final class RaiseToEarDetector {
   private let onMotion: ((Bool) -> Void)?
   private let proximity: ProximityMonitoring
   private var holdsProximity = false
+  /// Cached result of `isSupported` to avoid toggling the proximity sensor
+  /// on every view render (which can blank the screen and disable touches
+  /// on devices with a proximity sensor).
+  private static var cachedIsSupported: Bool?
   private var observer: (any NSObjectProtocol)?
   private var pending: Task<Void, Never>?
   private var onRaise: (() -> Bool)?
@@ -76,11 +80,14 @@ final class RaiseToEarDetector {
 
   /// Whether this phone can do it (simulators and iPads have no proximity sensor).
   static var isSupported: Bool {
+    if let cachedIsSupported { return cachedIsSupported }
+
     let device = UIDevice.current
     let was = device.isProximityMonitoringEnabled
     device.isProximityMonitoringEnabled = true
     let supported = device.isProximityMonitoringEnabled
     device.isProximityMonitoringEnabled = was
+    cachedIsSupported = supported
     return supported
   }
 

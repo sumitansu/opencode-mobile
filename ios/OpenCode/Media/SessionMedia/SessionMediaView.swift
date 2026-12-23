@@ -410,6 +410,7 @@ struct SessionMediaCard: View {
     switch item.content {
     case let .image(attachment):
       SessionMediaThumbnail(attachment: attachment, server: server)
+        .id(attachment.mediaHash ?? attachment.id)
     default:
       if let preview = Self.filePreview(of: item, server: server, directory: directory) {
         // The picture its tile already read: no read of its own.

@@ -52,7 +52,13 @@ nonisolated enum SessionMediaGalleryPlan {
         original: resolved?.original ?? nil
       )
     case let .file(reference):
-      return TranscriptImagePreview.Page(file: reference, directory: directory)
+      // A swipe never starts an outside-folder read: keep only the tapped
+      // start item and files streamed from a media blob; skip file pages
+      // outside the session directory, mirroring `SessionVisualMedia.Gallery.preview`.
+      let page = TranscriptImagePreview.Page(file: reference, directory: directory)
+      if isStart || reference.movieBlob != nil { return page }
+      guard let target = page.file?.target, AgentImagePlan.isInside(target, directory: directory) else { return nil }
+      return page
     case nil:
       return nil
     }

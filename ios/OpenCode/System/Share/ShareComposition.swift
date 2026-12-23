@@ -220,7 +220,7 @@ nonisolated enum ShareComposition {
     case .tooLarge: Problem(message: "Couldn’t send files this large from here", canRetry: false)
     case .uploadsUnsupported: Problem(message: "Couldn’t upload files to \(serverName)", canRetry: false)
     case .rejected(401): Problem(message: "Couldn’t sign in to \(serverName)", canRetry: false)
-    case .rejected: Problem(message: "Couldn’t send to \(serverName)", canRetry: true)
+    case .rejected: Problem(message: "Couldn’t send to \(serverName)", canRetry: false)
     // No credentials yet: the app shares them the next time it's opened.
     case nil: Problem(message: "Open OpenCode once to send from here", canRetry: false)
     }

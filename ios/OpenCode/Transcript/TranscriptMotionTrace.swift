@@ -417,7 +417,8 @@ final class TranscriptMotionTrace {
     if let composerTop = typed.composerTop { frame["ct"] = composerTop }
     if let scale = captured.scale { frame["sc"] = scale }
     // Fixed order, so an unchanged frame describes itself the same way.
-    let key = String(describing: [frame["o"]!, frame["it"]!, frame["ib"]!, frame["ch"]!, frame["vh"]!, frame["vx"]!, frame["g"]!, frame["m"]!, frame["p"]!, frame["s"]!, frame["b"]!, frame["ts"]!, frame["ct"] ?? -1, rows, typed.growthFades.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }])
+    let boxKeys = boxes.map { "\($0)" }.sorted()
+    let key = String(describing: [frame["o"]!, frame["it"]!, frame["ib"]!, frame["ch"]!, frame["vh"]!, frame["vx"]!, frame["g"]!, frame["m"]!, frame["p"]!, frame["s"]!, frame["b"]!, frame["ts"]!, frame["ct"] ?? -1, rows, boxKeys, typed.growthFades.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }])
     return (frame, key)
   }
 
@@ -561,7 +562,7 @@ final class TranscriptMotionTrace {
 
   private func pauseIfIdle(at timestamp: CFTimeInterval, activelyMoving: Bool) {
     let idleWindow = 1.2 / max(0.1, min(1.0, AnimationTimeScale.shared.scale))
-    guard !Self.isLabTraceEnabled, !isCapturingScenario, !activelyMoving, timestamp - lastActivityTimestamp > idleWindow else { return }
+    guard (!Self.isLabTraceEnabled || source == nil), !isCapturingScenario, !activelyMoving, timestamp - lastActivityTimestamp > idleWindow else { return }
     link?.isPaused = true
     let nowMs = Int(Date().timeIntervalSince1970 * 1000)
 #if PERF

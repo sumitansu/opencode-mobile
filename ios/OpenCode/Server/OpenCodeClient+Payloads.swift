@@ -1,6 +1,13 @@
 import Dependencies
 import Foundation
 
+/// Converts a server-supplied `Double` to `Int` without trapping on
+/// out-of-range or non-finite values (e.g. `"exit": 1e300`).
+private func clampedInt(_ value: Double) -> Int? {
+  guard value.isFinite else { return nil }
+  return Int(exactly: value.rounded()) ?? (value > 0 ? Int.max : Int.min)
+}
+
 nonisolated extension OpenCodeClient {
   struct PendingInputsPayload: Decodable {
     var data: [Item]
@@ -47,7 +54,7 @@ nonisolated extension OpenCodeClient {
         isListed: isListed,
         // An unknown future status still reads as finished, never as running.
         status: OpenCodeShell.Status(rawValue: status) ?? .exited,
-        exitCode: exit.map { Int($0) },
+        exitCode: exit.flatMap { clampedInt($0) },
         startedAt: time?.started.map { Date(timeIntervalSince1970: $0 / 1_000) },
         completedAt: time?.completed.map { Date(timeIntervalSince1970: $0 / 1_000) }
       )
@@ -135,7 +142,7 @@ nonisolated extension OpenCodeClient {
         return Self.overlap(urls, server.candidateURLs)
       }
       let remote = others.filter { !Self.isLocal($0) }
-      guard let urls else { return remote.isEmpty }
+      guard let urls else { return false }
       return Self.overlap(urls, remote.isEmpty ? others : remote)
     }
 

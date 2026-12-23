@@ -212,9 +212,9 @@ extension CatchUpFeature {
       let check = timeline.checkTime
       let rest = timeline.restEnd
       return .run { [clock] send in
-        try await clock.sleep(for: .seconds(check))
+        try await clock.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: check)))
         await send(.finishChecked)
-        try await clock.sleep(for: .seconds(rest - check))
+        try await clock.sleep(for: .seconds(AnimationTimeScale.shared.wallSeconds(forVirtual: rest - check)))
         await send(.finishRested)
       }
       .cancellable(id: CancelID.finish, cancelInFlight: true)

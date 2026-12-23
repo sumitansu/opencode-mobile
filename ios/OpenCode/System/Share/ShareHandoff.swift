@@ -209,10 +209,26 @@ nonisolated struct ShareHandoffStore: Sendable {
     guard let entries = try? fileManager.contentsOfDirectory(
       at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: []
     ) else { return [] }
+    var pending = entries
+    for entry in entries where entry.lastPathComponent.hasPrefix(Self.claimedPrefix) {
+      // A consumption that died mid-read left the share claimed; put it back in
+      // the queue so it is retried, dropping files already moved to staging.
+      let id = String(entry.lastPathComponent.dropFirst(Self.claimedPrefix.count))
+      guard UUID(uuidString: id) != nil else { continue }
+      if let filesDirectory {
+        try? fileManager.removeItem(at: filesDirectory.appending(component: id, directoryHint: .isDirectory))
+      }
+      let restored = root.appending(component: id, directoryHint: .isDirectory)
+      if fileManager.fileExists(atPath: restored.path) {
+        try? fileManager.removeItem(at: entry)
+      } else if (try? fileManager.moveItem(at: entry, to: restored)) != nil {
+        pending.append(restored)
+      }
+    }
     var shares: [ReceivedShare] = []
-    for entry in entries {
+    for entry in pending {
       let name = entry.lastPathComponent
-      if name.hasPrefix(Self.stagingPrefix) || name.hasPrefix(Self.claimedPrefix) {
+      if name.hasPrefix(Self.stagingPrefix) {
         // A staging directory the extension is still writing is moments old.
         let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         if modified.map({ now.timeIntervalSince($0) > 60 * 60 }) ?? true {

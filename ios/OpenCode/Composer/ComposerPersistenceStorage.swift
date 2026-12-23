@@ -11,7 +11,7 @@ nonisolated struct ComposerPersistenceStorage: Sendable {
   var readStateData: @Sendable () throws -> Data?
   /// Writes the state file atomically, or removes it for nil; true once it's done.
   var writeStateData: @Sendable (Data?) -> Bool
-  var readAttachment: @Sendable (UUID) -> Data?
+  var readAttachment: @Sendable (UUID) throws -> Data?
   /// Writes one attachment blob; true once it's safely on disk.
   var writeAttachment: @Sendable (_ id: UUID, _ data: Data) -> Bool
   /// Deletes every blob not in `keeping`; returns the IDs left on disk.
@@ -60,7 +60,11 @@ nonisolated struct ComposerPersistenceStorage: Sendable {
       },
       readAttachment: { id in
         let fileURL = attachmentsDirectoryURL.appending(component: id.uuidString)
-        return try? Data(contentsOf: fileURL)
+        do {
+          return try Data(contentsOf: fileURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+          return nil
+        }
       },
       writeAttachment: { id, data in
         let fileURL = attachmentsDirectoryURL.appending(component: id.uuidString)

@@ -39,6 +39,12 @@ private struct PassesDragsToTranscript: ViewModifier {
         bridge.onBorrowedDrag?(.cancelled)
       }
     }
+    .onDisappear {
+      guard verdict.isActive else { return }
+      if verdict.cancel() {
+        bridge.onBorrowedDrag?(.cancelled)
+      }
+    }
   }
 }
 

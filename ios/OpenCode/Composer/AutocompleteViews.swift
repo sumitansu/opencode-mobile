@@ -614,6 +614,11 @@ final class AutocompleteChipView: UIControl {
     titleLabel.frame = CGRect(x: textX, y: 0, width: textW, height: bounds.height)
   }
 
+  override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+    let extra = max(0, (44 - bounds.height) / 2)
+    return bounds.insetBy(dx: 0, dy: -extra).contains(point)
+  }
+
   @objc private func handleTap() {
     onActivate?(chipID)
   }
@@ -1136,6 +1141,11 @@ final class ComposerAutocompleteTextBridge: NSObject, NSTextLayoutManagerDelegat
     replacementText text: String
   ) -> Bool {
     guard isEnabled else { return true }
+    // Non-send edits (e.g., shift+Return or pasted newline/tab) are performed via
+    // `performNonSendEdit`; let them proceed instead of confirming a highlighted row.
+    if (textView as? ImagePasteTextView)?.isPerformingNonSendEdit == true {
+      return true
+    }
     if isOpen, hasSelectableRow, text == "\n" || text == "\r" || text == "\t" {
       onConfirmSelection?()
       return false

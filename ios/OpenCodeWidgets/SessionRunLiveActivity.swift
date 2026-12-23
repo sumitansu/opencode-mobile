@@ -333,7 +333,9 @@ private struct SessionRunQuestion: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44, alignment: .trailing)
                     .background(.fill.tertiary, in: .capsule)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
               }

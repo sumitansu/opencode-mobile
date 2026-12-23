@@ -685,10 +685,11 @@ nonisolated enum AutocompleteFuzzy {
       }
     } else {
       let filtered = results(pool, query: query)
+      let fileMatches = mode == .mention ? files.map(AutocompleteItem.file) : []
       if filtered.isEmpty {
-        matched = [.empty(query: query)]
+        // `/api/fs/find` may return a file the client's fuzzy score rejects; keep it.
+        matched = fileMatches.isEmpty ? [.empty(query: query)] : Array(fileMatches.prefix(limit))
       } else {
-        let fileMatches = mode == .mention ? files.map(AutocompleteItem.file) : []
         var combined = Array(filtered.prefix(limit))
         // If `findFiles` returned server-matched files that already match the query
         // by path/name, ensure they are included in the pool; if a file came back from

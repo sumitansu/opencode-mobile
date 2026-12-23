@@ -14,19 +14,34 @@ nonisolated enum OpenCodeFormValue: Equatable, Codable, Sendable {
     else { self = .strings(try container.decode([String].self)) }
   }
 
-  /// A number as typed in `locale`: grouping separators are ignored and a
-  /// trailing decimal separator ("1." on the way to "1.5") reads as the
-  /// whole number. Blank or unreadable text is no answer.
+  /// A number as typed in `locale`: valid grouping separators are ignored and
+  /// a trailing decimal separator ("1." on the way to "1.5") reads as the
+  /// whole number. Blank, unreadable or ambiguously grouped text is no answer.
   static func typedNumber(_ text: String, locale: Locale = .current) -> Self? {
     var text = text.trimmingCharacters(in: .whitespaces)
-    if let grouping = locale.groupingSeparator, !grouping.isEmpty {
-      text = text.replacingOccurrences(of: grouping, with: "")
+    let grouping = locale.groupingSeparator ?? ""
+    let decimal = locale.decimalSeparator ?? "."
+    if !grouping.isEmpty, text.contains(grouping) {
+      let parts = text.components(separatedBy: decimal)
+      guard parts.count <= 2, Self.hasValidGrouping(parts[0], grouping: grouping) else { return nil }
+      text = parts.enumerated().map { index, part in
+        index == 0 ? part.replacingOccurrences(of: grouping, with: "") : part
+      }.joined(separator: decimal)
     }
-    if let decimal = locale.decimalSeparator, decimal != "." {
+    if decimal != "." {
       text = text.replacingOccurrences(of: decimal, with: ".")
     }
     guard let value = Double(text), value.isFinite else { return nil }
     return .number(value)
+  }
+
+  private static func hasValidGrouping(_ integerPart: String, grouping: String) -> Bool {
+    var digits = integerPart
+    if digits.hasPrefix("-") || digits.hasPrefix("+") { digits.removeFirst() }
+    let groups = digits.components(separatedBy: grouping)
+    guard groups.count > 1, let first = groups.first, (1...3).contains(first.count) else { return false }
+    return groups.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+      && groups.dropFirst().allSatisfy { $0.count == 3 }
   }
 
   func encode(to encoder: any Encoder) throws {
@@ -111,7 +126,12 @@ nonisolated struct OpenCodeFormField: Equatable, Identifiable, Decodable, Sendab
       if required == true, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Required" }
       if let minLength, text.count < minLength { return "Enter at least \(minLength) characters" }
       if let maxLength, text.count > maxLength { return "Enter no more than \(maxLength) characters" }
-      if let pattern, text.range(of: pattern, options: .regularExpression) == nil { return "Invalid format" }
+      // Server-supplied patterns may be malformed: skip the check instead of
+      // passing them to the regex bridge, which raises on invalid syntax.
+      if let pattern, let regex = try? NSRegularExpression(pattern: pattern),
+         regex.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) == nil {
+        return "Invalid format"
+      }
       if let options, custom != true, !options.contains(where: { $0.value == text }) { return "Choose an available option" }
       if format == "email", !text.contains("@") { return "Enter a valid email" }
       if format == "uri", URL(string: text)?.scheme == nil { return "Enter a valid URL" }

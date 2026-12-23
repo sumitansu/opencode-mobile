@@ -1,5 +1,6 @@
 import Foundation
 import os
+import UIKit
 
 /// Debug and TestFlight builds: diagnostics record by default and problem
 /// reports are available. App Store builds are unchanged: the `APP_STORE`
@@ -53,6 +54,7 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
   private var handle: FileHandle?
   private var bytes = 0
   private var isRecording = false
+  private var isForeground = false
   /// Lines waiting for the next write, confined to `queue`.
   private var pending = Data()
   /// A write is already scheduled on `queue`.
@@ -128,6 +130,7 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
         }
       }
       isRecording = recording
+      if recording { writeForegroundMarker() }
     }
     return PreviousRun(endedUnexpectedly: markedBuild == build && hadEvents)
   }
@@ -135,6 +138,7 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
   func append(_ event: DiagnosticsEvent) {
     queue.async { [self] in
       isRecording = true
+      writeForegroundMarker()
       guard var line = try? Self.encoder.encode(event) else { return }
       line.append(UInt8(ascii: "\n"))
       // A segment never takes a batch it can't hold: what's waiting goes first.
@@ -180,6 +184,7 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
       bytes = 0
       pending = Data()
       isRecording = false
+      Self.removeItem(marker, label: "foreground marker")
       for url in [current, older] + previous { Self.removeItem(url, label: "segment") }
     }
   }
@@ -235,21 +240,40 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
   var writeBatches: Int { queue.sync { batches } }
 #endif
 
+  /// Starts or stops recording this run; enabling recording while the app is
+  /// already foregrounded writes the unclean-exit marker now.
+  func setRecording(_ recording: Bool) {
+    queue.async { [self] in
+      isRecording = recording
+      if recording {
+        writeForegroundMarker()
+      } else {
+        Self.removeItem(marker, label: "foreground marker")
+      }
+    }
+  }
+
   func markForeground() {
     queue.async { [self] in
-      guard isRecording else { return }
-      FileManager.default.createFile(atPath: marker.path, contents: Data(build.utf8))
+      isForeground = true
+      writeForegroundMarker()
     }
   }
 
   /// `waits` only at termination, where an async removal might never run.
   func markBackground(waits: Bool = false) {
     let leave: @Sendable () -> Void = { [self] in
+      isForeground = false
       // The next event may never come: what's waiting goes now.
       write()
       Self.removeItem(marker, label: "foreground marker")
     }
     if waits { queue.sync(execute: leave) } else { queue.async(execute: leave) }
+  }
+
+  private func writeForegroundMarker() {
+    guard isRecording, isForeground else { return }
+    FileManager.default.createFile(atPath: marker.path, contents: Data(build.utf8))
   }
 
   private func followApplicationState() {
@@ -263,6 +287,20 @@ nonisolated final class DiagnosticsJournal: @unchecked Sendable {
     observers.append(center.addObserver(forName: .init("UIApplicationWillTerminateNotification"), object: nil, queue: nil) { [weak self] _ in
       self?.markBackground(waits: true)
     })
+    let active = Self.isApplicationActive()
+    queue.async { [self] in
+      isForeground = active
+      writeForegroundMarker()
+    }
+  }
+
+  private static func isApplicationActive() -> Bool {
+    if Thread.isMainThread {
+      return MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
+    }
+    return DispatchQueue.main.sync {
+      MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
+    }
   }
 
   private func rotate() {

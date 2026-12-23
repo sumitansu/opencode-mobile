@@ -462,7 +462,7 @@ final class ImagePasteTextView: UITextView, UITextDropDelegate {
   var commandReturnHandler: (() -> Void)?
   var nonSendNewlineHandler: ((String) -> Void)?
   var dropTargetedHandler: ((Bool) -> Void)?
-  private var isPerformingNonSendEdit = false
+  private(set) var isPerformingNonSendEdit = false
   private var didNotifyNonSendNewline = false
   weak var autocompleteBridge: ComposerAutocompleteTextBridge?
   fileprivate var isPublishingText = false

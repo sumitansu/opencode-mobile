@@ -459,6 +459,7 @@ private struct HiddenUnderFloatingCall: ViewModifier {
         $0.opacity(isHidden ? 0 : 1)
       }
       .allowsHitTesting(!isHidden)
+      .accessibilityHidden(isHidden)
   }
 }
 

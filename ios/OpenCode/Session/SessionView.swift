@@ -162,6 +162,8 @@ struct SessionView: View {
   @State var recentPeek = RecentPhotoPeek()
   /// The composer's frame and column for the resting orb's room (`orbClearance`).
   @State var orbGeometry = OrbClearanceGeometry()
+  /// Whether the floating call's card or sheet covers the composer (`floatingCallCovers`).
+  @State var callCoverage = FloatingCallCoverage()
   /// One Picker: the composer's glass grown into the model list.
   @State var onePicker = OnePickerController()
   /// The message field taking the keyboard back as the model list folds.
@@ -400,6 +402,7 @@ struct SessionView: View {
     .onChange(of: resolvedHeader) { diagnostics.recordHeader(headerEnvironment, resolvedHeader) }
     .sheet(item: activeSheetPicker, onDismiss: {
       store.send(.projectPickerDismissed)
+      if store.activePicker == .model { store.activePicker = nil }
       sessionSheetDismissing = false
       if sheetRestoresFocus {
         sheetRestoresFocus = false

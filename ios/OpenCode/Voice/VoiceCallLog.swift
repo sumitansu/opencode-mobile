@@ -64,7 +64,7 @@ nonisolated struct VoiceCallLog: Codable, Equatable, Identifiable, Sendable {
     maxFieldBytes: Int = 4_000
   ) -> VoiceCallLog {
     var copy = self
-    let nowT = max(duration, date.timeIntervalSince(startedAt))
+    let nowT = endedAt.map { duration } ?? max(duration, date.timeIntervalSince(startedAt))
     let cutoff = max(0, nowT - window)
     copy.spans = spans
       .filter { ($0.end ?? nowT) >= cutoff }

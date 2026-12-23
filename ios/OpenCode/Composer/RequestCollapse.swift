@@ -76,6 +76,14 @@ nonisolated final class RequestPanelGesture {
   /// The fold is springing to neither end: a finger may catch it either way.
   var isMidway: Bool { presented > 0.01 && presented < 0.99 }
 
+  /// Dock scroll regions currently scrolled away from their top. On iOS 17 a
+  /// downward drag there belongs to the list, not the fold.
+  private var scrolledRegions: Set<String> = []
+  var hasScrolledContent: Bool { !scrolledRegions.isEmpty }
+  func setScrolled(_ id: String, _ scrolled: Bool) {
+    if scrolled { scrolledRegions.insert(id) } else { scrolledRegions.remove(id) }
+  }
+
   /// The docked request changed or went: no drag or settle carries over.
   func reset() {
     isTracking = false
@@ -302,12 +310,15 @@ extension View {
     if #available(iOS 18.0, *) {
       self.gesture(RequestCollapseGesture(isCollapsed: isCollapsed, gesture: gesture, onChange: onChange))
     } else {
+      // iOS 17 fallback: a scrolled dock list scrolls back to its top
+      // instead of folding the panel.
       self.simultaneousGesture(
         DragGesture(minimumDistance: 6)
           .onChanged { value in
             let dx = value.translation.width
             let dy = value.translation.height
             guard abs(dy) > abs(dx) * 1.2, isCollapsed ? dy < 0 : dy > 0 else { return }
+            if gesture.hasScrolledContent { return }
             onChange(.changed, dy, 0)
           }
           .onEnded { value in

@@ -304,7 +304,7 @@ nonisolated struct WispOrbSim {
     u.grid = [cols, tuning.dotPitch, radius, maxNormR * maxNormR]
     u.clock = [Float(timeAcc.truncatingRemainder(dividingBy: 3600)), Float(phaseAcc.truncatingRemainder(dividingBy: Double(WispOrb.tau) * 512)), cometAngle, ignition]
     u.levels = [userVoice.level, agentVoice.level, userVoice.kick, agentVoice.kick]
-    u.mixA = [mix.sleep, mix.comet, mix.think, 0]
+    u.mixA = [mix.sleep, mix.comet, mix.think, mix.think]
     u.mixB = [mix.confirm, mix.muted, 0, 0]
     u.tintBase = SIMD4(tintBase, reduceMotion ? 1 : 0)
     u.tintCore = SIMD4(tintCore, pourActive ? pourProgress : -1)

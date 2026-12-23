@@ -33,13 +33,21 @@ final class PromotionTrace {
     self.sample = sample
   }
 
+  deinit {
+    link?.invalidate()
+    link = nil
+  }
+
   /// Where everything is drawn now (the motion's first pose), then every
   /// frame for a second.
   func start() {
     startedAt = CACurrentMediaTime()
     record(at: startedAt)
     link = DisplayLinkTarget.link { [weak self] link in
-      guard let self else { return }
+      guard let self else {
+        link.invalidate()
+        return
+      }
       // Presentation is computed for the moment it's read, which a late
       // callback puts after the frame's timestamp: stamp it with that.
       let now = CACurrentMediaTime()

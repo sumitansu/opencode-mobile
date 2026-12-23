@@ -48,7 +48,6 @@ nonisolated struct AutocompleteSimulation: Equatable, Sendable {
   var contentInScheduledAt: Double?
 
   var flights: [ChipFlight] = []
-  var landedChipIDs: Set<UUID> = []
 
   init(params: AutocompleteParameters = AutocompleteParameters()) {
     self.params = params
@@ -628,7 +627,6 @@ nonisolated struct AutocompleteSimulation: Equatable, Sendable {
     ha.snap(0)
 
     if params.reducedMotion {
-      landedChipIDs.insert(chip.id)
       close()
       return
     }
@@ -741,9 +739,7 @@ nonisolated struct AutocompleteSimulation: Equatable, Sendable {
       let d0 = fl.initialDistance ?? max(1, left)
       fl.initialDistance = d0
       fl.progress = Self.clamp(1 - left / d0, fl.progress, 1)
-      if fl.x.isStill(eps: 0.3) && fl.y.isStill(eps: 0.3) && fl.w.isStill(eps: 0.3) && fl.h.isStill(eps: 0.3) {
-        landedChipIDs.insert(fl.chipID)
-      } else {
+      if !(fl.x.isStill(eps: 0.3) && fl.y.isStill(eps: 0.3) && fl.w.isStill(eps: 0.3) && fl.h.isStill(eps: 0.3)) {
         remainingFlights.append(fl)
       }
     }

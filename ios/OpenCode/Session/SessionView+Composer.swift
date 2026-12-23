@@ -69,6 +69,7 @@ extension SessionView {
         .openCodeOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
           scrollEdgeBridge.composerFrame = frame
           photoFlights.composer(frame)
+          syncComposerAutocomplete(state: store.autocomplete)
         }
     }
       .frame(maxWidth: .infinity)

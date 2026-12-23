@@ -275,6 +275,7 @@ extension TranscriptListViewController {
     visit.ride.reset()
     guard !visit.growths.isEmpty else { return }
     let items = Array(visit.growths.keys)
+    for (item, growth) in visit.growths { visit.settledHeights[item] = growth.target }
     visit.growths = [:]
     visit.growthEdges = [:]
     imageRowGrowth.values.forEach { $0.settle() }
@@ -299,6 +300,7 @@ extension TranscriptListViewController {
       finishGrowths()
       return [:]
     }
+    for (item, growth) in visit.growths { visit.settledHeights[item] = growth.target }
     let drawn = Dictionary(uniqueKeysWithValues: cells.compactMap { item, _ in visit.growths[item].map { (item, $0.height) } })
     visit.ride.reset()
     visit.growths = [:]

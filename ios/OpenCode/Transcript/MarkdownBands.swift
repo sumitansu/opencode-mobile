@@ -192,7 +192,7 @@ struct MarkdownTable: View {
     ) {
       GridRow {
         ForEach(Array(header.enumerated()), id: \.offset) { column, cell in
-          self.cell(cell, isHeader: true).selectableTranscriptText(part: Self.part(row: 0, column: column), selectableAlone: false)
+          self.cell(cell, isHeader: true).selectableTranscriptText(part: Self.part(row: 0, column: column))
         }
       }
       ruleSlot(0)
@@ -200,7 +200,7 @@ struct MarkdownTable: View {
         if index > 0 { ruleSlot(index) }
         GridRow {
           ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
-            self.cell(cell, isHeader: false).selectableTranscriptText(part: Self.part(row: index + 1, column: column), selectableAlone: false)
+            self.cell(cell, isHeader: false).selectableTranscriptText(part: Self.part(row: index + 1, column: column))
           }
         }
       }
@@ -228,8 +228,11 @@ struct MarkdownTable: View {
     CappedWidthLayout(maxWidth: 220) {
       Group {
         if InlineMath.contains(text) {
-          InlineMath.text(style.styled(text, tonesBody: false), fontSize: InlineMath.fontSize(.subheadline, dynamicTypeSize))
+          let styled = style.styled(text, tonesBody: false)
+          let presented = SessionLinkText.present(styled, targets: sessionLinks.targets)?.text ?? styled
+          InlineMath.text(presented, fontSize: InlineMath.fontSize(.subheadline, dynamicTypeSize))
             .accessibilityLabel(InlineMath.spoken(text))
+            .sessionChips(presented)
         } else {
           let styled = style.styled(text, tonesBody: false)
           if let shown = SessionLinkText.present(styled, targets: sessionLinks.targets)?.text {

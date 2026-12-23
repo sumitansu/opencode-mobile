@@ -579,6 +579,20 @@ extension LiveCallCoordinator {
     }
   }
 
+  /// Requeue the unsent tail of a chunked spoken directive, each chunk sent as
+  /// a plain instructions append on retry (no re-chunking or duplicate prefix).
+  private func requeueSpokenChunks(_ chunks: ArraySlice<String>, of append: PendingAppend, failedOn socketID: Int) {
+    let remaining = chunks.map { chunk -> PendingAppend in
+      var next = append
+      next.kind = .instructions
+      next.delegationID = nil
+      next.content = chunk
+      next.origin = nil
+      return next
+    }
+    requeue(remaining, failedOn: socketID)
+  }
+
   private func deliveryNote(for append: PendingAppend) -> String? {
     guard append.kind != .commentary || append.enqueuedAt == nil else { return nil }
     let now = clock.now()
@@ -626,12 +640,27 @@ extension LiveCallCoordinator {
        config?.unboundSpeechUsesInstructions == true {
       let directive = Self.spokenDirectiveContent(append.content)
       guard !directive.isEmpty else { return }
-      for chunk in LiveContentChunker.chunks(directive) {
+      guard let socketID = active?.id else {
+        throw RealtimeClientError.closed("The voice connection changed.")
+      }
+      let chunks = LiveContentChunker.chunks(directive)
+      for (index, chunk) in chunks.enumerated() {
+        guard let current = active, current.id == socketID, current.ready, current.attached else {
+          if index == 0 { throw RealtimeClientError.closed("The voice connection changed.") }
+          requeueSpokenChunks(chunks[index...], of: append, failedOn: socketID)
+          return
+        }
         let eventID = nextEventID(LiveAppendKind.instructions.rawValue)
-        try await connection.sendControl(
-          .appendInstructions(eventID: eventID, delegationID: nil, content: chunk),
-          named: "live.append"
-        )
+        do {
+          try await connection.sendControl(
+            .appendInstructions(eventID: eventID, delegationID: nil, content: chunk),
+            named: "live.append"
+          )
+        } catch {
+          if index == 0 { throw error }
+          requeueSpokenChunks(chunks[index...], of: append, failedOn: socketID)
+          return
+        }
       }
       lastCommentarySentAt = clock.now()
       if append.origin == nil { results.record(append.content) }

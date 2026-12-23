@@ -1093,8 +1093,9 @@ struct AppFeature {
     case .draft: nil
     }
     if let sessionID, !home.sessions.contains(where: { $0.id == sessionID }) {
-      var fetching = action
-      fetching.serverKey = SessionDirectory.serverKey(for: home.server.persistenceID)
+      var pendingAction = action
+      pendingAction.serverKey = SessionDirectory.serverKey(for: home.server.persistenceID)
+      let fetching = pendingAction
       let server = home.server
       return .run { send in
         do throws(OpenCodeClientError) {

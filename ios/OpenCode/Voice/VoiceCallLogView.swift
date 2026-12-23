@@ -188,7 +188,7 @@ struct VoiceCallReplayView: View {
         let end = span.end ?? span.start
         let full = CGRect(x: Self.x(span.start), y: y + 6, width: max(4, Self.x(end - span.start)), height: Self.rowHeight - 12)
         guard full.intersects(globalViewport) else { continue }
-        let local = full.offsetBy(dx: -tileStartX)
+        let local = full.offsetBy(dx: -tileStartX, dy: 0)
         let color = Self.color(track)
         // The whole span faintly, and the played part solid: it fills in.
         canvas.fill(Path(roundedRect: local, cornerRadius: 5), with: .color(color.opacity(0.18)))

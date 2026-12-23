@@ -3,7 +3,7 @@ import Foundation
 
 /// Converts a server-supplied `Double` to `Int` without trapping on
 /// out-of-range or non-finite values (e.g. `"exit": 1e300`).
-private func clampedInt(_ value: Double) -> Int? {
+nonisolated private func clampedInt(_ value: Double) -> Int? {
   guard value.isFinite else { return nil }
   return Int(exactly: value.rounded()) ?? (value > 0 ? Int.max : Int.min)
 }

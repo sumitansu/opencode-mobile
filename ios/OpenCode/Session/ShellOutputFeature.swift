@@ -238,6 +238,22 @@ struct ShellOutputFeature {
     }
   }
 
+  /// Runs one poll request with the client's retry policy turned off: the
+  /// loop owns its own backoff. Keeps the typed client error.
+  nonisolated private static func pollOnce<T: Sendable>(
+    _ operation: @Sendable () async throws -> T
+  ) async throws(OpenCodeClientError) -> T {
+    do {
+      return try await NetworkRetry.$policy.withValue(.once) {
+        try await operation()
+      }
+    } catch let error as OpenCodeClientError {
+      throw error
+    } catch {
+      throw OpenCodeClientError(message: "The server request failed")
+    }
+  }
+
   /// Status first, then every byte up to the capture's current size: output
   /// read after an exit is complete. Repeats while the command runs.
   private func poll(_ state: State) -> Effect<Action> {
@@ -252,7 +268,7 @@ struct ShellOutputFeature {
       while !Task.isCancelled {
         do throws(OpenCodeClientError) {
           if cursor == nil {
-            let probe = try await NetworkRetry.$policy.withValue(.once) {
+            let probe = try await Self.pollOnce {
               try await openCodeClient.shellOutput(server, directory, id, Self.endOfCapture, 1)
             }
             shellOutputMeter.record(id, probe.size)
@@ -261,14 +277,14 @@ struct ShellOutputFeature {
             cursor = start
           }
           if isRunning {
-            let shell = try await NetworkRetry.$policy.withValue(.once) {
+            let shell = try await Self.pollOnce {
               try await openCodeClient.shell(server, directory, id)
             }
             await send(.statusReceived(shell))
             isRunning = shell.status == .running
           }
           while let current = cursor {
-            let page = try await NetworkRetry.$policy.withValue(.once) {
+            let page = try await Self.pollOnce {
               try await openCodeClient.shellOutput(server, directory, id, current, Self.pageBytes)
             }
             // The shell glyph's rate: the capture's size as each read finds it.

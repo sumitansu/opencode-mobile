@@ -126,6 +126,37 @@ public enum Validator {
             }
         }
 
+        for target in project.targets where target.role == .application {
+            let hostBundleID = target.bundleID ?? "\(project.bundleIDPrefix).\(target.name)"
+            for watchName in target.embeddedWatchApps {
+                guard let watch = targetsByName[watchName] else {
+                    diags.append(Diagnostic(
+                        code: "unknown-embedded-watch-app",
+                        target: target.name,
+                        message: "App '\(target.name)' embeds unknown watch app '\(watchName)'."
+                    ))
+                    continue
+                }
+                let watchBundleID = watch.bundleID ?? "\(project.bundleIDPrefix).\(watch.name)"
+                if !watchBundleID.hasPrefix(hostBundleID + ".") {
+                    diags.append(Diagnostic(
+                        code: "watch-bundle-id-prefix",
+                        target: watch.name,
+                        message: "Watch app '\(watch.name)' bundle ID '\(watchBundleID)' must start with host app '\(target.name)' bundle ID '\(hostBundleID).'."
+                    ))
+                }
+                guard case .watchOS = watch.platform else {
+                    diags.append(Diagnostic(
+                        code: "watch-target-platform",
+                        target: watch.name,
+                        message: "Watch app '\(watch.name)' must target watchOS."
+                    ))
+                    continue
+                }
+                embeddedInApp[watchName] = target.name
+            }
+        }
+
         for target in project.targets where target.role == .appExtension {
             if embeddedInApp[target.name] == nil {
                 diags.append(Diagnostic(

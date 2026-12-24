@@ -145,6 +145,26 @@ let openCodeWidgets = ExtensionTarget(
         <> appStoreConditions
 )
 
+// MARK: - Apple Watch App
+
+let openCodeWatch = AppTarget(
+    "OpenCodeWatch",
+    platform: .watchOS("10.0"),
+    bundleID: "ai.opencode.mobilecode.watchkitapp",
+    sources: [
+        .folder("OpenCodeWatch", excludes: ["**/AGENTS.md"]),
+        .file("OpenCode/Core/ServerID.swift"),
+        .file("OpenCode/Core/SyncCompat.swift"),
+        .file("OpenCode/Core/KeychainStorage.swift"),
+        .file("OpenCode/Server/OpenCodeServer.swift"),
+        .file("OpenCode/System/Watch/WatchSyncPayload.swift"),
+    ],
+    infoPlist: .file("OpenCodeWatch/Info.plist"),
+    settings: signing
+        <> versioning
+        <> .swift(.v5)
+)
+
 // MARK: - Host Application
 
 var openCode = AppTarget(
@@ -168,6 +188,7 @@ var openCode = AppTarget(
         runeKit.product("RuneSVGKit"),
     ] + (appStore ? [] : [scrawlKit.product()]),
     embed: [openCodeShare, openCodeWidgets, openCodeNotifications],
+    embedWatchApps: [openCodeWatch],
     entitlements: .file(
         "OpenCode/OpenCode.entitlements",
         asserting: [
@@ -382,6 +403,12 @@ let openCodeScheme = Scheme(
     testPlans: [.init("TestPlans/Unit.xctestplan", default: true)]
 )
 
+let openCodeWatchScheme = Scheme(
+    "OpenCodeWatch",
+    build: [openCodeWatch],
+    launch: openCodeWatch
+)
+
 let openCodeApprovalsScheme = Scheme(
     "OpenCodeApprovals",
     build: [openCode],
@@ -423,10 +450,11 @@ keelExport(
             openCodeShare,
             openCodeNotifications,
             openCodeWidgets,
+            openCodeWatch,
             openCodeTests,
             openCodeUITests,
         ],
-        schemes: [openCodeScheme, openCodeApprovalsScheme],
+        schemes: [openCodeScheme, openCodeWatchScheme, openCodeApprovalsScheme],
         xcodeCloud: XcodeCloudManifest(
             id: "afedb38f-0de5-4aaf-b0fe-8d905c84688d",
             targets: [

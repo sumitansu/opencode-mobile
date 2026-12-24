@@ -397,6 +397,37 @@ public enum PBXProjEmitter {
                 phaseRefs.append("\t\t\t\t\(embedPhaseID) /* Embed Foundation Extensions */,")
             }
 
+            if !target.embeddedWatchApps.isEmpty {
+                let embedPhaseID = ids.id(for: "PBXCopyFilesBuildPhase:\(target.name):EmbedWatchContent")
+                var embedFiles: [String] = []
+                for watchName in target.embeddedWatchApps {
+                    guard let watchProd = productRefByTarget[watchName] else { continue }
+                    let bfID = ids.id(for: "PBXBuildFile:\(target.name):EmbedWatch:\(watchName)")
+                    buildFiles.append((
+                        bfID,
+                        "\t\t\(bfID) /* \(watchProd.fullName) in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = \(watchProd.id) /* \(watchProd.fullName) */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };"
+                    ))
+                    embedFiles.append("\t\t\t\t\(bfID) /* \(watchProd.fullName) in Embed Watch Content */,")
+                }
+                copyFilesPhases.append((
+                    embedPhaseID,
+                    """
+                    \t\t\(embedPhaseID) /* Embed Watch Content */ = {
+                    \t\t\tisa = PBXCopyFilesBuildPhase;
+                    \t\t\tbuildActionMask = 2147483647;
+                    \t\t\tdstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+                    \t\t\tdstSubfolderSpec = 16;
+                    \t\t\tfiles = (
+                    \(embedFiles.joined(separator: "\n"))
+                    \t\t\t);
+                    \t\t\tname = "Embed Watch Content";
+                    \t\t\trunOnlyForDeploymentPostprocessing = 0;
+                    \t\t};
+                    """
+                ))
+                phaseRefs.append("\t\t\t\t\(embedPhaseID) /* Embed Watch Content */,")
+            }
+
             // 6f. Post-build scripts
             for (idx, script) in target.postBuildScripts.enumerated() {
                 let spID = ids.id(for: "PBXShellScriptBuildPhase:\(target.name):post:\(idx):\(script.name)")
@@ -1007,6 +1038,8 @@ public enum PBXProjEmitter {
             case .macOS:
                 base["COMBINE_HIDPI_IMAGES"] = .scalar("YES")
                 base["LD_RUNPATH_SEARCH_PATHS"] = .array(["$(inherited)", "@executable_path/../Frameworks"])
+            case .watchOS:
+                base["LD_RUNPATH_SEARCH_PATHS"] = .array(["$(inherited)", "@executable_path/Frameworks"])
             }
         case .appExtension:
             base["SKIP_INSTALL"] = .scalar("YES")
@@ -1023,6 +1056,12 @@ public enum PBXProjEmitter {
                     "@executable_path/../Frameworks",
                     "@executable_path/../../../../Frameworks",
                 ])
+            case .watchOS:
+                base["LD_RUNPATH_SEARCH_PATHS"] = .array([
+                    "$(inherited)",
+                    "@executable_path/Frameworks",
+                    "@executable_path/../../Frameworks",
+                ])
             }
         case .unitTest:
             base["LD_RUNPATH_SEARCH_PATHS"] = .array([
@@ -1037,6 +1076,8 @@ public enum PBXProjEmitter {
                     base["TEST_HOST"] = .scalar("$(BUILT_PRODUCTS_DIR)/\(hostApp.effectiveProductName).app/\(hostApp.effectiveExecutableName)")
                 case .macOS:
                     base["TEST_HOST"] = .scalar("$(BUILT_PRODUCTS_DIR)/\(hostApp.effectiveProductName).app/Contents/MacOS/\(hostApp.effectiveExecutableName)")
+                case .watchOS:
+                    base["TEST_HOST"] = .scalar("$(BUILT_PRODUCTS_DIR)/\(hostApp.effectiveProductName).app/\(hostApp.effectiveExecutableName)")
                 }
             }
         case .uiTest:

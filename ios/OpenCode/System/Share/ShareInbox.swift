@@ -64,7 +64,10 @@ nonisolated extension ShareInboxClient: DependencyKey {
         }
       },
       publishCredentials: { credentials, keepsCallback in
-        queue.async { ShareCredentials.publish(credentials, to: store, keepsCallback: keepsCallback) }
+        queue.async {
+          ShareCredentials.publish(credentials, to: store, keepsCallback: keepsCallback)
+          WatchBridge.refresh()
+        }
       },
       removeTargets: { serverID in
         let serverKey = ShareConversation.serverKey(for: serverID)

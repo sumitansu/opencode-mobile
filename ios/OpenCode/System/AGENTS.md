@@ -8,6 +8,7 @@ Specs: [docs/system-integrations.md](../../docs/system-integrations.md), [docs/d
 - **Live Activities (`LiveActivity/`):** `VoiceCallActivity.swift`, `VoiceLiveActivityClient.swift`, `DictationActivity.swift`, `DictationLiveActivityClient.swift`, `SessionActivity.swift`, `SessionLiveActivityClient.swift` (Session Live Activity, Experimental).
 - **Share Extension handoff, dictation & sender (`Share/`):** `ShareComposition.swift`, `ShareConversation.swift`, `ShareCredentials.swift`, `ShareDictation.swift` (App Group dictation switch, PCM/RMS helpers and `@Observable` dictation controller), `ShareHandoff.swift` (models and the `Shares/` queue), `SharedImageEncoder.swift`, `ComposerFileStaging.swift`, `SharedItemLoader.swift`, `ShareInbox.swift`, `ShareSender.swift`, `ShareSuggestion.swift`.
 - **Push notifications & app badge (`Notifications/`):** `SessionNotifications.swift`, `AppBadgeLedger.swift`, `AppIconBadge.swift`.
+- **Watch bridge (`Watch/`):** `WatchSyncPayload.swift` (shared with the Watch target) and `WatchBridge.swift` (`@Dependency(\.watchBridge)`: WatchConnectivity credentials/session sync to the embedded `OpenCodeWatch` app).
 - **Does not belong here:** Extension-only UI controllers/views (`OpenCodeShare/`, `OpenCodeWidgets/`, `OpenCodeNotifications/`).
 
 ## Cross-target compilation rules (`Project.swift`)

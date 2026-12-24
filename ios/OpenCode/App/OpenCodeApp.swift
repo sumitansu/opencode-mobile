@@ -15,6 +15,7 @@ struct OpenCodeApp: App {
   @UIApplicationDelegateAdaptor(NotificationAppDelegate.self) private var appDelegate
   @Environment(\.scenePhase) private var scenePhase
   @Dependency(\.voiceCallLog) private var voiceCallLog
+  @Dependency(\.watchBridge) private var watchBridge
 
   static let store: StoreOf<AppFeature> = {
     LabMarks.mark("app_launch")
@@ -72,6 +73,10 @@ struct OpenCodeApp: App {
     _ = DrawerKeyboardMonitor.shared
     SceneWindows.install()
     AlertTextFields.install()
+    if !isTesting {
+      @Dependency(\.watchBridge) var watchBridge
+      watchBridge.start()
+    }
     if !isTesting {
       MetricKitClient.liveValue.start()
       SessionNotifications.shared.onOpen = { destination in
@@ -184,6 +189,10 @@ struct OpenCodeApp: App {
       SessionNavigationCommands()
     }
     .onChange(of: scenePhase) { _, phase in
+      if phase == .active {
+        watchBridge.refresh()
+        return
+      }
       guard phase == .background else { return }
       let voiceCallLog = voiceCallLog
       Task { await voiceCallLog.persistOpenCalls() }

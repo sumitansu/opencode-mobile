@@ -19,7 +19,7 @@ for runtime in "$KEEL_CACHE_DIR"/runtime/*/; do
   if [ -d "$runtime" ] && [ ! -e "${runtime}Keel.swiftmodule" ]; then rm -rf "$runtime"; fi
 done
 
-if command -v keel >/dev/null 2>&1; then
+if [ "${KEEL_USE_INSTALLED:-0}" = "1" ] && command -v keel >/dev/null 2>&1; then
   KEEL_BIN=$(command -v keel)
 else
   SRC_HASH=$(find "$KEEL_SRC" -name '*.swift' -print | LC_ALL=C sort | xargs cat | shasum -a 256 | cut -c1-16)

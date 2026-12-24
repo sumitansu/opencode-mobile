@@ -1,0 +1,55 @@
+name: Build Watch (CI)
+
+on:
+  push:
+    branches: [watch-support, watch-ci]
+  workflow_dispatch:
+
+concurrency:
+  group: build-watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+
+      - name: Skip Swift macro fingerprint prompts
+        run: defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
+
+      - name: Cache Xcode derived data
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: xcode-${{ runner.os }}-${{ hashFiles('ios/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            xcode-${{ runner.os }}-${{ hashFiles('ios/Package.resolved') }}-
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          scripts/ensure-project.sh check
+          scripts/ensure-project.sh
+          xcodebuild -resolvePackageDependencies -project OpenCode.xcodeproj -scheme OpenCode
+
+      - name: Build Watch app (watchOS Simulator)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project OpenCode.xcodeproj \
+            -scheme OpenCodeWatch \
+            -configuration Debug \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build

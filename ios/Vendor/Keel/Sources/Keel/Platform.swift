@@ -7,11 +7,13 @@ import Foundation
 public enum Platform: Sendable, Codable, Equatable, Hashable {
     case iOS(String, devices: DeviceFamily = .universal)
     case macOS(String)
+    case watchOS(String)
 
     public var name: String {
         switch self {
         case .iOS: "iOS"
         case .macOS: "macOS"
+        case .watchOS: "watchOS"
         }
     }
 
@@ -19,12 +21,13 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
         switch self {
         case .iOS: "IPHONEOS_DEPLOYMENT_TARGET"
         case .macOS: "MACOSX_DEPLOYMENT_TARGET"
+        case .watchOS: "WATCHOS_DEPLOYMENT_TARGET"
         }
     }
 
     public var deploymentVersion: String {
         switch self {
-        case let .iOS(version, _), let .macOS(version):
+        case let .iOS(version, _), let .macOS(version), let .watchOS(version):
             version
         }
     }
@@ -33,6 +36,7 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
         switch self {
         case .iOS: "iphoneos"
         case .macOS: "macosx"
+        case .watchOS: "watchos"
         }
     }
 
@@ -42,6 +46,8 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
             devices.pbxValue
         case .macOS:
             nil
+        case .watchOS:
+            "4"
         }
     }
 }

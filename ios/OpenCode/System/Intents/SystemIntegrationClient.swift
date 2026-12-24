@@ -254,9 +254,11 @@ nonisolated enum SystemIntegrationEffects {
         }
       }
       updateControls(directory)
+      WatchBridge.refresh()
       await setQuickActions(SystemQuickAction.items(for: server, voiceAvailable: voiceAvailable))
     case let .remove(key):
       await remove(key)
+      WatchBridge.refresh()
     }
   }
 

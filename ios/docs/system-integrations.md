@@ -130,6 +130,15 @@ feature”). It names nothing compiled out of the App Store build or behind Expe
 - `ControlsAndShortcutsTests`, `ControlsAndShortcutsUITests` (the sample needs simslim's
   `widgets` on; it skips otherwise).
 
+## Apple Watch app (`OpenCodeWatch`, `OpenCode/System/Watch/`)
+
+- A standalone watchOS 10+ SwiftUI app (`OpenCodeWatch`), embedded in the iPhone app as `Watch/OpenCodeWatch.app`, for Apple Watch SE and newer. The target compiles Foundation-only shared sources (`OpenCodeServer`, `ServerID`, `SyncCompat`, `KeychainStorage`, `WatchSyncPayload`) and its own compact V2 client (`WatchAPIClient`).
+- The iPhone's `WatchBridge` (`OpenCode/System/Watch/WatchBridge.swift`, `@Dependency(\.watchBridge)`) sends the current server credentials, session list and last-viewed session over WatchConnectivity (`updateApplicationContext`, plus a reply to the Watch's `credentials` request). It reads what Home already publishes: `ShareCredentialStore` and `SessionDirectory`. Source: `WatchSyncPayload.swift`.
+- The Watch stores the server in its own keychain (`ai.opencode.mobilecode.watch`), tries every saved address with `GET /api/info`, then talks to the OpenCode server directly with `URLSession` (Wi-Fi or cellular). It needs no phone relay for actions, and falls back to the cached session list when offline.
+- Four pages: **Chat** (transcript rows, live polling, Stop), **Reply** (`ComposerView`: text or `TextFieldLink` system dictation), **Requests** (permissions with Allow Once/Always/Deny, question and MCP forms, Dismiss), **Info** (agent state, subagents, background shells, running jobs, context window fill, model, session cost), and **Sessions** (recents, New Session, Change Model). Haptics use `WKInterfaceDevice`.
+- The Watch writes prompts under client-made `msg_` IDs and new sessions under `ses_` IDs, and posts to the same V2 routes as the iPhone app: `/api/session`, `/api/session/{id}/message`, `/api/session/{id}/prompt`, `/api/session/{id}/permission/{requestID}/reply`, `/api/session/{id}/form/{formID}/reply`, `/api/session/{id}/model`, `/api/permission/request`, `/api/form`, `/api/shell`, `/api/experimental/job`, `/api/model`.
+- `Project.swift` declares the watch app with `Platform.watchOS` and embeds it with `embedWatchApps`; `PBXProjEmitter` emits the `Embed Watch Content` copy phase (`dstSubfolderSpec = 16`). `scripts/ensure-project.sh` bootstraps the checked-in `Vendor/Keel` sources by default so the watch target is always understood.
+
 ## Share Sheet suggestions
 
 - Opening or sending to a session donates an outgoing `INSendMessageIntent` with

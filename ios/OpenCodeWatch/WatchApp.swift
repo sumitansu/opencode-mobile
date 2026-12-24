@@ -18,7 +18,7 @@ struct OpenCodeWatchApp: App {
 }
 
 struct RootView: View {
-  @StateObject private var model = WatchModel()
+  @StateObject private var model = WatchStore()
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
@@ -66,7 +66,7 @@ struct RootView: View {
 // MARK: - Shared pieces
 
 struct ConnectionPromptView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @State private var requesting = false
 
   var body: some View {

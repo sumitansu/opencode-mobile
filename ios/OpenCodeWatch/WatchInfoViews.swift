@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct InfoView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @State private var actionError: String?
 
   var body: some View {
@@ -226,7 +226,7 @@ struct InfoView: View {
 }
 
 struct SessionsView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @State private var errorMessage: String?
 
   var body: some View {
@@ -391,7 +391,7 @@ struct SessionRowView: View {
 }
 
 struct ModelPickerView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @Environment(\.dismiss) private var dismiss
   @State private var errorMessage: String?
   @State private var requested = false

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RequestsView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
 
   var body: some View {
     Group {
@@ -109,7 +109,7 @@ struct RequestSummaryRow: View {
 }
 
 struct PermissionRequestView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @Environment(\.dismiss) private var dismiss
   let request: WatchPermissionRequest
 
@@ -191,7 +191,7 @@ struct PermissionRequestView: View {
 }
 
 struct FormRequestView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @Environment(\.dismiss) private var dismiss
   let form: WatchFormRequest
 

@@ -3,7 +3,7 @@ import Foundation
 
 /// The Watch app's single source of truth: resolves the server, polls the
 /// active session, and performs every action the Watch can take.
-final class WatchModel: ObservableObject {
+final class WatchStore: ObservableObject {
   struct Info: Equatable {
     var state: WatchAgentState = .offline
     var subagentsTotal = 0

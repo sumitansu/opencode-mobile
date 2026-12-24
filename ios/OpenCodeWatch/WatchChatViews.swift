@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ChatView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @State private var actionError: String?
 
   var body: some View {
@@ -227,7 +227,7 @@ struct ChatRowView: View {
 }
 
 struct ComposerView: View {
-  @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var model: WatchStore
   @Environment(\.dismiss) private var dismiss
   @State private var text = ""
   @State private var errorMessage: String?

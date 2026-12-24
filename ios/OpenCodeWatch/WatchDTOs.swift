@@ -319,7 +319,7 @@ enum WatchFormValue: Equatable, Codable {
 struct WatchFormOption: Decodable, Equatable, Identifiable {
   var value: String
   var label: String
-  var description: String?
+  var description: String? = nil
   var id: String { value }
 }
 
@@ -444,6 +444,7 @@ struct WatchFormRequest: Decodable, Identifiable, Equatable {
     } else {
       metadata = nil
     }
+    locationDirectory = nil
   }
 
   var isQuestion: Bool { metadata?.kind == "question" }

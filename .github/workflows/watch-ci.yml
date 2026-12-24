@@ -25,6 +25,14 @@ jobs:
       - name: Skip Swift macro fingerprint prompts
         run: defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
 
+      - name: Restore Xcode derived data
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: xcode-${{ runner.os }}-${{ hashFiles('ios/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            xcode-${{ runner.os }}-${{ hashFiles('ios/Package.resolved') }}-
+
       - name: Generate Xcode project
         working-directory: ios
         run: |

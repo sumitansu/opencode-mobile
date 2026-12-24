@@ -105,7 +105,8 @@ struct WatchAPIClient {
   }
 
   func defaultDirectory() async -> String? {
-    guard let payload: WatchDefaultLocationDTO = try? await request(path: "/api/location") else { return nil }
+    let payload: WatchDefaultLocationDTO? = try? await request(path: "/api/location")
+    guard let payload else { return nil }
     let trimmed = payload.directory.trimmingCharacters(in: .whitespacesAndNewlines)
     return trimmed.isEmpty ? nil : trimmed
   }
@@ -326,7 +327,7 @@ struct WatchAPIClient {
   func modelCatalog(directory: String?) async throws -> [WatchModel] {
     let query = Self.locationQuery(directory)
     let models: WatchDataPayload<[WatchModelInfoDTO]> = try await request(path: "/api/model", query: query, timeout: 30)
-    let providers: WatchDataPayload<[WatchProviderDTO]>? = try? await request(path: "/api/provider", query: query, timeout: 10)
+    let providers = try? await request(WatchDataPayload<[WatchProviderDTO]>.self, path: "/api/provider", query: query, timeout: 10)
     var providerNames: [String: String] = [:]
     for provider in providers?.data ?? [] {
       let name = provider.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -387,8 +388,8 @@ struct WatchAPIClient {
         }
         if let error = message.error {
           let raw = error.message ?? ""
-          let human = raw.split(separator: "{").first.map(String.init)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+          let human = (raw.split(separator: "{").first.map(String.init) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
           let kind = error.type ?? "error"
           rows.append(.error(
             id: "\(message.id)-error",
@@ -418,8 +419,8 @@ struct WatchAPIClient {
       case "idle":
         if message.outcome == "failed", let error = message.error {
           let raw = error.message ?? ""
-          let human = raw.split(separator: "{").first.map(String.init)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+          let human = (raw.split(separator: "{").first.map(String.init) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
           rows.append(.error(id: "\(message.id)-idle-error", text: human.isEmpty ? "Run failed" : human))
         }
       default:

@@ -318,6 +318,7 @@ final class SessionPageStack: NSObject {
     }
     let top = pages[pages.count - 1]
     let width = card.bounds.width
+    topView.endEditing(true)
     let finish = takeOff(top, then: completion)
     guard animated, width > 0 else { return finish() }
     isPopping = true
@@ -378,6 +379,7 @@ final class SessionPageStack: NSObject {
   }
 
   private func remove(_ page: Page) {
+    page.host.view.endEditing(true)
     if cardScrim.superview === page.host.view {
       cardScrim.alpha = 0
       cardScrim.removeFromSuperview()

@@ -293,8 +293,13 @@ session handling.
   session.
 - `BrowserFeature` (in `SessionFeature.browser`) owns the visit; the `WKWebView` lives in
   `BrowserWebViews`, keyed by `pageID`, so a rebuilt view keeps history and scroll.
-  Leaving or replacing the session discards the page (`HomeFeature`'s `browser.pageID`
-  change).
+  Leaving or replacing the session discards the page (`HomeFeature` watches every root and
+  subagent browser `pageID`, so `.browser.close()` paths discard too). Discard waits for
+  `closeAllMediaPresentations` to finish and releases the web view on the main actor after
+  the pop transition: releasing it while WebKit is closing media crashes on iOS 26
+  (`VideoPresentationManagerProxy::callCloseCompletionHandlers`). KVO callbacks hop to
+  the main actor safely instead of assuming it, and a terminated content process only
+  reloads a page that is still open.
 - Navigation (`BrowserNavigationPolicy`): only public pages load, frames included; a
   tapped link to anything else goes to the system; script or redirect navigations to
   it are cancelled; downloads go to the system.

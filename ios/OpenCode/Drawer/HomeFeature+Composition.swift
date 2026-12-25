@@ -309,8 +309,8 @@ extension HomeFeature {
     effects: inout [Effect<Action>]
   ) {
     let old = oldBox.value
-    // A pushed subagent that leaves takes its page with it, and a recording
-    // still running there stops (its words wait in its parked composer).
+    // A pushed subagent that leaves takes its live recording with it (its
+    // words wait in its parked composer).
     let currentLeftovers = DetailWatchedValues.makeStackLeftovers(&state)
     if old.stackLeftovers != currentLeftovers {
       let remaining = Set(state.subagentStack.ids)
@@ -318,7 +318,7 @@ extension HomeFeature {
       if !gone.isEmpty {
         let dictation = dictation
         effects.append(.merge(
-          gone.compactMap(\.pageID).map { discardPage($0) } + gone.compactMap(\.livePress).map { press -> Effect<Action> in
+          gone.compactMap(\.livePress).map { press -> Effect<Action> in
             .run { _ in await dictation.cancel(press) }
           }
         ))
@@ -337,9 +337,15 @@ extension HomeFeature {
       }
     }
 
-    // A session replaced on screen or one that left takes its in-app browser page with it.
-    let currentPageID = state.sessionDetail?.browser.pageID
-    if old.browserPageID != currentPageID, let pageID = old.browserPageID {
+    // Any browser page that is no longer on the root screen or a pushed
+    // subagent is discarded: a session replaced on screen, a subagent that
+    // left, or a page closed directly (`.browser.close()`), not only through
+    // `BrowserFeature.closeTapped`.
+    var oldPages = Set(old.stackLeftovers.values.compactMap(\.pageID))
+    if let pageID = old.browserPageID { oldPages.insert(pageID) }
+    var livePages = Set(currentLeftovers.values.compactMap(\.pageID))
+    if let pageID = state.sessionDetail?.browser.pageID { livePages.insert(pageID) }
+    for pageID in oldPages.subtracting(livePages) {
       effects.append(discardPage(pageID))
     }
 

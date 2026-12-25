@@ -2,7 +2,7 @@ name: Build Watch (CI)
 
 on:
   push:
-    branches: [watch-support, watch-ci]
+    branches: [watch-support, watch-ci, fix-browser-crash]
   workflow_dispatch:
 
 concurrency:

@@ -65,6 +65,9 @@ final class BrowserWebViews {
 
   private lazy var dataStore = WKWebsiteDataStore.nonPersistent()
   private var entries: [UUID: Entry] = [:]
+  /// Web views whose page was closed are released on the main thread after
+  /// WebKit finishes closing media presentations and the stack's pop lands.
+  private var retiring: [WKWebView] = []
 
   private final class Entry {
     let webView: WKWebView
@@ -117,9 +120,9 @@ final class BrowserWebViews {
     scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
   }
 
-  func discard(_ id: UUID) {
+  func discard(_ id: UUID) async {
     guard let entry = entries.removeValue(forKey: id) else { return }
-    tearDown(entry)
+    await tearDown(entry)
   }
 
   nonisolated private struct RawPageRead: Sendable {
@@ -224,6 +227,7 @@ final class BrowserWebViews {
     configuration.mediaTypesRequiringUserActionForPlayback = .all
     configuration.defaultWebpagePreferences.preferredContentMode = .mobile
     let webView = WKWebView(frame: .zero, configuration: configuration)
+    delegate.webView = webView
     webView.navigationDelegate = delegate
     webView.uiDelegate = delegate
     // The back swipe is `BrowserPageContainer`'s: one gesture with the stack's rules.
@@ -235,45 +239,85 @@ final class BrowserWebViews {
     webView.isInspectable = true
 #endif
     let observations = [
-      webView.observe(\.title, options: [.new]) { [weak delegate] view, _ in
-        MainActor.assumeIsolated { delegate?.onEvent?(.titleChanged(view.title ?? "")) }
-      },
-      webView.observe(\.url, options: [.new]) { [weak delegate] view, _ in
-        MainActor.assumeIsolated {
-          guard let url = view.url else { return }
-          delegate?.onEvent?(.navigated(url: url, title: view.title ?? ""))
+      webView.observe(\.title, options: [.new]) { [weak delegate] _, _ in
+        Self.onMain { [weak delegate] in
+          guard let delegate, let view = delegate.webView, !delegate.isDiscarded else { return }
+          delegate.onEvent?(.titleChanged(view.title ?? ""))
         }
       },
-      webView.observe(\.canGoBack, options: [.new]) { [weak delegate] view, _ in
-        MainActor.assumeIsolated { delegate?.onEvent?(.canGoBackChanged(view.canGoBack)) }
+      webView.observe(\.url, options: [.new]) { [weak delegate] _, _ in
+        Self.onMain { [weak delegate] in
+          guard let delegate, let view = delegate.webView, !delegate.isDiscarded, let url = view.url else { return }
+          delegate.onEvent?(.navigated(url: url, title: view.title ?? ""))
+        }
       },
-      webView.observe(\.canGoForward, options: [.new]) { [weak delegate] view, _ in
-        MainActor.assumeIsolated { delegate?.onEvent?(.canGoForwardChanged(view.canGoForward)) }
+      webView.observe(\.canGoBack, options: [.new]) { [weak delegate] _, _ in
+        Self.onMain { [weak delegate] in
+          guard let delegate, let view = delegate.webView, !delegate.isDiscarded else { return }
+          delegate.onEvent?(.canGoBackChanged(view.canGoBack))
+        }
       },
-      webView.observe(\.isLoading, options: [.new]) { [weak delegate] view, _ in
-        MainActor.assumeIsolated { delegate?.onEvent?(.loadingChanged(view.isLoading)) }
+      webView.observe(\.canGoForward, options: [.new]) { [weak delegate] _, _ in
+        Self.onMain { [weak delegate] in
+          guard let delegate, let view = delegate.webView, !delegate.isDiscarded else { return }
+          delegate.onEvent?(.canGoForwardChanged(view.canGoForward))
+        }
+      },
+      webView.observe(\.isLoading, options: [.new]) { [weak delegate] _, _ in
+        Self.onMain { [weak delegate] in
+          guard let delegate, let view = delegate.webView, !delegate.isDiscarded else { return }
+          delegate.onEvent?(.loadingChanged(view.isLoading))
+        }
       },
     ]
     return Entry(webView: webView, delegate: delegate, observations: observations)
   }
 
-  private func tearDown(_ entry: Entry) {
+  /// KVO notifications for `WKWebView` state normally arrive on the main
+  /// thread; hop there safely if one arrives elsewhere instead of trapping.
+  nonisolated private static func onMain(_ body: @escaping @MainActor @Sendable () -> Void) {
+    if Thread.isMainThread {
+      MainActor.assumeIsolated { body() }
+    } else {
+      Task { @MainActor in body() }
+    }
+  }
+
+  private func tearDown(_ entry: Entry) async {
+    // Detach every callback first, so nothing from the closing page can
+    // message a store that has already closed it.
     entry.observations = []
+    entry.delegate.isDiscarded = true
     entry.delegate.onEvent = nil
     let webView = entry.webView
-    webView.pauseAllMediaPlayback(completionHandler: nil)
-    webView.closeAllMediaPresentations(completionHandler: nil)
-    webView.stopLoading()
     webView.navigationDelegate = nil
     webView.uiDelegate = nil
+    webView.stopLoading()
+
+    // Wait for WebKit to finish closing media presentations before the view
+    // can go away: releasing it while close is in flight crashes WebKit on
+    // iOS 26 (`VideoPresentationManagerProxy::callCloseCompletionHandlers`).
+    // Keep it alive regardless until the pop transition and process cleanup
+    // have run on the main actor.
+    let token = ObjectIdentifier(webView)
+    retiring.append(webView)
+    _ = await Self.awaitWithTimeout(timeout: .seconds(1)) { finish in
+      webView.closeAllMediaPresentations { finish(true) }
+    }
     // A page sliding off the stack keeps drawing until its view goes
     // (`BrowserWebViewHost.dismantleUIView` removes it then).
     if webView.window == nil { webView.removeFromSuperview() }
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(400))
+      self?.retiring.removeAll { ObjectIdentifier($0) == token }
+    }
   }
 
   private final class Delegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     var onEvent: ((BrowserFeature.Action) -> Void)?
     var sceneID: String?
+    weak var webView: WKWebView?
+    var isDiscarded = false
 
     private func currentSceneID(for webView: WKWebView?) -> String? {
       if let id = webView?.window?.windowScene?.session.persistentIdentifier {
@@ -356,6 +400,8 @@ final class BrowserWebViews {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+      // A closed page must not reload itself while it is being torn down.
+      guard !isDiscarded, onEvent != nil, webView.window != nil else { return }
       webView.reload()
     }
   }

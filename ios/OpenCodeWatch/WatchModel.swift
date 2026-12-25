@@ -404,6 +404,7 @@ final class WatchStore: ObservableObject {
       modelError = "Open the OpenCode iPhone app to connect a server"
       return
     }
+    guard !modelsLoading else { return }
     guard let client = await resolveClient() else {
       modelError = "Couldn’t reach the OpenCode server"
       return

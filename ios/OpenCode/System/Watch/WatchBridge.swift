@@ -56,7 +56,7 @@ nonisolated private final class WatchBridgeSession: NSObject, WCSessionDelegate,
     do {
       try session.updateApplicationContext([WatchSyncPayload.contextKey: data])
     } catch {
-      AppLog.app.debug("Watch sync context skipped: \(error.localizedDescription)")
+      AppLog.app.debug("Watch sync context skipped: code=\((error as NSError).code)")
     }
   }
 
@@ -103,7 +103,7 @@ nonisolated private final class WatchBridgeSession: NSObject, WCSessionDelegate,
     error: Error?
   ) {
     if let error {
-      AppLog.app.debug("Watch link activation error: \(error.localizedDescription)")
+      AppLog.app.debug("Watch link activation error: code=\((error as NSError).code)")
     }
     guard activationState == .activated else { return }
     refresh()

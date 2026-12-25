@@ -36,7 +36,6 @@ struct RootView: View {
       .tabItem {
         Label("Requests", systemImage: "questionmark.bubble.fill")
       }
-      .badge(model.info.pendingCount)
 
       NavigationStack {
         InfoView()

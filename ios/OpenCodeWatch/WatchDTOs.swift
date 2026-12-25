@@ -172,6 +172,8 @@ struct WatchTokensPayload: Decodable, Equatable {
     var read: Double = 0
     var write: Double = 0
 
+    init() {}
+
     init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       read = (try? container.decodeIfPresent(Double.self, forKey: .read)) ?? 0

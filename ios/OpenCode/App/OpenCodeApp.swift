@@ -74,8 +74,8 @@ struct OpenCodeApp: App {
     SceneWindows.install()
     AlertTextFields.install()
     if !isTesting {
-      @Dependency(\.watchBridge) var watchBridge
-      watchBridge.start()
+      @Dependency(\.watchBridge) var bridge
+      bridge.start()
     }
     if !isTesting {
       MetricKitClient.liveValue.start()

@@ -227,11 +227,6 @@ struct FormRequestView: View {
               get: { answers[field.key] },
               set: { newValue in
                 answers[field.key] = newValue
-                if let current = newValue {
-                  customText[field.key] = textValue(current)
-                } else {
-                  customText[field.key] = ""
-                }
                 errorMessage = nil
               }
             ),
@@ -411,8 +406,18 @@ struct FormFieldView: View {
       set: { newText in
         customText = newText
         switch field.type {
-        case .string, .multiselect:
+        case .string:
           value = newText.trimmedNonEmpty.map { .string($0) }
+        case .multiselect:
+          let known = Set((field.options ?? []).map(\.value))
+          var current = Set<String>()
+          if case let .strings(values) = value {
+            current.formUnion(values.filter(known.contains))
+          }
+          if let custom = newText.trimmedNonEmpty {
+            current.insert(custom)
+          }
+          value = current.isEmpty ? nil : .strings(Array(current))
         case .number, .integer:
           value = WatchFormValue.typed(newText)
         default:

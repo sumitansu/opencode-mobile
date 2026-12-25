@@ -352,6 +352,7 @@ struct WatchFormField: Decodable, Equatable, Identifiable {
   var required: Bool?
   var when: [WatchFormCondition]?
   var format: String?
+  var pattern: String?
   var minLength: Int?
   var maxLength: Int?
   var options: [WatchFormOption]?
@@ -364,7 +365,7 @@ struct WatchFormField: Decodable, Equatable, Identifiable {
   var defaultValue: WatchFormValue?
 
   private enum CodingKeys: String, CodingKey {
-    case key, type, title, description, required, when, format
+    case key, type, title, description, required, when, format, pattern
     case minLength, maxLength, options, custom, minimum, maximum, minItems, maxItems, url
     case defaultValue = "default"
   }

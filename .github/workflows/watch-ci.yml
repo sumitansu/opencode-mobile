@@ -60,7 +60,7 @@ jobs:
           xcodebuild \
             -project OpenCode.xcodeproj \
             -scheme OpenCode \
-            -configuration Debug \
+            -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \

@@ -434,27 +434,31 @@ final class WatchStore: ObservableObject {
     }
     let familyIDs = Set(family.map(\.id)).union([session.id])
 
-    do {
-      let pending = try await client.pendingRequests(directory: session.directory)
-      guard generation == refreshGeneration, !Task.isCancelled else { return }
-      permissions = pending.permissions.filter { familyIDs.contains($0.sessionID) }
-      forms = pending.forms.filter { $0.isGlobal || familyIDs.contains($0.sessionID) }
-    } catch {
-      if handleFetchError(error) { return }
-      guard generation == refreshGeneration else { return }
+    if !session.directory.isEmpty {
+      do {
+        let pending = try await client.pendingRequests(directory: session.directory)
+        guard generation == refreshGeneration, !Task.isCancelled else { return }
+        permissions = pending.permissions.filter { familyIDs.contains($0.sessionID) }
+        forms = pending.forms.filter { $0.isGlobal || familyIDs.contains($0.sessionID) }
+      } catch {
+        if handleFetchError(error) { return }
+        guard generation == refreshGeneration else { return }
+      }
     }
 
     var shellsCount = info.shellsRunning
-    do {
-      let shells = try await client.runningShells(directory: session.directory)
-      guard generation == refreshGeneration, !Task.isCancelled else { return }
-      shellsCount = shells.filter { shell in
-        guard let owner = shell.sessionID else { return true }
-        return familyIDs.contains(owner)
-      }.count
-    } catch {
-      if handleFetchError(error) { return }
-      guard generation == refreshGeneration else { return }
+    if !session.directory.isEmpty {
+      do {
+        let shells = try await client.runningShells(directory: session.directory)
+        guard generation == refreshGeneration, !Task.isCancelled else { return }
+        shellsCount = shells.filter { shell in
+          guard let owner = shell.sessionID else { return true }
+          return familyIDs.contains(owner)
+        }.count
+      } catch {
+        if handleFetchError(error) { return }
+        guard generation == refreshGeneration else { return }
+      }
     }
 
     var jobsCount = info.jobsRunning
@@ -504,7 +508,7 @@ final class WatchStore: ObservableObject {
     info = next
     lastRefreshed = Date()
 
-    if modelsDirectory != session.directory {
+      if !session.directory.isEmpty, modelsDirectory != session.directory, !(modelsLoading && modelsLoadingDirectory == session.directory) {
       Task { @MainActor in await self.loadModels(for: session.directory, force: false) }
     }
   }
@@ -567,6 +571,7 @@ final class WatchStore: ObservableObject {
       modelError = "Open the OpenCode iPhone app to connect a server"
       return
     }
+    if !force, modelsLoading, modelsLoadingDirectory == directory { return }
     guard let client = await resolveClient() else {
       modelError = "Couldn’t reach the OpenCode server"
       return

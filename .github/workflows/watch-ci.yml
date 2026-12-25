@@ -53,3 +53,22 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             build
+
+      - name: Build iOS app (iOS Simulator)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project OpenCode.xcodeproj \
+            -scheme OpenCode \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+          app=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Debug-iphonesimulator/OpenCode.app' -print -quit)
+          test -n "$app"
+          test -d "$app/Watch/OpenCodeWatch.app"
+          echo "Embedded Watch app: $app/Watch/OpenCodeWatch.app"

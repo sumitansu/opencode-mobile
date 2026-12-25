@@ -54,7 +54,6 @@ jobs:
             -project OpenCode.xcodeproj \
             -scheme OpenCode \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/OpenCode.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
@@ -80,6 +79,7 @@ jobs:
 
       - name: Package IPA
         run: |
+          test -d "$RUNNER_TEMP/OpenCode.xcarchive/Products/Applications/OpenCode.app/Watch/OpenCodeWatch.app"
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$RUNNER_TEMP/OpenCode.xcarchive/Products/Applications/OpenCode.app" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"

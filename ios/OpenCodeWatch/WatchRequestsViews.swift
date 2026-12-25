@@ -214,7 +214,7 @@ struct FormRequestView: View {
           HStack(alignment: .top, spacing: 5) {
             Image(systemName: "iphone")
               .font(.caption2)
-            Text("This step needs your iPhone. Dismiss it here, or finish it on your iPhone.")
+            Text("Finish the external step, mark it completed, then submit.")
               .font(.caption2)
               .fixedSize(horizontal: false, vertical: true)
           }
@@ -242,19 +242,17 @@ struct FormRequestView: View {
             .foregroundStyle(.red)
             .fixedSize(horizontal: false, vertical: true)
         }
-        if !form.hasExternalField {
-          Button {
-            submit()
-          } label: {
-            HStack(spacing: 4) {
-              if submitting { ProgressView() }
-              Text(submitting ? "Sending…" : "Submit")
-            }
-            .frame(maxWidth: .infinity)
+        Button {
+          submit()
+        } label: {
+          HStack(spacing: 4) {
+            if submitting { ProgressView() }
+            Text(submitting ? "Sending…" : "Submit")
           }
-          .buttonStyle(.borderedProminent)
-          .disabled(submitting)
+          .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.borderedProminent)
+        .disabled(submitting)
         Button(role: .destructive) {
           dismissForm()
         } label: {
@@ -360,14 +358,29 @@ struct FormFieldView: View {
       case .number, .integer:
         textEntry(placeholder: field.type == .integer ? "Whole number" : "Number")
       case .external:
-        HStack(alignment: .top, spacing: 5) {
-          Image(systemName: "iphone")
-            .font(.caption2)
-          Text("Finish this step on your iPhone")
-            .font(.caption2)
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 5) {
+          if let url = field.url {
+            Link(destination: url) {
+              Label("Open Link", systemImage: "arrow.up.right.square")
+                .font(.caption)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            }
+            .buttonStyle(.bordered)
+          }
+          Button {
+            value = .boolean(true)
+          } label: {
+            HStack(spacing: 5) {
+              Image(systemName: isExternalDone ? "checkmark.circle.fill" : "circle")
+                .font(.caption)
+              Text("Completed on iPhone")
+                .font(.caption)
+              Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+          }
+          .buttonStyle(.bordered)
         }
-        .foregroundStyle(.secondary)
       }
     }
     .padding(8)
@@ -419,7 +432,11 @@ struct FormFieldView: View {
           }
           value = current.isEmpty ? nil : .strings(Array(current))
         case .number, .integer:
-          value = WatchFormValue.typed(newText)
+          if let parsed = WatchFormValue.typed(newText), case .number = parsed {
+            value = parsed
+          } else {
+            value = nil
+          }
         default:
           value = newText.trimmedNonEmpty.map { .string($0) }
         }
@@ -428,14 +445,23 @@ struct FormFieldView: View {
     .font(.caption)
   }
 
+  private var isExternalDone: Bool {
+    if case .boolean(true) = value { return true }
+    return false
+  }
+
   private var bindingText: String {
+    if !customText.isEmpty { return customText }
     switch value {
     case let .string(text):
+      if let options = field.options, options.contains(where: { $0.value == text }) {
+        return ""
+      }
       return text
     case let .number(number):
       return String(format: "%.15g", number)
     default:
-      return customText
+      return ""
     }
   }
 
@@ -455,6 +481,7 @@ struct FormFieldView: View {
       }
       value = current.isEmpty ? nil : .strings(current)
     default:
+      customText = ""
       value = option.value.isEmpty ? nil : .string(option.value)
     }
   }

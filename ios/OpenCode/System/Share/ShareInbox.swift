@@ -82,6 +82,7 @@ nonisolated extension ShareInboxClient: DependencyKey {
           } else {
             legacySessionIDs = []
           }
+          WatchBridge.refresh()
           let markerURL = url.deletingLastPathComponent().appending(component: Self.legacySuggestionsMarkerName)
           let shouldWipeLegacy: Bool
           if !legacyWipeInFlight.value, !FileManager.default.fileExists(atPath: markerURL.path) {

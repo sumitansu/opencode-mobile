@@ -310,10 +310,18 @@ enum WatchFormValue: Equatable, Codable {
     }
   }
 
-  static func typed(_ text: String) -> WatchFormValue? {
-    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-    if let number = Double(trimmed), number.isFinite { return .number(number) }
+  static func typed(_ text: String, locale: Locale = .current) -> WatchFormValue? {
+    var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !value.isEmpty else { return nil }
+    let grouping = locale.groupingSeparator ?? ""
+    let decimal = locale.decimalSeparator ?? "."
+    if !grouping.isEmpty, value.contains(grouping) {
+      value = value.replacingOccurrences(of: grouping, with: "")
+    }
+    if decimal != "." {
+      value = value.replacingOccurrences(of: decimal, with: ".")
+    }
+    if let number = Double(value), number.isFinite { return .number(number) }
     return .string(text)
   }
 }
@@ -352,11 +360,12 @@ struct WatchFormField: Decodable, Equatable, Identifiable {
   var maximum: Double?
   var minItems: Int?
   var maxItems: Int?
+  var url: URL?
   var defaultValue: WatchFormValue?
 
   private enum CodingKeys: String, CodingKey {
     case key, type, title, description, required, when, format
-    case minLength, maxLength, options, custom, minimum, maximum, minItems, maxItems
+    case minLength, maxLength, options, custom, minimum, maximum, minItems, maxItems, url
     case defaultValue = "default"
   }
 
@@ -399,8 +408,19 @@ struct WatchFormField: Decodable, Equatable, Identifiable {
       if let minLength, text.count < minLength { return "Enter at least \(minLength) characters" }
       if let maxLength, text.count > maxLength { return "Enter no more than \(maxLength) characters" }
       if let options, custom != true, !options.contains(where: { $0.value == text }) { return "Choose an option" }
+      if let pattern, let regex = try? NSRegularExpression(pattern: pattern),
+         regex.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) == nil {
+        return "Invalid format"
+      }
       if format == "email", !text.contains("@") { return "Enter an email address" }
       if format == "uri", URL(string: text)?.scheme == nil { return "Enter a valid link" }
+      if format == "date",
+         text.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) == nil {
+        return "Enter a date as YYYY-MM-DD"
+      }
+      if format == "date-time", ISO8601DateFormatter().date(from: text) == nil {
+        return "Enter a valid date and time"
+      }
     case (.number, let .number(number)), (.integer, let .number(number)):
       guard number.isFinite else { return "Enter a number" }
       if let minimum, number < minimum { return "Too small" }
@@ -545,6 +565,7 @@ struct WatchJob: Equatable, Identifiable {
 
 struct WatchServerInfoDTO: Decodable {
   var version: String?
+  var pid: Int?
 }
 
 struct WatchDefaultLocationDTO: Decodable {

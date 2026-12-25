@@ -114,6 +114,22 @@ struct ChatView: View {
         Spacer(minLength: 0)
         StatusBadge(state: model.info.state)
       }
+      if let connectionError = model.connectionError {
+        HStack(spacing: 4) {
+          Image(systemName: "wifi.slash")
+            .font(.caption2)
+          Text(connectionError)
+            .font(.caption2)
+            .lineLimit(2)
+          Spacer(minLength: 0)
+          Button("Retry") {
+            Task { await model.refresh(full: true) }
+          }
+          .buttonStyle(.bordered)
+          .font(.caption2)
+        }
+        .foregroundStyle(.orange)
+      }
       if model.info.isWorking || model.info.pendingCount > 0 {
         HStack(spacing: 6) {
           if model.info.isWorking {

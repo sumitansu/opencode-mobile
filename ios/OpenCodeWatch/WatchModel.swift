@@ -57,6 +57,15 @@ final class WatchStore: ObservableObject {
   private var messagesNewestFirst: [WatchServerMessage] = []
   private var modelsDirectory: String?
   private var modelsCache: [String: [WatchModel]] = [:]
+  private var modelsLoadingDirectory: String?
+  private var modelLoadGeneration = 0
+  private var refreshGeneration = 0
+  private var pendingRefresh = false
+  private var pendingRefreshFull = false
+  private var knownParents: [String: String] = [:]
+  private var familyCache: [String: (sessions: [WatchSession], at: Date)] = [:]
+  private var pendingPrompt: (sessionID: String, text: String, id: String)?
+  private var pendingNewSession: (id: String, directory: String)?
 
   init() {
     stored = store.loadState()
@@ -128,45 +137,101 @@ final class WatchStore: ObservableObject {
 
   @MainActor
   private func apply(_ payload: WatchSyncPayload) {
-    var needsRefresh = false
+    if payload.clear {
+      clearServer()
+      return
+    }
+    var shouldRefresh = false
     if let incoming = payload.server {
       if server != incoming {
         server = incoming
-        resolvedServer = nil
-        client = nil
-        models = []
-        modelsDirectory = nil
-        modelsCache = [:]
-        messagesNewestFirst = []
-        rows = []
-        permissions = []
-        forms = []
-        needsRefresh = true
+        store.saveServer(incoming)
+        resetForServerChange()
+        shouldRefresh = true
       }
-      store.saveServer(incoming)
     }
     stored.serverKey = payload.serverKey
 
+    var phoneChanged = false
     if let phoneActive = payload.activeSessionID {
-      let phoneChanged = lastPhoneSessionID.map { $0 != phoneActive } ?? true
-      if activeSessionID == nil || phoneChanged {
+      let changed = lastPhoneSessionID.map { $0 != phoneActive } ?? true
+      if activeSessionID == nil || changed {
         activeSessionID = phoneActive
+        phoneChanged = true
       }
       lastPhoneSessionID = phoneActive
     }
 
-    if !payload.sessions.isEmpty {
+    if stored.sessions != payload.sessions || (sessions.isEmpty && !payload.sessions.isEmpty) {
       stored.sessions = payload.sessions
       if sessions.isEmpty {
-        sessions = payload.sessions.map {
-          WatchSession(id: $0.id, title: $0.title, directory: "", updatedAt: .distantPast)
+        sessions = payload.sessions.map { summary in
+          WatchSession(id: summary.id, title: summary.title, directory: "", updatedAt: .distantPast)
         }
       }
+      if phoneChanged { shouldRefresh = true }
     }
+    if phoneChanged { shouldRefresh = true }
     persist()
-    if needsRefresh || isActive {
+    if shouldRefresh {
       Task { @MainActor in await self.refresh(full: true) }
     }
+  }
+
+  @MainActor
+  private func resetForServerChange() {
+    refreshGeneration += 1
+    resolvedServer = nil
+    client = nil
+    sessions = []
+    activeSessionID = nil
+    activeSession = nil
+    activeSessionIDs = []
+    rows = []
+    transcriptRevision += 1
+    permissions = []
+    forms = []
+    models = []
+    modelsDirectory = nil
+    modelsCache = [:]
+    messagesNewestFirst = []
+    knownParents = [:]
+    familyCache = [:]
+    pendingPrompt = nil
+    pendingNewSession = nil
+    stored = WatchStoredState()
+    info = Info(state: .noSession)
+  }
+
+  @MainActor
+  private func clearServer() {
+    refreshGeneration += 1
+    server = nil
+    resolvedServer = nil
+    client = nil
+    sessions = []
+    activeSessionID = nil
+    activeSession = nil
+    activeSessionIDs = []
+    rows = []
+    transcriptRevision += 1
+    permissions = []
+    forms = []
+    models = []
+    modelsDirectory = nil
+    modelsCache = [:]
+    messagesNewestFirst = []
+    knownParents = [:]
+    familyCache = [:]
+    pendingPrompt = nil
+    pendingNewSession = nil
+    connectionError = nil
+    lastRefreshed = nil
+    info = Info(state: .noSession)
+    lastPhoneSessionID = nil
+    stored = WatchStoredState()
+    store.deleteServer()
+    store.saveState(stored)
   }
 
   private func persist() {
@@ -185,9 +250,11 @@ final class WatchStore: ObservableObject {
       return client
     }
     for candidate in base.candidateURLs {
+      if Task.isCancelled { return nil }
       let candidateServer = base.at(url: candidate)
       let probe = WatchAPIClient(server: candidateServer)
       if await probe.health() {
+        guard !Task.isCancelled else { return nil }
         let resolved = WatchAPIClient(server: candidateServer)
         resolvedServer = candidateServer
         client = resolved
@@ -202,13 +269,31 @@ final class WatchStore: ObservableObject {
 
   @MainActor
   private func note(_ error: Error) {
-    if let api = error as? WatchAPIError {
-      if api.isTransport {
-        client = nil
-        resolvedServer = nil
-        connectionError = api.message
-      }
+    guard let api = error as? WatchAPIError else { return }
+    if api.isTransport {
+      client = nil
+      resolvedServer = nil
+      connectionError = api.message
     }
+  }
+
+  /// Returns true when the refresh should stop: cancellation or a transport
+  /// failure (the next tick re-resolves the server).
+  @MainActor
+  private func handleFetchError(_ error: Error) -> Bool {
+    if error is CancellationError || Task.isCancelled { return true }
+    guard let api = error as? WatchAPIError else { return false }
+    if api.isTransport {
+      client = nil
+      resolvedServer = nil
+      connectionError = api.message
+      return true
+    }
+    if api.statusCode == 401 {
+      connectionError = api.message
+      return true
+    }
+    return false
   }
 
   // MARK: Polling
@@ -220,10 +305,26 @@ final class WatchStore: ObservableObject {
       info = Info(state: .noSession)
       return
     }
-    guard !isRefreshing else { return }
+    if isRefreshing {
+      pendingRefresh = true
+      pendingRefreshFull = pendingRefreshFull || full
+      return
+    }
     isRefreshing = true
-    defer { isRefreshing = false }
+    let generation = refreshGeneration
+    defer {
+      isRefreshing = false
+      if pendingRefresh {
+        pendingRefresh = false
+        let nextFull = pendingRefreshFull
+        pendingRefreshFull = false
+        if isActive {
+          Task { @MainActor in await self.refresh(full: nextFull) }
+        }
+      }
+    }
 
+    guard !Task.isCancelled else { return }
     guard let client = await resolveClient() else {
       if connectionError == nil {
         connectionError = "Couldn’t reach the OpenCode server"
@@ -231,27 +332,34 @@ final class WatchStore: ObservableObject {
       info.state = activeSessionID == nil ? .noSession : .offline
       return
     }
+    guard generation == refreshGeneration, !Task.isCancelled else { return }
     connectionError = nil
     pollCounter += 1
 
-    var activeIDs = Set<String>()
+    var fetchedActiveIDs: Set<String>?
     do {
-      activeIDs = try await client.activeSessionIDs()
-      activeSessionIDs = activeIDs
+      let ids = try await client.activeSessionIDs()
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
+      fetchedActiveIDs = ids
+      activeSessionIDs = ids
     } catch {
-      note(error)
+      if handleFetchError(error) { return }
+      guard generation == refreshGeneration else { return }
     }
+    let activeIDs = fetchedActiveIDs ?? activeSessionIDs
 
     if full || sessions.isEmpty || pollCounter % 4 == 0 {
       do {
         let list = try await client.rootSessions(limit: 50)
+        guard generation == refreshGeneration, !Task.isCancelled else { return }
         sessions = list
-        stored.sessions = list.prefix(60).map {
-          WatchSessionSummary(id: $0.id, title: $0.title, projectName: nil, isPinned: false)
+        stored.sessions = list.prefix(60).map { session in
+          WatchSessionSummary(id: session.id, title: session.title, projectName: nil, isPinned: false)
         }
         persist()
       } catch {
-        note(error)
+        if handleFetchError(error) { return }
+        guard generation == refreshGeneration else { return }
       }
     }
 
@@ -264,62 +372,102 @@ final class WatchStore: ObservableObject {
     if session == nil, let id = activeSessionID {
       do {
         let fetched = try await client.session(id: id)
+        guard generation == refreshGeneration, !Task.isCancelled else { return }
         session = fetched
         if !sessions.contains(where: { $0.id == id }) {
           sessions.insert(fetched, at: 0)
         }
       } catch {
-        note(error)
+        if handleFetchError(error) { return }
+        guard generation == refreshGeneration else { return }
       }
     }
+    guard generation == refreshGeneration, !Task.isCancelled else { return }
     activeSession = session
 
     guard let session else {
       rows = []
-      permissions = []
-      forms = []
-      info = Info(state: .noSession)
+      do {
+        if let directory = await client.defaultDirectory() {
+          guard generation == refreshGeneration, !Task.isCancelled else { return }
+          let pending = try await client.pendingRequests(directory: directory)
+          guard generation == refreshGeneration, !Task.isCancelled else { return }
+          permissions = pending.permissions
+          forms = pending.forms
+        }
+      } catch {
+        if handleFetchError(error) { return }
+        guard generation == refreshGeneration else { return }
+      }
+      let count = permissions.count + forms.count
+      var next = Info(state: count > 0 ? .needsInput : .noSession)
+      next.pendingCount = count
+      info = next
       lastRefreshed = Date()
       return
     }
 
     do {
       let messages = try await client.messages(sessionID: session.id, limit: 30)
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
       messagesNewestFirst = messages
-      rows = WatchAPIClient.chatRows(from: messages)
-      transcriptRevision += 1
+      let nextRows = WatchAPIClient.chatRows(from: messages)
+      if nextRows != rows {
+        rows = nextRows
+        transcriptRevision += 1
+      }
     } catch {
-      note(error)
+      if handleFetchError(error) { return }
+      guard generation == refreshGeneration else { return }
     }
 
-    let family = await fetchFamily(client: client, rootID: session.id)
+    let family: [WatchSession]
+    if !full, let cached = familyCache[session.id], Date().timeIntervalSince(cached.at) < 10 {
+      family = cached.sessions
+    } else {
+      family = await fetchFamily(client: client, rootID: session.id, generation: generation)
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
+      familyCache[session.id] = (sessions: family, at: Date())
+    }
+    for child in family {
+      if let parent = child.parentID { knownParents[child.id] = parent }
+    }
     let familyIDs = Set(family.map(\.id)).union([session.id])
 
     do {
       let pending = try await client.pendingRequests(directory: session.directory)
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
       permissions = pending.permissions.filter { familyIDs.contains($0.sessionID) }
       forms = pending.forms.filter { $0.isGlobal || familyIDs.contains($0.sessionID) }
     } catch {
-      note(error)
+      if handleFetchError(error) { return }
+      guard generation == refreshGeneration else { return }
     }
 
-    var shells: [WatchShell] = []
+    var shellsCount = info.shellsRunning
     do {
-      shells = try await client.runningShells(directory: session.directory)
+      let shells = try await client.runningShells(directory: session.directory)
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
+      shellsCount = shells.filter { shell in
+        guard let owner = shell.sessionID else { return true }
+        return familyIDs.contains(owner)
+      }.count
     } catch {
-      note(error)
-    }
-    let familyShells = shells.filter { shell in
-      guard let owner = shell.sessionID else { return true }
-      return familyIDs.contains(owner)
+      if handleFetchError(error) { return }
+      guard generation == refreshGeneration else { return }
     }
 
-    var jobs: [WatchJob] = []
+    var jobsCount = info.jobsRunning
     do {
-      jobs = try await client.runningJobs(sessionID: session.id)
+      let jobs = try await client.runningJobs(sessionID: session.id)
+      guard generation == refreshGeneration, !Task.isCancelled else { return }
+      jobsCount = jobs.count
     } catch {
-      note(error)
+      if handleFetchError(error) { return }
+      guard generation == refreshGeneration else { return }
     }
+
+    guard generation == refreshGeneration, !Task.isCancelled else { return }
 
     let usage = WatchAPIClient.contextUsage(from: messagesNewestFirst)
     var usageTokens: Int?
@@ -330,23 +478,24 @@ final class WatchStore: ObservableObject {
     }
 
     let catalog = modelsDirectory == session.directory ? models : []
+    let currentMatched = catalog.first { $0.matches(session.model) }
+    let usageMatched = catalog.first { $0.matches(usageModel) }
     let ref = session.model ?? usageModel
-    let matched = catalog.first { $0.matches(ref) }
 
     var next = Info()
     next.subagentsTotal = family.count
     next.subagentsRunning = activeIDs.intersection(familyIDs.subtracting([session.id])).count
-    next.shellsRunning = familyShells.count
-    next.jobsRunning = jobs.count
+    next.shellsRunning = shellsCount
+    next.jobsRunning = jobsCount
     next.familyIDs = familyIDs
     next.isWorking = activeIDs.contains { familyIDs.contains($0) }
     next.pendingCount = permissions.count + forms.count
     next.contextTokens = usageTokens
     next.contextModel = usageModel
     next.currentModelRef = ref
-    next.currentModelName = matched?.shortName ?? ref?.id
+    next.currentModelName = currentMatched?.shortName ?? ref?.id
     next.cost = session.cost
-    let limit = matched?.contextLimit ?? catalog.first { $0.matches(usageModel) }?.contextLimit
+    let limit = usageMatched?.contextLimit
     next.contextLimit = limit
     if let tokens = usageTokens, let limit, limit > 0 {
       next.contextPercent = min(1, max(0, Double(tokens) / Double(limit)))
@@ -361,21 +510,24 @@ final class WatchStore: ObservableObject {
   }
 
   @MainActor
-  private func fetchFamily(client: WatchAPIClient, rootID: String) async -> [WatchSession] {
+  private func fetchFamily(client: WatchAPIClient, rootID: String, generation: Int) async -> [WatchSession] {
     var found: [WatchSession] = []
     var queue = [rootID]
     var seen: Set<String> = [rootID]
     var index = 0
     while index < queue.count, found.count < 60 {
+      if Task.isCancelled || generation != refreshGeneration { break }
       let parent = queue[index]
       index += 1
       do {
         let children = try await client.childSessions(parentID: parent)
+        guard !Task.isCancelled, generation == refreshGeneration else { break }
         for child in children where seen.insert(child.id).inserted {
           found.append(child)
           queue.append(child.id)
         }
       } catch {
+        if error is CancellationError || Task.isCancelled { break }
         if let api = error as? WatchAPIError, api.isTransport { break }
       }
     }
@@ -387,16 +539,27 @@ final class WatchStore: ObservableObject {
   @MainActor
   func loadModelsIfNeeded(force: Bool = false) async {
     let directory = activeSession?.directory ?? ""
+    if directory.isEmpty {
+      modelError = "Open a session first"
+      return
+    }
     await loadModels(for: directory, force: force)
   }
 
   @MainActor
   private func loadModels(for directory: String, force: Bool) async {
+    guard !directory.isEmpty else {
+      modelError = "Open a session first"
+      return
+    }
     if !force, let cached = modelsCache[directory] {
       models = cached
       modelsDirectory = directory
-      modelsLoading = false
       modelError = nil
+      if modelsLoadingDirectory == directory {
+        modelsLoading = false
+        modelsLoadingDirectory = nil
+      }
       refreshDerivedModelInfo()
       return
     }
@@ -404,21 +567,33 @@ final class WatchStore: ObservableObject {
       modelError = "Open the OpenCode iPhone app to connect a server"
       return
     }
-    guard !modelsLoading else { return }
     guard let client = await resolveClient() else {
       modelError = "Couldn’t reach the OpenCode server"
       return
     }
+    modelLoadGeneration += 1
+    let token = modelLoadGeneration
     modelsLoading = true
+    modelsLoadingDirectory = directory
     modelError = nil
-    defer { modelsLoading = false }
+    defer {
+      if token == modelLoadGeneration {
+        modelsLoading = false
+        modelsLoadingDirectory = nil
+      }
+    }
     do {
-      let loaded = try await client.modelCatalog(directory: directory.isEmpty ? nil : directory)
-      models = loaded
-      modelsDirectory = directory
+      let loaded = try await client.modelCatalog(directory: directory)
+      guard token == modelLoadGeneration else { return }
       modelsCache[directory] = loaded
-      refreshDerivedModelInfo()
+      if (activeSession?.directory ?? "") == directory {
+        models = loaded
+        modelsDirectory = directory
+        refreshDerivedModelInfo()
+      }
     } catch {
+      guard token == modelLoadGeneration else { return }
+      if error is CancellationError || Task.isCancelled { return }
       note(error)
       modelError = (error as? WatchAPIError)?.message ?? "Couldn’t load models"
     }
@@ -427,13 +602,15 @@ final class WatchStore: ObservableObject {
   @MainActor
   private func refreshDerivedModelInfo() {
     var next = info
-    let ref = next.currentModelRef ?? activeSession?.model
+    let ref = activeSession?.model ?? next.currentModelRef
     if let matched = models.first(where: { $0.matches(ref) }) {
       next.currentModelName = matched.shortName
-      if next.contextLimit == nil, let limit = matched.contextLimit {
-        next.contextLimit = limit
-      }
-      if let tokens = next.contextTokens, let limit = matched.contextLimit ?? next.contextLimit, limit > 0 {
+    }
+    if let usageModel = next.contextModel,
+       let matched = models.first(where: { $0.matches(usageModel) }),
+       let limit = matched.contextLimit {
+      next.contextLimit = limit
+      if let tokens = next.contextTokens, limit > 0 {
         next.contextPercent = min(1, max(0, Double(tokens) / Double(limit)))
       }
     }
@@ -469,12 +646,6 @@ final class WatchStore: ObservableObject {
       var next = info
       next.currentModelRef = model.ref
       next.currentModelName = model.shortName
-      if let limit = model.contextLimit {
-        next.contextLimit = limit
-        if let tokens = next.contextTokens, limit > 0 {
-          next.contextPercent = min(1, max(0, Double(tokens) / Double(limit)))
-        }
-      }
       info = next
       Task { @MainActor in await self.refresh() }
       return nil
@@ -488,8 +659,23 @@ final class WatchStore: ObservableObject {
   // MARK: Session actions
 
   @MainActor
+  func isSessionWorking(_ id: String) -> Bool {
+    if activeSessionIDs.contains(id) { return true }
+    for active in activeSessionIDs {
+      var current = active
+      var seen = Set<String>()
+      while let parent = knownParents[current], seen.insert(current).inserted {
+        if parent == id { return true }
+        current = parent
+      }
+    }
+    return false
+  }
+
+  @MainActor
   func switchSession(_ id: String) {
     guard activeSessionID != id else { return }
+    refreshGeneration += 1
     activeSessionID = id
     activeSession = sessions.first { $0.id == id }
     messagesNewestFirst = []
@@ -522,8 +708,17 @@ final class WatchStore: ObservableObject {
       WatchHaptics.failure()
       return "Couldn’t find a folder for the new session"
     }
+    let id: String
+    if let pending = pendingNewSession, pending.directory == directory {
+      id = pending.id
+    } else {
+      id = ServerID.newSessionID()
+      pendingNewSession = (id: id, directory: directory)
+    }
     do {
-      let created = try await client.createSession(directory: directory)
+      let created = try await client.createSession(directory: directory, id: id)
+      pendingNewSession = nil
+      refreshGeneration += 1
       activeSessionID = created.id
       activeSession = created
       sessions.removeAll { $0.id == created.id }
@@ -537,6 +732,8 @@ final class WatchStore: ObservableObject {
       await refresh(full: true)
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
+      if let api = error as? WatchAPIError, !api.isTransport { pendingNewSession = nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t create a session"
@@ -557,14 +754,24 @@ final class WatchStore: ObservableObject {
       WatchHaptics.failure()
       return "Couldn’t reach the OpenCode server"
     }
+    let messageID: String
+    if let pending = pendingPrompt, pending.sessionID == sessionID, pending.text == trimmed {
+      messageID = pending.id
+    } else {
+      messageID = ServerID.Generator.live.next("msg_")
+      pendingPrompt = (sessionID: sessionID, text: trimmed, id: messageID)
+    }
     isSending = true
     defer { isSending = false }
     do {
-      try await client.sendPrompt(sessionID: sessionID, text: trimmed)
+      try await client.sendPrompt(sessionID: sessionID, text: trimmed, messageID: messageID)
+      pendingPrompt = nil
       WatchHaptics.success()
       await refresh()
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
+      if let api = error as? WatchAPIError, !api.isTransport { pendingPrompt = nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t send the reply"
@@ -587,6 +794,7 @@ final class WatchStore: ObservableObject {
       Task { @MainActor in await self.refresh() }
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t send the reply"
@@ -615,6 +823,7 @@ final class WatchStore: ObservableObject {
       Task { @MainActor in await self.refresh() }
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t send the answer"
@@ -643,6 +852,7 @@ final class WatchStore: ObservableObject {
       Task { @MainActor in await self.refresh() }
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t dismiss the request"
@@ -665,6 +875,7 @@ final class WatchStore: ObservableObject {
       await refresh()
       return nil
     } catch {
+      if error is CancellationError || Task.isCancelled { return nil }
       note(error)
       WatchHaptics.failure()
       return (error as? WatchAPIError)?.message ?? "Couldn’t stop the run"

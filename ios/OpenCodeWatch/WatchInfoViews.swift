@@ -316,7 +316,7 @@ struct SessionsView: View {
               SessionRowView(
                 session: session,
                 isCurrent: session.id == model.activeSessionID,
-                isWorking: model.activeSessionIDs.contains(session.id)
+                isWorking: model.isSessionWorking(session.id)
               ) {
                 errorMessage = nil
                 model.switchSession(session.id)

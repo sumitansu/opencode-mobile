@@ -52,7 +52,7 @@ nonisolated private final class WatchBridgeSession: NSObject, WCSessionDelegate,
     guard WCSession.isSupported() else { return }
     let session = WCSession.default
     guard session.activationState == .activated, session.isPaired else { return }
-    guard let payload = Self.currentPayload(), let data = payload.encoded() else { return }
+    guard let data = Self.currentPayload().encoded() else { return }
     do {
       try session.updateApplicationContext([WatchSyncPayload.contextKey: data])
     } catch {
@@ -60,8 +60,10 @@ nonisolated private final class WatchBridgeSession: NSObject, WCSessionDelegate,
     }
   }
 
-  private static func currentPayload() -> WatchSyncPayload? {
-    guard let credentials = ShareCredentialStore.live.load() else { return nil }
+  private static func currentPayload() -> WatchSyncPayload {
+    guard let credentials = ShareCredentialStore.live.load() else {
+      return WatchSyncPayload(clear: true, sentAt: Date())
+    }
     let directory = SessionDirectory.loadOrEmpty()
     let serverKey = ShareConversation.serverKey(for: credentials.serverID)
     let entry = directory.servers[serverKey]
@@ -87,11 +89,11 @@ nonisolated private final class WatchBridgeSession: NSObject, WCSessionDelegate,
     )
   }
 
-  private func reply(with payload: WatchSyncPayload?, to replyHandler: ([String: Any]) -> Void) {
-    if let payload, let data = payload.encoded() {
+  private func reply(with payload: WatchSyncPayload, to replyHandler: ([String: Any]) -> Void) {
+    if let data = payload.encoded() {
       replyHandler([WatchSyncPayload.contextKey: data])
     } else {
-      replyHandler(["error": "notConnected"])
+      replyHandler(["error": "encodingFailed"])
     }
   }
 

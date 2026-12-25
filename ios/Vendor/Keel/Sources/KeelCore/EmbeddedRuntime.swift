@@ -264,11 +264,13 @@ import Foundation
 public enum Platform: Sendable, Codable, Equatable, Hashable {
     case iOS(String, devices: DeviceFamily = .universal)
     case macOS(String)
+    case watchOS(String)
 
     public var name: String {
         switch self {
         case .iOS: "iOS"
         case .macOS: "macOS"
+        case .watchOS: "watchOS"
         }
     }
 
@@ -276,12 +278,13 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
         switch self {
         case .iOS: "IPHONEOS_DEPLOYMENT_TARGET"
         case .macOS: "MACOSX_DEPLOYMENT_TARGET"
+        case .watchOS: "WATCHOS_DEPLOYMENT_TARGET"
         }
     }
 
     public var deploymentVersion: String {
         switch self {
-        case let .iOS(version, _), let .macOS(version):
+        case let .iOS(version, _), let .macOS(version), let .watchOS(version):
             version
         }
     }
@@ -290,6 +293,7 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
         switch self {
         case .iOS: "iphoneos"
         case .macOS: "macosx"
+        case .watchOS: "watchos"
         }
     }
 
@@ -299,6 +303,8 @@ public enum Platform: Sendable, Codable, Equatable, Hashable {
             devices.pbxValue
         case .macOS:
             nil
+        case .watchOS:
+            "4"
         }
     }
 }
@@ -988,6 +994,7 @@ public struct TargetSpec: Sendable, Codable, Equatable, Hashable {
     public var packages: [PackageProduct]
     public var sdkFrameworks: [SDKFramework]
     public var embeddedExtensions: [String]
+    public var embeddedWatchApps: [String] = []
     public var targetDependencies: [String]
     public var hostApp: String?
     public var infoPlist: InfoPlistSpec
@@ -1028,6 +1035,7 @@ public struct TargetSpec: Sendable, Codable, Equatable, Hashable {
         packages: [PackageProduct] = [],
         sdkFrameworks: [SDKFramework] = [],
         embeddedExtensions: [String] = [],
+        embeddedWatchApps: [String] = [],
         targetDependencies: [String] = [],
         hostApp: String? = nil,
         infoPlist: InfoPlistSpec,
@@ -1045,6 +1053,7 @@ public struct TargetSpec: Sendable, Codable, Equatable, Hashable {
         self.packages = packages
         self.sdkFrameworks = sdkFrameworks
         self.embeddedExtensions = embeddedExtensions
+        self.embeddedWatchApps = embeddedWatchApps
         self.targetDependencies = targetDependencies
         self.hostApp = hostApp
         self.infoPlist = infoPlist
@@ -1080,6 +1089,7 @@ public struct AppTarget: TargetConvertible, Sendable, Equatable {
         packages: [PackageProduct] = [],
         sdkFrameworks: [SDKFramework] = [],
         embed extensions: [ExtensionTarget] = [],
+        embedWatchApps watchApps: [AppTarget] = [],
         dependencies: [FrameworkTarget] = [],
         infoPlist: InfoPlistSpec? = nil,
         entitlements: EntitlementsSpec = .none,
@@ -1102,7 +1112,8 @@ public struct AppTarget: TargetConvertible, Sendable, Equatable {
             packages: packages,
             sdkFrameworks: sdkFrameworks,
             embeddedExtensions: extensions.map(\.ref.name),
-            targetDependencies: extensions.map(\.ref.name) + dependencies.map(\.ref.name),
+            embeddedWatchApps: watchApps.map(\.ref.name),
+            targetDependencies: extensions.map(\.ref.name) + watchApps.map(\.ref.name) + dependencies.map(\.ref.name),
             infoPlist: resolvedPlist,
             entitlements: entitlements,
             settings: settings,

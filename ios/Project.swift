@@ -164,6 +164,7 @@ let openCodeWatch = AppTarget(
         <> versioning
         <> .swift(.v5)
         <> .set("SUPPORTED_PLATFORMS", "watchos watchsimulator")
+        <> .set("SKIP_INSTALL", "YES")
 )
 
 // MARK: - Host Application

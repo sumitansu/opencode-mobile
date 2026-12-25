@@ -27,6 +27,10 @@ struct WatchCredentialStore {
     _ = keychain.set(data, for: "server")
   }
 
+  func deleteServer() {
+    keychain.remove("server")
+  }
+
   func loadState() -> WatchStoredState {
     guard let data = UserDefaults.standard.data(forKey: stateKey),
           let state = try? JSONDecoder().decode(WatchStoredState.self, from: data)

@@ -40,7 +40,12 @@ struct WatchAPIClient {
     let response: URLResponse
     do {
       (data, response) = try await urlSession.data(for: request)
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch let error as URLError where error.code == .cancelled {
+      throw CancellationError()
     } catch {
+      if Task.isCancelled { throw CancellationError() }
       throw WatchAPIError(message: "Couldn’t reach the OpenCode server", isTransport: true)
     }
     guard let http = response as? HTTPURLResponse else {
@@ -96,9 +101,10 @@ struct WatchAPIClient {
   // MARK: Health & location
 
   func health() async -> Bool {
+    guard !Task.isCancelled else { return false }
     do {
-      let _: WatchServerInfoDTO = try await request(path: "/api/info", timeout: 5)
-      return true
+      let info: WatchServerInfoDTO = try await request(path: "/api/info", timeout: 5)
+      return !(info.version?.isEmpty ?? true) && info.pid != nil
     } catch {
       return false
     }
@@ -137,7 +143,7 @@ struct WatchAPIClient {
         URLQueryItem(name: "limit", value: "100"),
       ]
     )
-    return payload.data.map(WatchSession.init(dto:))
+    return payload.data.map(WatchSession.init(dto:)).filter { !$0.archived }
   }
 
   func session(id: String) async throws -> WatchSession {
@@ -150,13 +156,13 @@ struct WatchAPIClient {
     return Set(payload.data.keys)
   }
 
-  func createSession(directory: String) async throws -> WatchSession {
+  func createSession(directory: String, id: String) async throws -> WatchSession {
     struct Body: Encodable {
       struct Location: Encodable { var directory: String }
       var id: String
       var location: Location
     }
-    let body = try encoded(Body(id: ServerID.newSessionID(), location: .init(directory: directory)))
+    let body = try encoded(Body(id: id, location: .init(directory: directory)))
     let payload: WatchDataPayload<WatchSessionDTO> = try await request(
       path: "/api/session",
       method: "POST",
@@ -191,12 +197,12 @@ struct WatchAPIClient {
     return payload.data
   }
 
-  func sendPrompt(sessionID: String, text: String) async throws {
+  func sendPrompt(sessionID: String, text: String, messageID: String) async throws {
     struct Body: Encodable {
       var id: String
       var text: String
     }
-    let payload = try encoded(Body(id: ServerID.Generator.live.next("msg_"), text: text))
+    let payload = try encoded(Body(id: messageID, text: text))
     _ = try await perform(
       path: "/api/session/\(sessionID)/prompt",
       method: "POST",
@@ -208,45 +214,43 @@ struct WatchAPIClient {
   // MARK: Pending requests
 
   func pendingRequests(directory: String) async throws -> WatchPendingRequests {
-    var result = WatchPendingRequests()
+    async let permissionTask = permissionRequests(directory: directory)
+    async let formTask = formRequests(directory: directory)
+    let permissions = try await permissionTask
+    let forms = try await formTask
+    return WatchPendingRequests(permissions: permissions, forms: forms)
+  }
 
+  private func permissionRequests(directory: String) async throws -> [WatchPermissionRequest] {
     do {
       let payload: WatchDataPayload<[WatchPermissionRequest]> = try await request(
         path: "/api/permission/request",
         query: Self.locationQuery(directory),
-        timeout: 30
+        timeout: 60
       )
-      result.permissions = payload.data
+      return payload.data
     } catch let error as WatchAPIError where error.statusCode == 404 {
-      result.permissions = []
-    } catch let error as WatchAPIError where error.isTransport {
-      throw error
-    } catch {
-      result.permissions = []
+      return []
     }
+  }
 
+  private func formRequests(directory: String) async throws -> [WatchFormRequest] {
     do {
       let payload: WatchFormsPayload = try await request(
         path: "/api/form",
         query: Self.locationQuery(directory),
-        timeout: 30
+        timeout: 60
       )
       let location = payload.location?.directory
-      result.forms = payload.data.map { form in
+      return payload.data.map { form in
         guard form.isGlobal else { return form }
         var copy = form
         copy.locationDirectory = location ?? directory
         return copy
       }
     } catch let error as WatchAPIError where error.statusCode == 404 {
-      result.forms = []
-    } catch let error as WatchAPIError where error.isTransport {
-      throw error
-    } catch {
-      result.forms = []
+      return []
     }
-
-    return result
   }
 
   func replyPermission(sessionID: String, requestID: String, decision: String) async throws {
@@ -326,7 +330,7 @@ struct WatchAPIClient {
 
   func modelCatalog(directory: String?) async throws -> [WatchModel] {
     let query = Self.locationQuery(directory)
-    let models: WatchDataPayload<[WatchModelInfoDTO]> = try await request(path: "/api/model", query: query, timeout: 30)
+    let models: WatchDataPayload<[WatchModelInfoDTO]> = try await request(path: "/api/model", query: query, timeout: 60)
     let providers = try? await request(WatchDataPayload<[WatchProviderDTO]>.self, path: "/api/provider", query: query, timeout: 10)
     var providerNames: [String: String] = [:]
     for provider in providers?.data ?? [] {

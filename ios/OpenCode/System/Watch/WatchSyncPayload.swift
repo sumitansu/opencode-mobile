@@ -18,6 +18,7 @@ nonisolated struct WatchSyncPayload: Codable, Equatable, Sendable {
   static let contextKey = "payload"
 
   var version = Self.currentVersion
+  var clear = false
   var server: OpenCodeServer?
   var serverKey: String?
   var activeSessionID: String?
